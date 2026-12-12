@@ -13,6 +13,12 @@ How to write an entry:
 
 ## Unreleased
 
+### Fixed
+
+- **Deleting a MySQL or MariaDB database while it is restored to a point in time ends the
+  restore at once.** The restore waited 10 minutes for the deleted database to start before it
+  gave up.
+
 ## v0.1.0-rc.13 (2026-12-12)
 
 ### Added
