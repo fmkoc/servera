@@ -7,6 +7,8 @@
 #      restores the backup and checks the row is back
 #   3. builds an app from a Git repository with Railpack, wires DATABASE_URL by reference
 #      and checks it answers over HTTP
+#   4. pauses Postgres so its final backup fails, and checks that deleting it, or the project,
+#      stops with the code final_backup_failed and deletes nothing
 #
 # Usage: SERVERA_URL=http://servera.localhost SERVERA_EMAIL=... SERVERA_PASSWORD=... scripts/smoke-test.sh
 set -euo pipefail
@@ -39,21 +41,24 @@ api() { # method path [json]
     -H "Content-Type: application/json" -H "Origin: $URL" ${body:+-d "$body"}
 }
 json() { python3 -c "import sys,json; d=json.load(sys.stdin); print($1)"; }
-# svc_exec <service-id> <cmd...>: runs a command in the service's container on whichever
-# node runs it (the host, or a simulated node from scripts/dev-node.sh).
-svc_exec() {
-  local sid=$1 ct
-  shift
+# svc_docker <service-id> <docker command> [args...]: runs `docker <command> <container> args...` on
+# the service's container, on whichever node runs it (the host, or a simulated node from
+# scripts/dev-node.sh).
+svc_docker() {
+  local sid=$1 cmd=$2 ct
+  shift 2
   ct=$(docker ps --filter "label=dev.servera.service=$sid" --format '{{.Names}}' | head -1)
-  if [ -n "$ct" ]; then docker exec "$ct" "$@"; return; fi
+  if [ -n "$ct" ]; then docker "$cmd" "$ct" "$@"; return; fi
   local node
   for node in $(docker ps --format '{{.Names}}' -f name='^servera-node[0-9]+$'); do
     ct=$(docker exec "$node" docker ps --filter "label=dev.servera.service=$sid" --format '{{.Names}}' | head -1)
-    if [ -n "$ct" ]; then docker exec "$node" docker exec "$ct" "$@"; return; fi
+    if [ -n "$ct" ]; then docker exec "$node" docker "$cmd" "$ct" "$@"; return; fi
   done
   echo "no running container for service $sid" >&2
   return 1
 }
+# svc_exec <service-id> <cmd...>: runs a command in the service's container.
+svc_exec() { local sid=$1; shift; svc_docker "$sid" exec "$@"; }
 # on_agents <cmd...>: runs a shell command in every node's agent container.
 on_agents() {
   docker exec servera-agent sh -c "$1"
@@ -127,5 +132,25 @@ wait_deploy "$APP" "$ENV"
 for _ in $(seq 1 15); do curl -sf "http://$AHOST/" >/dev/null && break; sleep 1; done
 curl -sf "http://$AHOST/" >/dev/null || { echo "app did not answer"; exit 1; }
 ok "http://$AHOST answers: $(curl -s "http://$AHOST/" | head -c 60)"
+
+step "4. A failed final backup stops a delete, and says so with its code"
+# A paused container refuses the backup's exec, so the final backup fails at once.
+svc_docker "$DB" pause >/dev/null
+delete() { # path json → the body, then the status on the last line
+  curl -sS -b "$JAR" -w '\n%{http_code}' -X DELETE "$URL/api/v1$1" -H "Content-Type: application/json" \
+    -H "Origin: $URL" -d "$2"
+}
+for target in "/services/$DB|{\"confirmName\":\"Postgres\"}" "/projects/$PID|{\"confirmName\":\"$NAME\"}"; do
+  out=$(delete "${target%%|*}" "${target#*|}")
+  status=${out##*$'\n'} body=${out%$'\n'*}
+  if [ "$status" != 409 ] || [ "$(echo "$body" | json 'd.get("code")')" != final_backup_failed ]; then
+    svc_docker "$DB" unpause >/dev/null
+    echo "DELETE ${target%%|*} answered $status $body"; exit 1
+  fi
+  ok "DELETE ${target%%|*} stopped with final_backup_failed"
+done
+svc_docker "$DB" unpause >/dev/null
+[ "$(psql 'select v from smoke')" = "kept" ] || { echo "Postgres lost its row"; exit 1; }
+ok "nothing was deleted"
 
 printf '\n\033[1;32mSmoke test passed.\033[0m Project %s was left running for inspection.\n' "$PID"

@@ -50,3 +50,19 @@ Recommendations:
 Tokens created by `servera login` are unrestricted, named "CLI on <hostname>", and revoked by
 `servera logout` (use `--keep-token` to only forget it locally). Every token creation and
 revocation is in the audit log, and the list shows when each token was last used.
+
+## Errors
+
+An error answers with an HTTP status and a JSON body:
+
+```json
+{"error": "final backup failed, nothing was deleted: the database is not running", "code": "final_backup_failed"}
+```
+
+`error` is written for people and may be reworded in any release. `code` is there only on the errors
+a client tells apart by more than the status, and it does not change; branch on `code`, never on
+`error`. The codes:
+
+| Code | Status | When |
+|---|---|---|
+| `final_backup_failed` | 409 | Deleting a project or a database service stopped because a database's final backup failed. Nothing was deleted. A project can be deleted anyway by sending the delete again with `"skipFinalBackup": true`. |

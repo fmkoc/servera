@@ -31,8 +31,27 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// apiError is the body of every error the API answers with. An error that clients tell apart from
+// the others also carries a code: its text may change, its code does not
+// (docs/guides/api-tokens.md#errors). A code is added only where a client branches on it.
+type apiError struct {
+	Error string `json:"error"`
+	Code  string `json:"code,omitempty"`
+}
+
+// The codes, named for what went wrong.
+const (
+	codeFinalBackupFailed = "final_backup_failed" // a delete stopped: a database's final backup failed
+)
+
 func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg})
+	writeJSON(w, status, apiError{Error: msg})
+}
+
+// finalBackupFailed is the error of a delete that stopped because a database's final backup
+// failed. Nothing was deleted; the delete of a project can be sent again with skipFinalBackup.
+func finalBackupFailed(err error) apiError {
+	return apiError{Error: "final backup failed, nothing was deleted: " + err.Error(), Code: codeFinalBackupFailed}
 }
 
 func (s *Server) fail(w http.ResponseWriter, err error) {
@@ -777,10 +796,12 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
 	var audit map[string]any
 	if err := s.finalBackups(r.Context(), p.ID); err != nil {
 		if !in.SkipFinalBackup {
-			writeJSON(w, http.StatusConflict, map[string]any{
-				"error":             "final backup failed, nothing was deleted: " + err.Error(),
-				"finalBackupFailed": true,
-			})
+			writeJSON(w, http.StatusConflict, struct {
+				apiError
+				// Kept for scripts outside the repository: the code replaces it, and a later
+				// release removes it.
+				FinalBackupFailed bool `json:"finalBackupFailed"`
+			}{finalBackupFailed(err), true})
 			return
 		}
 		audit = map[string]any{"skippedFinalBackup": err.Error()}
@@ -1254,7 +1275,7 @@ func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if _, err := s.runBackup(r.Context(), sv.ID, e.ID, "pre-delete"); err != nil {
-				writeError(w, http.StatusConflict, "final backup failed, nothing was deleted: "+err.Error())
+				writeJSON(w, http.StatusConflict, finalBackupFailed(err))
 				return
 			}
 		}

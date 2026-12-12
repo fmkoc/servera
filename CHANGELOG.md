@@ -13,6 +13,12 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **API errors that scripts tell apart carry a `code`**, which stays the same when the message is
+  reworded. The first is `final_backup_failed`: deleting a project or a database stopped because
+  a final backup failed, and nothing was deleted ([errors](docs/guides/api-tokens.md#errors)).
+
 ## v0.1.0-rc.12 (2026-12-12)
 
 ### Added

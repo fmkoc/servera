@@ -33,7 +33,8 @@ export function DangerSection({ project, environmentId }: { project: Project; en
     mutationFn: (skipFinalBackup: boolean) => api.deleteProject(project.id, project.name, skipFinalBackup),
     meta: { silent: true },
     onError: (err) => {
-      if (isApiError(err) && err.status === 409 && err.message.startsWith('final backup failed')) {
+      if (isApiError(err) && err.code === 'final_backup_failed') {
+        // The cause, without the sentence around it; the whole message if that sentence changes.
         setBackupFailed(err.message.replace(/^final backup failed, nothing was deleted: /, ''))
       }
     },

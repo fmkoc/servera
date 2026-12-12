@@ -73,6 +73,9 @@ pull request.
 - **Commits:** imperative mood, a subject of 72 characters or less, a body that explains why.
 - **No secrets** in commits: tokens, passwords, private keys, `.env` files. Examples use
   `example.com` and documentation addresses (`192.0.2.0/24`).
+- **API errors** that a client tells apart get a code (`snake_case`, for what went wrong) in
+  [`internal/server/api.go`](internal/server/api.go), listed under
+  [Errors](docs/guides/api-tokens.md#errors). Clients branch on the code, never on the text.
 - **Database migrations** must stay compatible with the last release (`scripts/check-migrations.sh`,
   [ADR 0021](docs/adr/0021-upgrade-compatibility.md)): add, never rename or drop in the same release.
 - **Database versions** live in one file, [`internal/catalog/catalog.json`](internal/catalog/catalog.json)

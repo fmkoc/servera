@@ -100,11 +100,14 @@ export const API_BASE = '/api/v1'
 
 export class ApiError extends Error {
   readonly status: number
+  /** Names the error where clients tell it apart (`final_backup_failed`); the message may change, the code does not. */
+  readonly code?: string
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -172,8 +175,9 @@ async function request<T>(method: Method, path: string, opts: { body?: unknown; 
       data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
         ? data.error
         : `Request failed (${res.status})`
+    const code = data && typeof data === 'object' && 'code' in data && typeof data.code === 'string' ? data.code : undefined
     if (res.status === 401 && !path.startsWith('/auth/') && unauthorizedHandler) unauthorizedHandler()
-    throw new ApiError(res.status, msg)
+    throw new ApiError(res.status, msg, code)
   }
   return data as T
 }
