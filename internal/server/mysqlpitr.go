@@ -265,11 +265,11 @@ func (s *Server) mysqlPointInTimeRestore(ctx context.Context, src Service, envID
 	var active Deployment
 	for deadline := time.Now().Add(10 * time.Minute); ; {
 		d, err := s.store.GetDeployment(ctx, dep.ID)
-		if err == nil && d.Status == "active" && d.NodeID != nil {
+		if err == nil && d.Status == StatusActive && d.NodeID != nil {
 			active = d
 			break
 		}
-		if err == nil && (d.Status == "failed" || d.Status == "crashed" || d.Status == "cancelled") {
+		if err == nil && (d.Status == StatusFailed || d.Status == StatusCrashed || d.Status == StatusCancelled) {
 			return nsv, fmt.Errorf("the restored database did not start: %s", d.StatusDetail)
 		}
 		if time.Now().After(deadline) {

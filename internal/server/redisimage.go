@@ -226,7 +226,7 @@ func (d *deployer) checkRedisImage(ctx context.Context, dep *Deployment, cfg *mo
 	}
 	// The running database, when it answers: what it holds is compared with the image.
 	var running *dbTarget
-	if active, err := d.srv.store.ActiveDeployment(ctx, dep.ServiceID, dep.EnvironmentID); err == nil && active.NodeID != nil && active.Status == "active" {
+	if active, err := d.srv.store.ActiveDeployment(ctx, dep.ServiceID, dep.EnvironmentID); err == nil && active.NodeID != nil && active.Status == StatusActive {
 		envRow, _ := d.srv.store.GetEnvironment(ctx, dep.EnvironmentID)
 		t := &dbTarget{sv: sv, env: envRow, dep: active, engine: "redis"}
 		if _, err := d.srv.redisModuleList(ctx, t); err != nil {

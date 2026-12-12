@@ -189,7 +189,7 @@ func (s *Server) resetDatabasePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dep, err := s.store.ActiveDeployment(r.Context(), sv.ID, env.ID)
-	if err != nil || dep.Status != "active" {
+	if err != nil || dep.Status != StatusActive {
 		writeError(w, http.StatusConflict, "the database must be running to change its password")
 		return
 	}

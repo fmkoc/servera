@@ -318,7 +318,7 @@ func (s *Server) doMoveService(ctx context.Context, sv Service, envID uuid.UUID,
 
 	// 1. Stop the service on the source node.
 	if dep, err := s.store.ActiveDeployment(ctx, sv.ID, envID); err == nil {
-		_ = s.store.SetDeploymentStatus(ctx, dep.ID, "removed", "moving to "+target.Name)
+		_ = s.store.SetDeploymentStatus(ctx, dep.ID, StatusRemoved, "moving to "+target.Name)
 		_, _ = s.store.db.Exec(ctx, `UPDATE deployments SET finished_at=now() - interval '1 hour' WHERE id=$1`, dep.ID)
 		s.hub.Push(ctx, source)
 		deadline := time.Now().Add(2 * time.Minute)

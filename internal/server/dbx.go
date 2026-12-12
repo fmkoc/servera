@@ -39,7 +39,7 @@ func (s *Server) dbTarget(r *http.Request, min string) (*dbTarget, error) {
 		return nil, validationError{errors.New(errNoBrowser)}
 	}
 	dep, err := s.store.ActiveDeployment(r.Context(), sv.ID, env.ID)
-	if err != nil || dep.NodeID == nil || dep.Status != "active" {
+	if err != nil || dep.NodeID == nil || dep.Status != StatusActive {
 		return nil, errDBNotRunning
 	}
 	return &dbTarget{sv: sv, env: *env, dep: dep, engine: engine}, nil

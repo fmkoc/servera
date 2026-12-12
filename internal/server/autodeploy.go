@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,8 +83,7 @@ func (s *Server) checkForNewCommit(ctx context.Context, client *http.Client, in 
 		return
 	}
 	last := deps[0]
-	switch last.Status {
-	case "queued", "building", "deploying":
+	if slices.Contains(inProgressStatuses(), last.Status) {
 		return // a deployment is already in progress
 	}
 	if last.Source.Commit == "" {

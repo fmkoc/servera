@@ -219,7 +219,7 @@ type Deployment struct {
 	ServiceID     uuid.UUID           `json:"serviceId"`
 	EnvironmentID uuid.UUID           `json:"environmentId"`
 	NodeID        *uuid.UUID          `json:"nodeId"`
-	Status        string              `json:"status"`
+	Status        DeploymentStatus    `json:"status"`
 	StatusDetail  string              `json:"statusDetail"`
 	Trigger       string              `json:"trigger"`
 	TriggeredBy   *uuid.UUID          `json:"triggeredBy"`
@@ -1468,7 +1468,7 @@ func (s *Store) CreateDeployment(ctx context.Context, d *Deployment) error {
 	d.ID = ids.New()
 	// A push waiting for its CI starts as 'waiting' (waitci.go); everything else is queued.
 	status := "queued"
-	if d.Status == "waiting" {
+	if d.Status == StatusWaiting {
 		status = "waiting"
 	}
 	return s.db.QueryRow(ctx, `INSERT INTO deployments (id,service_id,environment_id,node_id,status,status_detail,trigger,triggered_by,config,source,image)
@@ -1552,7 +1552,7 @@ func (s *Store) RunningDeployments(ctx context.Context) ([]Deployment, error) {
 }
 
 // SetDeploymentStatus moves a deployment to a new status and stamps the matching times.
-func (s *Store) SetDeploymentStatus(ctx context.Context, id uuid.UUID, status, detail string) error {
+func (s *Store) SetDeploymentStatus(ctx context.Context, id uuid.UUID, status DeploymentStatus, detail string) error {
 	_, err := s.db.Exec(ctx, `UPDATE deployments SET status=$2, status_detail=$3, updated_at=now(),
 		build_started_at = CASE WHEN $2='building' THEN now() ELSE build_started_at END,
 		build_finished_at = CASE WHEN status='building' AND $2<>'building' THEN now() ELSE build_finished_at END,

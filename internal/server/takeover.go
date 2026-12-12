@@ -362,7 +362,7 @@ func (s *Server) watchTakeover(ctx context.Context, r TakeoverRegister) {
 	case err != nil:
 		s.holdTakeover(r, t.sv.Name, "the standby has no deployment", "err", err)
 		return
-	case sdep.Status != "active" || sdep.NodeID == nil:
+	case sdep.Status != StatusActive || sdep.NodeID == nil:
 		s.holdTakeover(r, t.sv.Name, "the standby is not running", "status", sdep.Status)
 		return
 	case !s.hub.Online(*sdep.NodeID):
@@ -462,7 +462,7 @@ func (s *Server) enableTakeover(ctx context.Context, t *dbTarget) (TakeoverRegis
 	if _, err := s.store.ActiveTakeover(ctx, t.sv.ID, t.env.ID); err == nil {
 		return TakeoverRegister{}, conflictError{errors.New("automatic takeover is already on")}
 	}
-	if t.dep.Status != "active" || t.dep.NodeID == nil {
+	if t.dep.Status != StatusActive || t.dep.NodeID == nil {
 		return TakeoverRegister{}, conflictError{errors.New("the database must be running")}
 	}
 	sb, err := s.store.StandbyOf(ctx, t.sv.ID, t.env.ID)
@@ -470,7 +470,7 @@ func (s *Server) enableTakeover(ctx context.Context, t *dbTarget) (TakeoverRegis
 		return TakeoverRegister{}, conflictError{errors.New("automatic takeover needs a standby: add one first")}
 	}
 	sdep, err := s.store.ActiveDeployment(ctx, sb.ID, t.env.ID)
-	if err != nil || sdep.Status != "active" || sdep.NodeID == nil {
+	if err != nil || sdep.Status != StatusActive || sdep.NodeID == nil {
 		return TakeoverRegister{}, conflictError{errors.New("the standby must be running")}
 	}
 	voters, err := s.pickVoters(ctx, *t.dep.NodeID, *sdep.NodeID)

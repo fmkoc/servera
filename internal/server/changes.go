@@ -43,7 +43,7 @@ func (s *Server) pendingDeployment(ctx context.Context, serviceID, envID uuid.UU
 		return nil, err
 	}
 	for i := range latest {
-		if latest[i].ServiceID == serviceID && latest[i].Status != "removed" {
+		if latest[i].ServiceID == serviceID && latest[i].Status != StatusRemoved {
 			return &latest[i], nil
 		}
 	}

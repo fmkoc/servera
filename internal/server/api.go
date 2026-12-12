@@ -1012,7 +1012,7 @@ func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
 				// deployment runs (railway.json merged in, start libraries added).
 				d.Config = d.Settings
 				n.Deployment = &d
-				if d.Status != "removed" && sv.Kind != "bucket" {
+				if d.Status != StatusRemoved && sv.Kind != "bucket" {
 					n.VariablesChanged = variablesChangedSince(vars, sv.ID, hashes[d.ID], d.CreatedAt)
 					now, then := configSections(inst.Config), configSections(d.Settings)
 					settingsChanged := !slices.Equal(pgPreloads(inst.Config), pgPreloads(d.Settings))
@@ -1670,14 +1670,14 @@ func (s *Server) cancelDeployment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	switch d.Status {
-	case "waiting", "queued", "building", "deploying":
-		_ = s.store.SetDeploymentStatus(r.Context(), d.ID, "cancelled", "cancelled by user")
+	switch {
+	case d.Status == StatusWaiting || slices.Contains(inProgressStatuses(), d.Status):
+		_ = s.store.SetDeploymentStatus(r.Context(), d.ID, StatusCancelled, "cancelled by user")
 		s.deployer.cancel(d.ID)
 		s.hub.PushAll(r.Context())
-	case "active", "crashed":
+	case slices.Contains(currentStatuses(), d.Status):
 		// Stop the running deployment (the service goes offline).
-		_ = s.store.SetDeploymentStatus(r.Context(), d.ID, "removed", "stopped by user")
+		_ = s.store.SetDeploymentStatus(r.Context(), d.ID, StatusRemoved, "stopped by user")
 		s.hub.PushAll(r.Context())
 		s.emitDeployment(d, EventDeploymentRemoved, "stopped by user")
 	default:
@@ -1736,7 +1736,7 @@ func (s *Server) deploymentLogs(w http.ResponseWriter, r *http.Request) {
 		raw, _ := json.Marshal(cur)
 		fmt.Fprintf(w, "event: deployment\ndata: %s\n\n", raw)
 		fl.Flush()
-		final := cur.Status != "waiting" && cur.Status != "queued" && cur.Status != "building" && cur.Status != "deploying"
+		final := cur.Status != StatusWaiting && !slices.Contains(inProgressStatuses(), cur.Status)
 		if final && len(lines) == 0 {
 			fmt.Fprint(w, "event: end\ndata: {}\n\n")
 			fl.Flush()

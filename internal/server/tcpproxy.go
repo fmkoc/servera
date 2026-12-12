@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -217,7 +218,7 @@ func (s *Server) planTCPProxies(ctx context.Context, plan []planDeployment, node
 	var out []protocol.Proxy
 	tlsHost := ""
 	for _, d := range plan {
-		if *d.NodeID != nodeID || (d.Status != "active" && d.Status != "crashed") {
+		if *d.NodeID != nodeID || !slices.Contains(currentStatuses(), d.Status) {
 			continue
 		}
 		for _, p := range byTarget[d.ServiceID.String()+"/"+d.EnvironmentID.String()] {

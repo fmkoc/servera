@@ -261,7 +261,7 @@ func (d *deployer) waitForDatabases(ctx context.Context, dep Deployment, sv Serv
 		}
 		var pending []string
 		for _, l := range latest {
-			if name, ok := dbs[l.ServiceID]; ok && (l.Status == "queued" || l.Status == "building" || l.Status == "deploying") {
+			if name, ok := dbs[l.ServiceID]; ok && slices.Contains(inProgressStatuses(), l.Status) {
 				pending = append(pending, name)
 			}
 		}
@@ -298,7 +298,7 @@ func (d *deployer) fail(dep Deployment, err error) {
 	d.srv.emitDeployment(dep, EventDeploymentFailed, err.Error())
 	d.srv.log.Warn("deployment failed", "deployment", dep.ID, "err", err)
 	d.logf(dep.ID, "deploy", "✖ %s", err)
-	_ = d.srv.store.SetDeploymentStatus(context.Background(), dep.ID, "failed", err.Error())
+	_ = d.srv.store.SetDeploymentStatus(context.Background(), dep.ID, StatusFailed, err.Error())
 	d.srv.hub.PushAll(context.Background())
 }
 
@@ -543,7 +543,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 	d.waitForDatabases(ctx, dep, sv)
 
 	// Check the deployment was not superseded or cancelled while building or waiting.
-	if cur, err := d.srv.store.GetDeployment(ctx, dep.ID); err != nil || cur.Status != "building" {
+	if cur, err := d.srv.store.GetDeployment(ctx, dep.ID); err != nil || cur.Status != StatusBuilding {
 		return
 	}
 
@@ -585,7 +585,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 		d.fail(dep, err)
 		return
 	}
-	if cur, err := d.srv.store.GetDeployment(ctx, dep.ID); err != nil || cur.Status != "building" {
+	if cur, err := d.srv.store.GetDeployment(ctx, dep.ID); err != nil || cur.Status != StatusBuilding {
 		return // superseded or cancelled while the standby moved
 	}
 
@@ -604,7 +604,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 			return
 		}
 	}
-	if err := d.srv.store.SetDeploymentStatus(ctx, dep.ID, "deploying", "starting containers"); err != nil {
+	if err := d.srv.store.SetDeploymentStatus(ctx, dep.ID, StatusDeploying, "starting containers"); err != nil {
 		d.fail(dep, err)
 		return
 	}
@@ -614,7 +614,7 @@ func (d *deployer) process(parent context.Context, dep Deployment) {
 	} else {
 		d.srv.hub.Push(ctx, nodeID)
 	}
-	dep.Status = "deploying"
+	dep.Status = StatusDeploying
 	d.watch(parent, dep)
 }
 
@@ -719,7 +719,7 @@ func (d *deployer) stopPrevious(ctx context.Context, dep Deployment, overtaken [
 		return err
 	default:
 		d.logf(dep.ID, "deploy", "Stopping the previous deployment (the service has a volume)")
-		if err := d.srv.store.SetDeploymentStatus(ctx, prev.ID, "removed", "replaced by a newer deployment"); err != nil {
+		if err := d.srv.store.SetDeploymentStatus(ctx, prev.ID, StatusRemoved, "replaced by a newer deployment"); err != nil {
 			return err
 		}
 		// Remove the drain window for this deployment: it must stop now.
@@ -759,7 +759,7 @@ func (d *deployer) watch(ctx context.Context, dep Deployment) {
 	lastDetail := ""
 	for {
 		cur, err := d.srv.store.GetDeployment(ctx, dep.ID)
-		if err != nil || cur.Status != "deploying" {
+		if err != nil || cur.Status != StatusDeploying {
 			return
 		}
 		healthy, failed, detail := 0, false, ""
