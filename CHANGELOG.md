@@ -13,32 +13,14 @@ How to write an entry:
 
 ## Unreleased
 
+## v0.1.0-rc.12 (2026-12-12)
+
 ### Added
 
-- **Excalidraw template.** A virtual whiteboard for hand-drawn-like diagrams, in one step:
-  Excalidraw served on your domain, with drawings kept in the browser.
-- **FreshRSS template.** A self-hosted RSS and Atom feed aggregator, in one step: FreshRSS on
-  Postgres, with data and extensions on volumes and the admin user created on first start.
-- **Wiki.js template.** A wiki with a visual and a Markdown editor, on Postgres. Its admin is made
-  on the setup page, so finish it right after deploying
+- **Ten more templates, 33 in all, every one from a contributor:** Wiki.js, Docmost, Activepieces,
+  Ghostfolio, Flowise, Linkwarden, Excalidraw, FreshRSS, Gotify and ntfy. Where the app makes its
+  admin on the first visit or sign-up, the guide says to do it right after deploying
   ([signing in](docs/guides/new-project.md#signing-in)).
-- **Docmost template.** Collaborative wiki and documentation, with spaces, pages and permissions,
-  on Postgres and Redis. The first visit creates the workspace and its owner, so open its domain
-  right after deploying ([signing in](docs/guides/new-project.md#signing-in)).
-- **Activepieces template.** No-code automation with hundreds of integrations, in one step:
-  Activepieces on Postgres and Redis, where the first account is the admin and others join by
-  invitation.
-- **Ghostfolio template.** A private dashboard for stocks, ETFs and crypto across your accounts,
-  in one step: Ghostfolio on Postgres and Redis, where the first account is the admin.
-- **Flowise template.** Build AI agents and LLM workflows visually, in one step: Flowise on
-  Postgres, where the first account is the owner.
-- **Linkwarden template.** A bookmark manager that keeps a copy of every page, in one step:
-  Linkwarden with its Postgres and Meilisearch. The first account made is its admin; the guide
-  says to make it right after deploying and how to close sign-up after.
-- **Gotify template:** push-notification server (`gotify/server:3.2.0`) with `/app/data` on a
-  volume and a generated `GOTIFY_DEFAULTUSER_PASS` for the initial `admin` user.
-- **ntfy template:** push-notification server (`binwiederhier/ntfy:v2`) with persistent cache and
-  auth volumes and `deny-all` default access.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the
@@ -73,11 +55,6 @@ How to write an entry:
   time reads "4 Mar 2026, 17:05:09" instead of "Mar 4, 2026, 5:05:09 PM", and recent times
   "3 min ago" instead of "3 min. ago".
 
-### Upgrade notes
-
-- With more than one server, run **Upgrade Servers** after upgrading so every server's agent can
-  build a connected GitLab, Gitea or Forgejo server's private repositories.
-
 ### Fixed
 
 - **A push no longer skips Wait for CI** when Wait for CI was switched on moments before: the
@@ -85,7 +62,6 @@ How to write an entry:
 - **Deleting a service, an environment or a project drops its pushes waiting for CI.** Before,
   once CI passed, Servera still tried to deploy the push and marked the commit failed on the Git
   host ("service not found").
-
 - **The search (⌘K) scrolls again** over the projects page: the dialog's scroll lock cancelled the
   list's own wheel and touch scrolling.
 - **Import data from URL is offered for MySQL, MariaDB and Redis databases too.** The Backups tab
@@ -99,6 +75,11 @@ How to write an entry:
   imported Railway name.
 - **A token that cannot be created says so once.** Settings → API Tokens showed the error in its
   form and as a notification too, and a project's Tokens showed the notification twice.
+
+### Upgrade notes
+
+- With more than one server, run **Upgrade Servers** after upgrading so every server's agent can
+  build a connected GitLab, Gitea or Forgejo server's private repositories.
 
 ## v0.1.0-rc.11 (2026-12-11)
 
