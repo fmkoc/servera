@@ -13,6 +13,12 @@ How to write an entry:
 
 ## Unreleased
 
+### Fixed
+
+- **Deleting a service that had crashed now stops counting it on its server**, also when its
+  whole project is deleted. Its deployment was left crashed, so the server could not be removed
+  ("the node still runs services") and the service's image was never cleaned up.
+
 ## v0.1.0-rc.12 (2026-12-12)
 
 ### Added

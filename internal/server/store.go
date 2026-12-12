@@ -810,7 +810,7 @@ func (s *Store) SoftDeleteProject(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE deployments d SET status='removed', finished_at=now(), updated_at=now()
-			FROM services s WHERE d.service_id=s.id AND s.project_id=$1 AND d.status IN ('waiting','queued','building','deploying','active')`, id); err != nil {
+			FROM services s WHERE d.service_id=s.id AND s.project_id=$1 AND d.status = ANY($2)`, id, retiredOnDeleteStatuses()); err != nil {
 			return err
 		}
 		// Domains and public TCP ports belong to running services: a deleted project releases
@@ -1174,7 +1174,7 @@ func (s *Store) UpdateService(ctx context.Context, id uuid.UUID, name, icon stri
 func (s *Store) SoftDeleteService(ctx context.Context, id uuid.UUID) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE deployments SET status='removed', finished_at=now(), updated_at=now()
-			WHERE service_id=$1 AND status IN ('waiting','queued','building','deploying','active')`, id); err != nil {
+			WHERE service_id=$1 AND status = ANY($2)`, id, retiredOnDeleteStatuses()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE volumes SET deleted_at=now() WHERE service_id=$1 AND deleted_at IS NULL`, id); err != nil {
