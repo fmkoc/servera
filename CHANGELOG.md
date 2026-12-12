@@ -13,6 +13,12 @@ How to write an entry:
 
 ## Unreleased
 
+### Changed
+
+- **Dates read day before month, with a 24-hour clock**, as the logs already did: a date's full
+  time reads "4 Mar 2026, 17:05:09" instead of "Mar 4, 2026, 5:05:09 PM", and recent times
+  "3 min ago" instead of "3 min. ago".
+
 ### Fixed
 
 - **Deleting a service that had crashed now stops counting it on its server**, also when its

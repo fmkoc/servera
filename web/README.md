@@ -89,7 +89,8 @@ src/
 - **Errors of mutations are shown by the global handler** in `app/queryClient.ts`, as a toast. A
   screen that shows the error itself, inline in a form, marks the mutation `meta: { silent: true }`
   and says so in a short comment.
-- **Dates and times go through `lib/format.ts`.**
+- **Dates and times go through `lib/format.ts`**, which writes them in one locale, `en-GB`: English
+  words, the day before the month and a 24-hour clock. A format it lacks is added there.
 - **Copying goes through `CopyButton`, `CopyField` or `CopyInline`**; a control of another shape
   uses their `useCopy` from `lib/clipboard.ts`.
 
