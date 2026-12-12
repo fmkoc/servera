@@ -19,6 +19,12 @@ How to write an entry:
   database that crashes on start, for example), as a project already could: the delete stops,
   says why, and offers **Delete Without Backup**. Earlier backups are kept.
 
+### Fixed
+
+- **A delete asks for the name again after Cancel.** Cancel kept the name typed into the
+  dialog, so the delete opened again was already confirmed. Escape and a click outside cleared
+  it already.
+
 ## v0.1.0-rc.13 (2026-12-12)
 
 ### Added
