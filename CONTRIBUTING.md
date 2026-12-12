@@ -73,6 +73,12 @@ pull request.
 - **Commits:** imperative mood, a subject of 72 characters or less, a body that explains why.
 - **No secrets** in commits: tokens, passwords, private keys, `.env` files. Examples use
   `example.com` and documentation addresses (`192.0.2.0/24`).
+- **API routes** under `/api/v1` are declared once, in `declaredRoutes` in
+  [`internal/server/routes.go`](internal/server/routes.go), with named request and response types and
+  the role they need, which the handler takes with `routeAccess(r)`
+  ([ADR 0046](docs/adr/0046-openapi-from-declared-routes.md)). `make openapi` rebuilds
+  `docs/api/openapi.json` and the dashboard's `web/src/lib/openapi.gen.ts` from them; tests fail when
+  either is out of date, or when a route is neither declared nor on the list of those still to move.
 - **API errors** that a client tells apart get a code (`snake_case`, for what went wrong) in
   [`internal/server/api.go`](internal/server/api.go), listed under
   [Errors](docs/guides/api-tokens.md#errors). Clients branch on the code, never on the text.

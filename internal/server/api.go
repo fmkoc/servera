@@ -239,6 +239,7 @@ func (s *Server) routes() http.Handler {
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
+			s.mountDeclared(r) // the routes the OpenAPI document describes (routes.go)
 			r.Get("/me", s.me)
 			r.Get("/me/security", s.getAccountSecurity)
 			r.Post("/me/password", s.changePassword)
@@ -347,21 +348,13 @@ func (s *Server) routes() http.Handler {
 			r.Get("/projects/{projectID}/logs/{logID}/context", s.logContext)
 			r.Get("/projects/{projectID}/dashboard", s.getDashboard)
 			r.Put("/projects/{projectID}/dashboard", s.putDashboard)
-			r.Post("/projects/{projectID}/services", s.createService)
 			r.Get("/projects/{projectID}/shared-variables", s.getSharedVariables)
 			r.Patch("/projects/{projectID}/shared-variables", s.patchSharedVariables)
 
-			r.Get("/services/{serviceID}", s.getService)
-			r.Patch("/services/{serviceID}", s.updateService)
-			r.Delete("/services/{serviceID}", s.deleteService)
-			r.Get("/services/{serviceID}/config", s.getConfig)
-			r.Put("/services/{serviceID}/config", s.putConfig)
 			r.Get("/services/{serviceID}/variables", s.getVariables)
 			r.Patch("/services/{serviceID}/variables", s.patchVariables)
 			r.Get("/services/{serviceID}/changes", s.getServiceChanges)
 			r.Post("/services/{serviceID}/changes/discard", s.discardServiceChanges)
-			r.Get("/services/{serviceID}/deployments", s.listDeployments)
-			r.Post("/services/{serviceID}/deployments", s.deploy)
 			r.Post("/services/{serviceID}/image-update", s.applyImageUpdate)
 			r.Post("/image-updates/check", s.checkImagesNow)
 			r.Get("/services/{serviceID}/domains", s.listDomains)
@@ -379,15 +372,11 @@ func (s *Server) routes() http.Handler {
 			r.Get("/services/{serviceID}/exec", s.execWS)
 			r.Delete("/services/{serviceID}/volumes/{volumeID}", s.deleteVolume)
 			r.Post("/services/{serviceID}/cron/run", s.runCronNow)
-			r.Post("/deployments/{deploymentID}/restart", s.restartDeployment)
 			r.Delete("/projects/{projectID}/environments/{environmentID}", s.deleteEnvironment)
 			r.Patch("/projects/{projectID}/environments/{environmentID}", s.renameEnvironment)
 			r.Get("/services/{serviceID}/recovery", s.recoveryInfo)
 
-			r.Get("/deployments/{deploymentID}", s.getDeployment)
 			r.Get("/deployments/{deploymentID}/logs", s.deploymentLogs)
-			r.Post("/deployments/{deploymentID}/redeploy", s.redeploy)
-			r.Post("/deployments/{deploymentID}/cancel", s.cancelDeployment)
 			r.Delete("/domains/{domainID}", s.deleteDomain)
 			r.Post("/domains/{domainID}/check", s.recheckDomain)
 			r.Get("/domains/{domainID}/cloudflare", s.getDomainCloudflare)
@@ -1094,22 +1083,25 @@ func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
 
 // ---- services -------------------------------------------------------------------------
 
+type createServiceRequest struct {
+	projectParams
+	Name      string              `json:"name,omitempty"`
+	Template  string              `json:"template,omitempty" description:"A database or bucket template's key; empty for an app."`
+	Version   string              `json:"version,omitempty" description:"A database template's version, such as Postgres 16, 17 or 18."`
+	Source    *model.SourceConfig `json:"source,omitempty"`
+	Variables map[string]string   `json:"variables,omitempty"`
+	CanvasX   float64             `json:"canvasX,omitempty"`
+	CanvasY   float64             `json:"canvasY,omitempty"`
+	Deploy    bool                `json:"deploy,omitempty"`
+}
+
 func (s *Server) createService(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Name      string              `json:"name"`
-		Template  string              `json:"template"`
-		Version   string              `json:"version"` // a database template's version (Postgres 16, 17, 18)
-		Source    *model.SourceConfig `json:"source"`
-		Variables map[string]string   `json:"variables"`
-		CanvasX   float64             `json:"canvasX"`
-		CanvasY   float64             `json:"canvasY"`
-		Deploy    bool                `json:"deploy"`
-	}
+	var in createServiceRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -1219,7 +1211,7 @@ func defaultServiceName(src model.SourceConfig) string {
 }
 
 func (s *Server) getService(w http.ResponseWriter, r *http.Request) {
-	sv, _, err := s.serviceCtx(r, "viewer", false)
+	sv, _, err := s.serviceCtx(r, routeAccess(r), false)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1227,18 +1219,22 @@ func (s *Server) getService(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sv)
 }
 
+// updateServiceRequest changes what it carries: an empty name or icon keeps the current one.
+type updateServiceRequest struct {
+	serviceParams
+	Name    string   `json:"name,omitempty"`
+	Icon    string   `json:"icon,omitempty"`
+	CanvasX *float64 `json:"canvasX,omitempty"`
+	CanvasY *float64 `json:"canvasY,omitempty"`
+}
+
 func (s *Server) updateService(w http.ResponseWriter, r *http.Request) {
-	sv, _, err := s.serviceCtx(r, "member", false)
+	sv, _, err := s.serviceCtx(r, routeAccess(r), false)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Name    string   `json:"name"`
-		Icon    string   `json:"icon"`
-		CanvasX *float64 `json:"canvasX"`
-		CanvasY *float64 `json:"canvasY"`
-	}
+	var in updateServiceRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -1254,15 +1250,21 @@ func (s *Server) updateService(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sv)
 }
 
+type deleteServiceRequest struct {
+	serviceParams
+	ConfirmName string `json:"confirmName" description:"The service's name, typed to confirm."`
+}
+
+// ForceRequestBody tells the API document's reflector that this DELETE has a body (ADR 0046).
+func (deleteServiceRequest) ForceRequestBody() {}
+
 func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) {
-	sv, _, err := s.serviceCtx(r, "admin", false)
+	sv, _, err := s.serviceCtx(r, routeAccess(r), false)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		ConfirmName string `json:"confirmName"`
-	}
+	var in deleteServiceRequest
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	if in.ConfirmName != sv.Name {
 		writeError(w, http.StatusUnprocessableEntity, "type the service name to confirm deletion")
@@ -1311,7 +1313,7 @@ func (s *Server) deleteService(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getConfig(w http.ResponseWriter, r *http.Request) {
-	sv, env, err := s.serviceCtx(r, "viewer", true)
+	sv, env, err := s.serviceCtx(r, routeAccess(r), true)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1324,17 +1326,23 @@ func (s *Server) getConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, inst.Config)
 }
 
+type putConfigRequest struct {
+	serviceEnvParams
+	model.ServiceConfig
+}
+
 func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
-	sv, env, err := s.serviceCtx(r, "member", true)
+	sv, env, err := s.serviceCtx(r, routeAccess(r), true)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var cfg model.ServiceConfig
-	if err := decode(r, &cfg); err != nil {
+	var in putConfigRequest
+	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
+	cfg := in.ServiceConfig
 	if err := cfg.Validate(); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -1554,15 +1562,18 @@ func (s *Server) enqueueDeployment(ctx context.Context, serviceID, envID uuid.UU
 	return d, nil
 }
 
+type deployRequest struct {
+	serviceEnvParams
+	Commit string `json:"commit,omitempty" pattern:"^[0-9a-fA-F]{7,40}$" description:"A commit of the service's repository to deploy, without pinning it. The body may be left out."`
+}
+
 func (s *Server) deploy(w http.ResponseWriter, r *http.Request) {
-	sv, env, err := s.serviceCtx(r, "member", true)
+	sv, env, err := s.serviceCtx(r, routeAccess(r), true)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Commit string `json:"commit"`
-	}
+	var in deployRequest
 	if r.ContentLength > 0 {
 		if err := decode(r, &in); err != nil {
 			s.fail(w, err)
@@ -1604,8 +1615,13 @@ func (s *Server) deploy(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, d)
 }
 
+type listDeploymentsRequest struct {
+	serviceEnvParams
+	Limit int `query:"limit" json:"-" minimum:"1" maximum:"100" default:"30" description:"A limit outside 1-100 gives the default."`
+}
+
 func (s *Server) listDeployments(w http.ResponseWriter, r *http.Request) {
-	sv, env, err := s.serviceCtx(r, "viewer", true)
+	sv, env, err := s.serviceCtx(r, routeAccess(r), true)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1647,18 +1663,29 @@ func (s *Server) deploymentFromURL(r *http.Request, min string) (Deployment, Ser
 	return d, sv, nil
 }
 
+type deploymentDetail struct {
+	Deployment Deployment `json:"deployment"`
+	// Replicas are its containers as their nodes report them; null when none reports.
+	Replicas []protocol.WorkloadStatus `json:"replicas"`
+}
+
 func (s *Server) getDeployment(w http.ResponseWriter, r *http.Request) {
-	d, _, err := s.deploymentFromURL(r, "viewer")
+	d, _, err := s.deploymentFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"deployment": d, "replicas": s.hub.WorkloadStatuses(d.ID)})
+	writeJSON(w, http.StatusOK, deploymentDetail{Deployment: d, Replicas: s.hub.WorkloadStatuses(d.ID)})
+}
+
+type redeployRequest struct {
+	deploymentParams
+	Rollback bool `query:"rollback" json:"-" description:"Restore the old deployment's settings too, instead of applying the current ones."`
 }
 
 // redeploy deploys the exact same commit/image and config again (also used for rollback).
 func (s *Server) redeploy(w http.ResponseWriter, r *http.Request) {
-	old, sv, err := s.deploymentFromURL(r, "member")
+	old, sv, err := s.deploymentFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1686,7 +1713,7 @@ func (s *Server) redeploy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) cancelDeployment(w http.ResponseWriter, r *http.Request) {
-	d, sv, err := s.deploymentFromURL(r, "member")
+	d, sv, err := s.deploymentFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
