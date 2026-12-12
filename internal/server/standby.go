@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -206,7 +207,7 @@ func (s *Server) standbyStatus(ctx context.Context, t *dbTarget) StandbyStatus {
 			st.Node = n.Name
 		}
 	}
-	if t.dep.Status != "active" || t.dep.NodeID == nil {
+	if t.dep.Status != StatusActive || t.dep.NodeID == nil {
 		st.State = "disconnected"
 		return st
 	}
@@ -227,7 +228,7 @@ SELECT coalesce((SELECT state || '|' || sync_state || '|' || coalesce(pg_wal_lsn
 		st.State = "needs-copy"
 	case repl == "":
 		st.State = "disconnected"
-		if serr != nil || sdep.Status != "active" {
+		if serr != nil || sdep.Status != StatusActive {
 			st.State = "copying"
 		}
 	default:
@@ -251,7 +252,7 @@ SELECT coalesce((SELECT state || '|' || sync_state || '|' || coalesce(pg_wal_lsn
 // canAddStandby says whether a standby can be added: the database runs, on a node whose agent
 // supervises databases, and another such node can take the standby.
 func (s *Server) canAddStandby(ctx context.Context, t *dbTarget) (bool, string) {
-	if t.dep.Status != "active" || t.dep.NodeID == nil {
+	if t.dep.Status != StatusActive || t.dep.NodeID == nil {
 		return false, "the database must be running"
 	}
 	if !s.hub.hasFeature(*t.dep.NodeID, protocol.FeatureSupervised) {
@@ -464,7 +465,7 @@ func (s *Server) dropStandby(ctx context.Context, t *dbTarget, sb Service) error
 		return err
 	}
 	s.hub.PushAll(ctx)
-	if t.dep.Status != "active" || t.dep.NodeID == nil {
+	if t.dep.Status != StatusActive || t.dep.NodeID == nil {
 		return nil
 	}
 	// The slot is dropped once the standby has stopped using it.
@@ -554,7 +555,7 @@ func (s *Server) failoverToStandby(ctx context.Context, t *dbTarget) (map[string
 		return nil, errors.New("the database's server is connected: promoting now would make two primaries. Promotion is for a server that is lost")
 	}
 	sdep, err := s.store.ActiveDeployment(ctx, sb.ID, t.env.ID)
-	if err != nil || sdep.NodeID == nil || sdep.Status != "active" || !s.hub.Online(*sdep.NodeID) {
+	if err != nil || sdep.NodeID == nil || sdep.Status != StatusActive || !s.hub.Online(*sdep.NodeID) {
 		return nil, errors.New("the standby is not running")
 	}
 	t.dep = prev
@@ -646,8 +647,8 @@ func (s *Server) baseBackupAfterFailover(ctx context.Context, depID, serviceID, 
 		if err != nil {
 			return
 		}
-		switch d.Status {
-		case "active":
+		switch {
+		case d.Status == StatusActive:
 			b, err := s.runBackupKind(ctx, serviceID, envID, "base", "failover")
 			if err != nil {
 				s.deployer.logf(depID, "build", "The base backup after the failover failed (%v): point-in-time recovery reaches times after the failover from the next daily base backup", err)
@@ -655,7 +656,7 @@ func (s *Server) baseBackupAfterFailover(ctx context.Context, depID, serviceID, 
 			}
 			s.deployer.logf(depID, "build", "Took a base backup on this server (%s): point-in-time recovery reaches every time from now on", b.CreatedAt.UTC().Format(time.RFC3339))
 			return
-		case "failed", "crashed", "cancelled", "removed":
+		case slices.Contains(endedStatuses(), d.Status):
 			return
 		}
 		if time.Now().After(deadline) {

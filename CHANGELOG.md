@@ -19,6 +19,18 @@ How to write an entry:
   reworded. The first is `final_backup_failed`: deleting a project or a database stopped because
   a final backup failed, and nothing was deleted ([errors](docs/guides/api-tokens.md#errors)).
 
+### Changed
+
+- **Dates read day before month, with a 24-hour clock**, as the logs already did: a date's full
+  time reads "4 Mar 2026, 17:05:09" instead of "Mar 4, 2026, 5:05:09 PM", and recent times
+  "3 min ago" instead of "3 min. ago".
+
+### Fixed
+
+- **Deleting a service that had crashed now stops counting it on its server**, also when its
+  whole project is deleted. Its deployment was left crashed, so the server could not be removed
+  ("the node still runs services") and the service's image was never cleaned up.
+
 ## v0.1.0-rc.12 (2026-12-12)
 
 ### Added

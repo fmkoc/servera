@@ -201,12 +201,25 @@ func shownAsFailingStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusFailed, StatusCrashed}
 }
 
+// sqlIn writes a set into a query as `IN ('queued','building')`. A query passes its set as a
+// parameter (`status = ANY($1)`), but pgx prepares every query, and Postgres may run a prepared
+// statement on a generic plan, made without the parameter's value: it cannot use the partial index
+// deployments_status_idx, and it guesses how many rows match. Where that changes the plan, the
+// query writes its set with sqlIn. The statuses are plain words: nothing to escape.
+func sqlIn(set []DeploymentStatus) string {
+	quoted := make([]string, len(set))
+	for i, s := range set {
+		quoted[i] = "'" + string(s) + "'"
+	}
+	return "IN (" + strings.Join(quoted, ",") + ")"
+}
+
 type Deployment struct {
 	ID            uuid.UUID           `json:"id"`
 	ServiceID     uuid.UUID           `json:"serviceId"`
 	EnvironmentID uuid.UUID           `json:"environmentId"`
 	NodeID        *uuid.UUID          `json:"nodeId"`
-	Status        string              `json:"status"`
+	Status        DeploymentStatus    `json:"status"`
 	StatusDetail  string              `json:"statusDetail"`
 	Trigger       string              `json:"trigger"`
 	TriggeredBy   *uuid.UUID          `json:"triggeredBy"`
@@ -691,8 +704,8 @@ func (s *Store) ProjectEnvironments(ctx context.Context) map[uuid.UUID][]Environ
 	rows, err := s.db.Query(ctx, `SELECT e.project_id, e.id, e.name,
 		count(i.service_id),
 		count(*) FILTER (WHERE d.status='active'),
-		count(*) FILTER (WHERE d.status IN ('waiting','queued','building','deploying')),
-		count(*) FILTER (WHERE d.status IN ('failed','crashed'))
+		count(*) FILTER (WHERE d.status = ANY($1)),
+		count(*) FILTER (WHERE d.status = ANY($2))
 		FROM environments e
 		LEFT JOIN (service_instances si JOIN services sv ON sv.id=si.service_id AND sv.deleted_at IS NULL) i
 			ON i.environment_id=e.id
@@ -700,7 +713,7 @@ func (s *Store) ProjectEnvironments(ctx context.Context) map[uuid.UUID][]Environ
 			WHERE service_id=i.service_id AND environment_id=e.id ORDER BY created_at DESC LIMIT 1) d ON true
 		WHERE e.deleted_at IS NULL
 		GROUP BY e.project_id, e.id, e.name, e.created_at
-		ORDER BY e.created_at`)
+		ORDER BY e.created_at`, shownAsDeployingStatuses(), shownAsFailingStatuses())
 	if err != nil {
 		return out
 	}
@@ -721,13 +734,13 @@ func (s *Store) ProjectStates(ctx context.Context) map[uuid.UUID][3]int {
 	out := map[uuid.UUID][3]int{}
 	rows, err := s.db.Query(ctx, `SELECT sv.project_id,
 		count(*) FILTER (WHERE d.status='active'),
-		count(*) FILTER (WHERE d.status IN ('waiting','queued','building','deploying')),
-		count(*) FILTER (WHERE d.status IN ('failed','crashed'))
+		count(*) FILTER (WHERE d.status = ANY($1)),
+		count(*) FILTER (WHERE d.status = ANY($2))
 		FROM (SELECT DISTINCT ON (service_id, environment_id) service_id, environment_id, status FROM deployments
 			ORDER BY service_id, environment_id, created_at DESC) d
 		JOIN services sv ON sv.id=d.service_id AND sv.deleted_at IS NULL
 		JOIN environments e ON e.id=d.environment_id AND e.deleted_at IS NULL
-		GROUP BY sv.project_id`)
+		GROUP BY sv.project_id`, shownAsDeployingStatuses(), shownAsFailingStatuses())
 	if err != nil {
 		return out
 	}
@@ -797,7 +810,7 @@ func (s *Store) SoftDeleteProject(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE deployments d SET status='removed', finished_at=now(), updated_at=now()
-			FROM services s WHERE d.service_id=s.id AND s.project_id=$1 AND d.status IN ('waiting','queued','building','deploying','active')`, id); err != nil {
+			FROM services s WHERE d.service_id=s.id AND s.project_id=$1 AND d.status = ANY($2)`, id, retiredOnDeleteStatuses()); err != nil {
 			return err
 		}
 		// Domains and public TCP ports belong to running services: a deleted project releases
@@ -1161,7 +1174,7 @@ func (s *Store) UpdateService(ctx context.Context, id uuid.UUID, name, icon stri
 func (s *Store) SoftDeleteService(ctx context.Context, id uuid.UUID) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE deployments SET status='removed', finished_at=now(), updated_at=now()
-			WHERE service_id=$1 AND status IN ('waiting','queued','building','deploying','active')`, id); err != nil {
+			WHERE service_id=$1 AND status = ANY($2)`, id, retiredOnDeleteStatuses()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE volumes SET deleted_at=now() WHERE service_id=$1 AND deleted_at IS NULL`, id); err != nil {
@@ -1455,7 +1468,7 @@ func (s *Store) CreateDeployment(ctx context.Context, d *Deployment) error {
 	d.ID = ids.New()
 	// A push waiting for its CI starts as 'waiting' (waitci.go); everything else is queued.
 	status := "queued"
-	if d.Status == "waiting" {
+	if d.Status == StatusWaiting {
 		status = "waiting"
 	}
 	return s.db.QueryRow(ctx, `INSERT INTO deployments (id,service_id,environment_id,node_id,status,status_detail,trigger,triggered_by,config,source,image)
@@ -1490,7 +1503,7 @@ func (s *Store) SetDeploymentSettings(ctx context.Context, id uuid.UUID, cfg mod
 func (s *Store) RestorableDeployment(ctx context.Context, failed Deployment) (Deployment, error) {
 	var busy bool
 	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM deployments WHERE service_id=$1 AND environment_id=$2 AND id<>$3
-		AND (status IN ('active','deploying') OR (created_at > $4 AND status IN ('queued','building'))))`,
+		AND (status `+sqlIn(liveOrStartingStatuses())+` OR (created_at > $4 AND status `+sqlIn(beforeStartStatuses())+`)))`,
 		failed.ServiceID, failed.EnvironmentID, failed.ID, failed.CreatedAt).Scan(&busy); err != nil {
 		return Deployment{}, err
 	}
@@ -1530,8 +1543,8 @@ func (s *Store) LatestDeployments(ctx context.Context, envID uuid.UUID) ([]Deplo
 // and active ones, plus recently replaced ones still draining.
 func (s *Store) RunningDeployments(ctx context.Context) ([]Deployment, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+deploymentCols+` FROM deployments d
-		WHERE d.status IN ('deploying','active','crashed')
-		   OR (d.status='removed' AND d.trigger <> 'deleted' AND d.finished_at > now() - make_interval(secs => coalesce((d.config->'deploy'->>'drainSeconds')::int, 10)))`)
+		WHERE d.status = ANY($1)
+		   OR (d.status='removed' AND d.trigger <> 'deleted' AND d.finished_at > now() - make_interval(secs => coalesce((d.config->'deploy'->>'drainSeconds')::int, 10)))`, runningStatuses())
 	if err != nil {
 		return nil, err
 	}
@@ -1539,13 +1552,13 @@ func (s *Store) RunningDeployments(ctx context.Context) ([]Deployment, error) {
 }
 
 // SetDeploymentStatus moves a deployment to a new status and stamps the matching times.
-func (s *Store) SetDeploymentStatus(ctx context.Context, id uuid.UUID, status, detail string) error {
+func (s *Store) SetDeploymentStatus(ctx context.Context, id uuid.UUID, status DeploymentStatus, detail string) error {
 	_, err := s.db.Exec(ctx, `UPDATE deployments SET status=$2, status_detail=$3, updated_at=now(),
 		build_started_at = CASE WHEN $2='building' THEN now() ELSE build_started_at END,
 		build_finished_at = CASE WHEN status='building' AND $2<>'building' THEN now() ELSE build_finished_at END,
 		started_at = CASE WHEN $2='deploying' THEN now() ELSE started_at END,
-		finished_at = CASE WHEN $2 IN ('failed','crashed','removed','cancelled') THEN now() ELSE finished_at END
-		WHERE id=$1`, id, status, detail)
+		finished_at = CASE WHEN $2 = ANY($4) THEN now() ELSE finished_at END
+		WHERE id=$1`, id, status, detail, endedStatuses())
 	return err
 }
 
@@ -1708,7 +1721,7 @@ func (s *Store) DeploymentsByStatus(ctx context.Context, statuses ...string) ([]
 // ActiveDeployment returns the active (or crashed) deployment of a service instance.
 func (s *Store) ActiveDeployment(ctx context.Context, serviceID, envID uuid.UUID) (Deployment, error) {
 	return scanDeployment(s.db.QueryRow(ctx, `SELECT `+deploymentCols+` FROM deployments WHERE service_id=$1 AND environment_id=$2
-		AND status IN ('active','crashed') ORDER BY created_at DESC LIMIT 1`, serviceID, envID))
+		AND status = ANY($3) ORDER BY created_at DESC LIMIT 1`, serviceID, envID, currentStatuses()))
 }
 
 // ServiceInstancesWithSchedules returns instances that have a backup or cron schedule.
@@ -1776,7 +1789,7 @@ func (s *Store) ActivateDeployment(ctx context.Context, d Deployment) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		var newer bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM deployments d, deployments me WHERE me.id=$3
-			AND d.service_id=$1 AND d.environment_id=$2 AND d.id<>$3 AND d.created_at > me.created_at AND d.status IN ('active','deploying'))`,
+			AND d.service_id=$1 AND d.environment_id=$2 AND d.id<>$3 AND d.created_at > me.created_at AND d.status `+sqlIn(liveOrStartingStatuses())+`)`,
 			d.ServiceID, d.EnvironmentID, d.ID).Scan(&newer); err != nil {
 			return err
 		}
@@ -1790,8 +1803,8 @@ func (s *Store) ActivateDeployment(ctx context.Context, d Deployment) error {
 		// A crashed one is retired too: it would otherwise stay in its node's desired state (a node
 		// that comes back after its services ran elsewhere must not start it again, ADR 0031).
 		if _, err := tx.Exec(ctx, `UPDATE deployments SET status='removed', status_detail='replaced by a newer deployment',
-			finished_at=now(), updated_at=now() WHERE service_id=$1 AND environment_id=$2 AND id<>$3 AND status IN ('active','deploying','crashed')`,
-			d.ServiceID, d.EnvironmentID, d.ID); err != nil {
+			finished_at=now(), updated_at=now() WHERE service_id=$1 AND environment_id=$2 AND id<>$3 AND status = ANY($4)`,
+			d.ServiceID, d.EnvironmentID, d.ID, runningStatuses()); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE deployments SET status='active', status_detail='', updated_at=now(), live_at=coalesce(live_at, now()) WHERE id=$1`, d.ID)
@@ -1815,7 +1828,7 @@ func (s *Store) SupersedeDeploying(ctx context.Context, d Deployment) ([]uuid.UU
 func (s *Store) SupersedeQueued(ctx context.Context, d Deployment) ([]uuid.UUID, error) {
 	rows, err := s.db.Query(ctx, `UPDATE deployments SET status='cancelled', status_detail='superseded by a newer deployment',
 		finished_at=now(), updated_at=now() WHERE service_id=$1 AND environment_id=$2 AND id<>$3 AND created_at < $4
-		AND status IN ('queued','building') RETURNING id`, d.ServiceID, d.EnvironmentID, d.ID, d.CreatedAt)
+		AND status `+sqlIn(beforeStartStatuses())+` RETURNING id`, d.ServiceID, d.EnvironmentID, d.ID, d.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -2183,7 +2196,7 @@ func (s *Store) HandOverStandby(ctx context.Context, db, standby Service, envID,
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE deployments SET status='removed', status_detail='replaced by its standby after its server was lost',
 			finished_at=now() - interval '1 hour', updated_at=now()
-			WHERE service_id=$1 AND environment_id=$2 AND status IN ('queued','building','deploying','active','crashed')`, db.ID, envID); err != nil {
+			WHERE service_id=$1 AND environment_id=$2 AND status = ANY($3)`, db.ID, envID, inUseStatuses()); err != nil {
 			return err
 		}
 		var dbVol, sbVol uuid.UUID
@@ -2207,7 +2220,7 @@ func (s *Store) HandOverStandby(ctx context.Context, db, standby Service, envID,
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE deployments SET status='removed', status_detail='promoted to be its database', finished_at=now() - interval '1 hour', updated_at=now()
-			WHERE service_id=$1 AND status IN ('queued','building','deploying','active','crashed')`, standby.ID); err != nil {
+			WHERE service_id=$1 AND status = ANY($2)`, standby.ID, inUseStatuses()); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE services SET deleted_at=now() WHERE id=$1`, standby.ID)
@@ -2221,7 +2234,7 @@ func (s *Store) HandOverStandby(ctx context.Context, db, standby Service, envID,
 func (s *Store) RemoveEnvironment(ctx context.Context, envID uuid.UUID) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE deployments SET status='removed', finished_at=now() - interval '1 hour', updated_at=now()
-			WHERE environment_id=$1 AND status IN ('waiting','queued','building','deploying','active','crashed')`, envID); err != nil {
+			WHERE environment_id=$1 AND status = ANY($2)`, envID, retiredOnDeleteStatuses()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE volumes SET deleted_at=now() WHERE environment_id=$1 AND deleted_at IS NULL`, envID); err != nil {

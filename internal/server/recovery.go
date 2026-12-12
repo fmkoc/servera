@@ -203,7 +203,7 @@ func (s *Server) newerDeploymentPending(ctx context.Context, d Deployment) bool 
 		return false
 	}
 	for _, x := range deps {
-		if x.CreatedAt.After(d.CreatedAt) && (x.Status == "queued" || x.Status == "building" || x.Status == "deploying") {
+		if x.CreatedAt.After(d.CreatedAt) && slices.Contains(inProgressStatuses(), x.Status) {
 			return true
 		}
 	}

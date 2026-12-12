@@ -50,7 +50,7 @@ func (s *Server) planProxies(ctx context.Context, ds *protocol.DesiredState, nod
 		if *d.NodeID == nodeID || !localEnvs[d.EnvironmentID] || localServices[d.ServiceID.String()+"/"+d.EnvironmentID.String()] {
 			continue
 		}
-		if d.Status != "active" && d.Status != "crashed" {
+		if !slices.Contains(currentStatuses(), d.Status) {
 			continue
 		}
 		ips := replicaIPs(d.ID)
@@ -422,8 +422,7 @@ func (s *Server) desiredStateWithSnapshot(ctx context.Context, nodeID uuid.UUID,
 	serving := map[string][]planDeployment{}
 	for _, d := range plan {
 		key := d.ServiceID.String() + "/" + d.EnvironmentID.String()
-		switch d.Status {
-		case "active", "crashed", "deploying":
+		if slices.Contains(runningStatuses(), d.Status) {
 			serving[key] = append(serving[key], d)
 		}
 	}
@@ -433,8 +432,8 @@ func (s *Server) desiredStateWithSnapshot(ctx context.Context, nodeID uuid.UUID,
 	for _, a := range addressed {
 		key := a.ID.String() + "/" + a.EnvironmentID.String()
 		deps := serving[key]
-		if slices.ContainsFunc(deps, func(d planDeployment) bool { return d.Status != "deploying" }) {
-			deps = slices.DeleteFunc(slices.Clone(deps), func(d planDeployment) bool { return d.Status == "deploying" })
+		if slices.ContainsFunc(deps, func(d planDeployment) bool { return d.Status != StatusDeploying }) {
+			deps = slices.DeleteFunc(slices.Clone(deps), func(d planDeployment) bool { return d.Status == StatusDeploying })
 		}
 		addr := protocol.Address{
 			Name:      addressName(a.Slug, a.EnvironmentID),
@@ -484,7 +483,7 @@ func (s *Server) desiredStateWithSnapshot(ctx context.Context, nodeID uuid.UUID,
 	upstreams := map[string][]string{}
 	publicTargets := map[string]bool{}
 	for _, d := range plan {
-		if d.Status != "active" && d.Status != "crashed" {
+		if !slices.Contains(currentStatuses(), d.Status) {
 			continue
 		}
 		key := d.ServiceID.String() + "/" + d.EnvironmentID.String()

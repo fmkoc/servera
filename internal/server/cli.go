@@ -273,7 +273,7 @@ func (s *Server) agentDownloadUpload(w http.ResponseWriter, r *http.Request) {
 	// shared with every node of the installation.
 	var building bool
 	_ = s.store.db.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM deployments WHERE source->>'upload'=$1 AND node_id=$2
-		AND status IN ('queued','building','deploying'))`, id.String(), node.ID).Scan(&building)
+		AND status `+sqlIn(inProgressStatuses())+`)`, id.String(), node.ID).Scan(&building)
 	if !building {
 		http.NotFound(w, r)
 		return
@@ -294,7 +294,7 @@ func (s *Server) pruneUploads(ctx context.Context) {
 		}
 		id := strings.TrimSuffix(e.Name(), ".tar.gz")
 		var inUse bool
-		_ = s.store.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM deployments WHERE source->>'upload'=$1 AND status IN ('active','crashed','deploying','building','queued'))`, id).Scan(&inUse)
+		_ = s.store.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM deployments WHERE source->>'upload'=$1 AND status = ANY($2))`, id, inUseStatuses()).Scan(&inUse)
 		if !inUse {
 			_ = os.Remove(filepath.Join(s.uploadDir(), e.Name()))
 		}

@@ -7,7 +7,9 @@
 #      restores the backup and checks the row is back
 #   3. builds an app from a Git repository with Railpack, wires DATABASE_URL by reference
 #      and checks it answers over HTTP
-#   4. pauses Postgres so its final backup fails, and checks that deleting it, or the project,
+#   4. lets two services crash, deletes one and the other's project, and checks neither still
+#      counts on its server (a deployment left crashed kept the server from being removed)
+#   5. pauses Postgres so its final backup fails, and checks that deleting it, or the project,
 #      stops with the code final_backup_failed and deletes nothing
 #
 # Usage: SERVERA_URL=http://servera.localhost SERVERA_EMAIL=... SERVERA_PASSWORD=... scripts/smoke-test.sh
@@ -133,7 +135,40 @@ for _ in $(seq 1 15); do curl -sf "http://$AHOST/" >/dev/null && break; sleep 1;
 curl -sf "http://$AHOST/" >/dev/null || { echo "app did not answer"; exit 1; }
 ok "http://$AHOST answers: $(curl -s "http://$AHOST/" | head -c 60)"
 
-step "4. A failed final backup stops a delete, and says so with its code"
+step "4. A crashed service, deleted with its project or alone, no longer counts on its server"
+# Each runs for 20 seconds, past the 5 that make it healthy, then exits with an error and is not
+# restarted: its deployment goes active, then crashed.
+CNAME="smoke crash $(date +%H%M%S)"
+P=$(api POST /projects "{\"name\":\"$CNAME\"}")
+CPID=$(echo "$P" | json 'd["project"]["id"]'); CENV=$(echo "$P" | json 'd["environment"]["id"]')
+CREATED+=("$CPID|$CNAME")
+CRASHERS=()
+for name in alone with-project; do
+  sid=$(api POST "/projects/$CPID/services" "{\"name\":\"$name\",\"source\":{\"type\":\"image\",\"image\":\"busybox:1.37\"}}" | json 'd["id"]')
+  api PUT "/services/$sid/config?environment=$CENV" '{"source":{"type":"image","image":"busybox:1.37"},"build":{},"deploy":{"startCommand":"sh -c \"sleep 20; exit 3\"","restartPolicy":"never"},"backup":{}}' >/dev/null
+  api POST "/services/$sid/deployments?environment=$CENV" >/dev/null
+  CRASHERS+=("$sid")
+done
+for sid in "${CRASHERS[@]}"; do
+  st=""
+  for _ in $(seq 1 60); do
+    st=$(api GET "/services/$sid/deployments?environment=$CENV&limit=1" | json 'd[0]["status"]')
+    case $st in crashed | failed | cancelled) break ;; esac
+    sleep 2
+  done
+  [ "$st" = crashed ] || { echo "the service did not crash: $st"; exit 1; }
+done
+ok "both services crashed"
+# A server counts a deployment until it is removed (deleting a node checks this).
+left() { docker exec servera-db psql -U servera -d servera -Atc "select count(*) from deployments where service_id='$1' and status <> 'removed'"; }
+api DELETE "/services/${CRASHERS[0]}" '{"confirmName":"alone"}' >/dev/null
+[ "$(left "${CRASHERS[0]}")" = 0 ] || { echo "the deleted service still has a deployment that is not removed"; exit 1; }
+ok "deleting the service removed its deployment"
+api DELETE "/projects/$CPID" "{\"confirmName\":\"$CNAME\"}" >/dev/null
+[ "$(left "${CRASHERS[1]}")" = 0 ] || { echo "the deleted project's service still has a deployment that is not removed"; exit 1; }
+ok "deleting the project removed its service's deployment"
+
+step "5. A failed final backup stops a delete, and says so with its code"
 # A paused container refuses the backup's exec, so the final backup fails at once.
 svc_docker "$DB" pause >/dev/null
 delete() { # path json → the body, then the status on the last line

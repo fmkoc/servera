@@ -414,7 +414,7 @@ func (s *Server) previewCommentBody(ctx context.Context, p Project, row *Preview
 	envID := *row.EnvironmentID
 	svcs, _ := s.store.ListServices(ctx, p.ID)
 	latest, _ := s.store.LatestDeployments(ctx, envID)
-	status := map[uuid.UUID]string{}
+	status := map[uuid.UUID]DeploymentStatus{}
 	for _, d := range latest {
 		status[d.ServiceID] = d.Status
 	}
@@ -438,10 +438,10 @@ func (s *Server) previewCommentBody(ctx context.Context, p Project, row *Preview
 			}
 			link = fmt.Sprintf("[%s](%s://%s)", ds[0].Hostname, scheme, ds[0].Hostname)
 		}
-		word := map[string]string{"active": "✅ Live", "queued": "⏳ Queued", "building": "⏳ Building", "deploying": "⏳ Starting",
-			"failed": "❌ Failed", "crashed": "❌ Crashed", "cancelled": "Cancelled"}[st]
+		word := map[DeploymentStatus]string{StatusActive: "✅ Live", StatusQueued: "⏳ Queued", StatusBuilding: "⏳ Building",
+			StatusDeploying: "⏳ Starting", StatusFailed: "❌ Failed", StatusCrashed: "❌ Crashed", StatusCancelled: "Cancelled"}[st]
 		if word == "" {
-			word = st
+			word = string(st)
 		}
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", sv.Name, link, word)
 	}

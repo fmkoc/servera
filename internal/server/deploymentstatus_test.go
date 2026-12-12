@@ -100,6 +100,12 @@ func TestDeploymentStatusTableMatchesSchema(t *testing.T) {
 	}
 }
 
+func TestSQLIn(t *testing.T) {
+	if got, want := sqlIn(beforeStartStatuses()), "IN ('queued','building')"; got != want {
+		t.Errorf("sqlIn(beforeStartStatuses()) = %s, want %s", got, want)
+	}
+}
+
 func sortedStatuses(s []DeploymentStatus) []DeploymentStatus {
 	s = slices.Clone(s)
 	slices.Sort(s)

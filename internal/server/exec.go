@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -193,7 +194,7 @@ func (s *Server) restartDeployment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if d.NodeID == nil || (d.Status != "active" && d.Status != "crashed") {
+	if d.NodeID == nil || !slices.Contains(currentStatuses(), d.Status) {
 		writeError(w, http.StatusConflict, "only running deployments can be restarted")
 		return
 	}

@@ -129,7 +129,7 @@ func (d *deployer) checkMySQLImage(ctx context.Context, dep *Deployment, cfg *mo
 		return nil
 	}
 	active, err := d.srv.store.ActiveDeployment(ctx, dep.ServiceID, dep.EnvironmentID)
-	if err != nil || active.Status != "active" {
+	if err != nil || active.Status != StatusActive {
 		d.logf(dep.ID, "build", "warning: the database is not running, so it is upgraded from %s to %s without a backup first", probe.DataVersion, probe.Version)
 		return nil
 	}

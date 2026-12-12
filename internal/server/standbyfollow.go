@@ -115,7 +115,7 @@ func (s *Server) newStandbyFollow(ctx context.Context, sb Service, envID uuid.UU
 func (s *Server) standbyBusy(ctx context.Context, serviceID, envID uuid.UUID) bool {
 	var n int
 	_ = s.store.db.QueryRow(ctx, `SELECT count(*) FROM deployments WHERE service_id=$1 AND environment_id=$2
-		AND status IN ('queued','building','deploying')`, serviceID, envID).Scan(&n)
+		AND status `+sqlIn(inProgressStatuses()), serviceID, envID).Scan(&n)
 	return n > 0
 }
 
@@ -162,7 +162,7 @@ func (d *deployer) standbyFirst(ctx context.Context, dep Deployment, sv Service,
 	}
 	dep.Config = cur.Config // as the image checks left it
 	sdep, err := d.srv.store.ActiveDeployment(ctx, sb.ID, dep.EnvironmentID)
-	if err != nil || sdep.Status != "active" || sdep.NodeID == nil || !d.srv.hub.Online(*sdep.NodeID) {
+	if err != nil || sdep.Status != StatusActive || sdep.NodeID == nil || !d.srv.hub.Online(*sdep.NodeID) {
 		d.logf(dep.ID, "deploy", "The standby %s is not running: it follows the database once it runs again", sb.Name)
 		return nil
 	}
@@ -191,7 +191,7 @@ func (d *deployer) standbyFirst(ctx context.Context, dep Deployment, sv Service,
 		return ctx.Err()
 	}
 	got, err := d.srv.store.GetDeployment(ctx, follow.ID)
-	if err != nil || got.Status != "active" {
+	if err != nil || got.Status != StatusActive {
 		detail := "it did not start"
 		if err == nil && got.StatusDetail != "" {
 			detail = got.StatusDetail
@@ -268,7 +268,7 @@ func (s *Server) watchStandby(ctx context.Context, w *standbyWatch, sbID, envID 
 	}
 	ddep, err1 := s.store.ActiveDeployment(ctx, db.ID, envID)
 	sdep, err2 := s.store.ActiveDeployment(ctx, sb.ID, envID)
-	if err1 != nil || err2 != nil || ddep.Status != "active" || sdep.Status != "active" || ddep.NodeID == nil || sdep.NodeID == nil ||
+	if err1 != nil || err2 != nil || ddep.Status != StatusActive || sdep.Status != StatusActive || ddep.NodeID == nil || sdep.NodeID == nil ||
 		!s.hub.Online(*ddep.NodeID) || !s.hub.Online(*sdep.NodeID) || s.standbyBusy(ctx, db.ID, envID) || s.standbyBusy(ctx, sb.ID, envID) {
 		return
 	}

@@ -54,7 +54,7 @@ func (s *Server) setupChecklist(ctx context.Context) checklist {
 	_ = s.store.GetSetting(ctx, settingOffsiteNoticeDismissed, &noticeDismissed)
 	c.OffsiteNotice = !noticeDismissed && !setting(settingBackupTarget) &&
 		s.exists(ctx, `SELECT 1 FROM deployments d JOIN services sv ON sv.id = d.service_id
-			WHERE sv.kind = 'database' AND d.status IN ('active','crashed')`)
+			WHERE sv.kind = 'database' AND d.status = ANY($1)`, currentStatuses())
 	return c
 }
 

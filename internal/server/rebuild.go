@@ -633,10 +633,10 @@ func (s *Server) waitDeployment(ctx context.Context, id uuid.UUID, limit time.Du
 	for {
 		d, err := s.store.GetDeployment(ctx, id)
 		if err == nil {
-			switch d.Status {
-			case "active":
+			switch {
+			case d.Status == StatusActive:
 				return nil
-			case "failed", "crashed", "removed", "cancelled":
+			case slices.Contains(endedStatuses(), d.Status):
 				if d.StatusDetail != "" {
 					return fmt.Errorf("the deployment %s: %s", d.Status, d.StatusDetail)
 				}

@@ -51,6 +51,7 @@ record supersedes an earlier one.
 | [0043](0043-workspace-members-and-invitations.md) | Workspace members and invitations | Accepted |
 | [0044](0044-gitlab-gitea-forgejo.md) | GitLab, Gitea and Forgejo | Accepted |
 | [0045](0045-previews-and-ci-on-every-git-host.md) | Previews and Wait for CI on every Git host | Accepted |
+| [0046](0046-openapi-from-declared-routes.md) | The OpenAPI document, built from declared routes | Accepted |
 
 ## Template
 

@@ -203,7 +203,7 @@ func (s *Server) createPushDeployment(ctx context.Context, d *Deployment) error 
 	d.Config = inst.Config
 	if d.Config.Source.WaitForCI && d.Config.Source.Type == model.SourceRepo {
 		if _, err := s.hostOf(ctx, s.workspaceOfService(ctx, d.ServiceID), d.Config.Source.Repo, true); err == nil {
-			d.Status, d.StatusDetail = "waiting", "Waiting for CI"
+			d.Status, d.StatusDetail = StatusWaiting, "Waiting for CI"
 		}
 	}
 	if err := s.store.CreateDeployment(ctx, d); err != nil {
@@ -211,7 +211,7 @@ func (s *Server) createPushDeployment(ctx context.Context, d *Deployment) error 
 	}
 	_, err = s.store.db.Exec(ctx, `UPDATE deployments SET status='skipped', status_detail='A newer commit replaced it', finished_at=now(), updated_at=now()
 		WHERE service_id=$1 AND environment_id=$2 AND status='waiting' AND id<>$3`, d.ServiceID, d.EnvironmentID, d.ID)
-	if d.Status == "waiting" {
+	if d.Status == StatusWaiting {
 		s.kickCI()
 	}
 	return err

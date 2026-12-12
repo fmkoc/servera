@@ -176,7 +176,7 @@ func (d *deployer) checkPostgresImage(ctx context.Context, dep *Deployment, cfg 
 	}
 	var facts *pgDataFacts
 	if active, err := d.srv.store.ActiveDeployment(ctx, dep.ServiceID, dep.EnvironmentID); err == nil && active.NodeID != nil &&
-		active.Status == "active" && active.Image != "" && active.Image != dep.Image {
+		active.Status == StatusActive && active.Image != "" && active.Image != dep.Image {
 		if running, err := d.srv.pgProbe(ctx, *active.NodeID, protocol.PGProbeRequest{Image: active.Image}); err == nil {
 			envRow, _ := d.srv.store.GetEnvironment(ctx, dep.EnvironmentID)
 			facts = d.srv.pgDataFactsOf(ctx, &dbTarget{sv: sv, env: envRow, dep: active, engine: "postgres"}, running)
