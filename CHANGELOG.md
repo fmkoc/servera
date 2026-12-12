@@ -69,6 +69,9 @@ How to write an entry:
   letters appear in that order.
 - Settings → GitHub is now **Settings → Git**, and "From GitHub" in the new-project and service
   palettes is "Git Repository": a repository's address from any host is accepted there.
+- **Dates read day before month, with a 24-hour clock**, as the logs already did: a date's full
+  time reads "4 Mar 2026, 17:05:09" instead of "Mar 4, 2026, 5:05:09 PM", and recent times
+  "3 min ago" instead of "3 min. ago".
 
 ### Upgrade notes
 

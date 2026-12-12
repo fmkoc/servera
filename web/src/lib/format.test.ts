@@ -1,0 +1,17 @@
+import { expect, test } from 'vitest'
+import { absoluteTime, clockTime, relativeTime } from './format'
+
+// A local time, so the test reads the same in every time zone.
+const at = new Date(2026, 2, 4, 17, 5, 9).toISOString()
+
+test('writes dates with the day before the month and a 24-hour clock', () => {
+  expect(absoluteTime(at)).toBe('4 Mar 2026, 17:05:09')
+  expect(clockTime(at)).toBe('17:05:09')
+  expect(relativeTime(at, new Date(2026, 5, 1).getTime())).toBe('4 Mar 2026')
+})
+
+test('writes recent times without abbreviation stops', () => {
+  const now = new Date(at).getTime()
+  expect(relativeTime(new Date(now - 3 * 60_000).toISOString(), now)).toBe('3 min ago')
+  expect(relativeTime(new Date(now - 2 * 3_600_000).toISOString(), now)).toBe('2 hr ago')
+})
