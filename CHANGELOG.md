@@ -21,6 +21,9 @@ How to write an entry:
 
 ### Fixed
 
+- **Deleting a MySQL or MariaDB database while it is restored to a point in time ends the
+  restore at once.** The restore waited 10 minutes for the deleted database to start before it
+  gave up.
 - **Deleting a service that had crashed now stops counting it on its server**, also when its
   whole project is deleted. Its deployment was left crashed, so the server could not be removed
   ("the node still runs services") and the service's image was never cleaned up.
