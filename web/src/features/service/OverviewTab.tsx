@@ -1,6 +1,7 @@
 import { AttentionList } from './Attention'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, ArrowUpRight, CircleCheck, CircleDashed, EthernetPort, Globe, RotateCcw, ScrollText, Server } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, ArrowUpRight, CircleCheck, CircleDashed, EthernetPort, Globe, Play, RotateCcw, ScrollText, Server, Settings2 } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
@@ -8,9 +9,10 @@ import { CopyButton } from '@/components/ui/CopyButton'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { deploymentNodeNames, replicasWithNodes } from '@/lib/replicas'
+import { describeSchedule } from '@/lib/cron'
 import { domainState } from '@/lib/domainState'
 import { bytes, megabytes, percent, relativeTime } from '@/lib/format'
-import { useDeploy, useDeployments, useNodes, useRedeploy, useTCPProxies } from '@/lib/queries'
+import { keys, useDeploy, useDeployments, useNodes, useRedeploy, useTCPProxies } from '@/lib/queries'
 import { isInProgress, serviceStatusInfo } from '@/lib/status'
 import { TimeChart } from '../observability/TimeChart'
 import { DeploymentSummary } from './DeploymentsTab'
@@ -102,7 +104,7 @@ export function OverviewTab({
 
 function StatusHero({ ctx, onShowLogs }: { ctx: ServicePanelContext; onShowLogs: () => void }) {
   const { service, deployment: d, domains, config, replicas, volumes } = ctx.node
-  const info = serviceStatusInfo(d)
+  const info = serviceStatusInfo(d, !!config.deploy.cronSchedule)
   const redeploy = useRedeploy(ctx.projectId, ctx.environment.id)
   const deploy = useDeploy(ctx.projectId, ctx.environment.id)
   const nodes = useNodes(30_000)
@@ -113,8 +115,16 @@ function StatusHero({ ctx, onShowLogs }: { ctx: ServicePanelContext; onShowLogs:
   const domain = domains.find((x) => x.dns?.state === 'live') ?? domains.find((x) => x.dns?.state === 'local') ?? domains[0]
   const volume = volumes[0]
 
+  const schedule = config.deploy.cronSchedule
+  const runNow = useMutation({
+    mutationFn: () => api.runCron(service.id, ctx.environment.id),
+    onSuccess: () => toast.success(`A run of ${service.name} started: its output is in the logs`),
+  })
   const facts: string[] = []
-  if (d?.status === 'active') {
+  if (d?.status === 'active' && schedule) {
+    // A cron job: nothing runs between runs, so "live for" would mislead.
+    facts.push(`Runs ${describeSchedule(schedule)} (UTC)`)
+  } else if (d?.status === 'active') {
     facts.push(`Live for ${relativeTime(d.liveAt ?? d.startedAt ?? d.updatedAt).replace(/ ago$/, '')}`)
     if (replicas?.length) {
       const where = deploymentNodeNames(d, nodes.data)
@@ -131,6 +141,20 @@ function StatusHero({ ctx, onShowLogs }: { ctx: ServicePanelContext; onShowLogs:
 
   const doRedeploy = () =>
     d && redeploy.mutate({ id: d.id, serviceId: service.id }, { onSuccess: () => toast.success(`Redeploying ${service.name}`) })
+  // Where the fix is, when the failure says it: the build's settings, or the memory limit.
+  const navigate = useNavigate()
+  const fixAt: { section: string; label: string } | undefined = oom
+    ? { section: 'scale', label: 'Memory Limit' }
+    : /dockerfile|build\/start commands|build command|start command/i.test(d?.statusDetail ?? '') && config.source.type === 'repo'
+      ? { section: 'build', label: 'Build Settings' }
+      : undefined
+  const openFix = () =>
+    fixAt &&
+    void navigate({
+      to: '/projects/$projectId',
+      params: { projectId: ctx.projectId },
+      search: (prev) => ({ ...prev, service: service.id, tab: 'settings', section: fixAt.section }),
+    })
 
   if (failed) {
     return (
@@ -150,6 +174,11 @@ function StatusHero({ ctx, onShowLogs }: { ctx: ServicePanelContext; onShowLogs:
           <Button size="sm" icon={<ScrollText className="size-3.5" />} onClick={onShowLogs}>
             View Logs
           </Button>
+          {fixAt && (
+            <Button size="sm" icon={<Settings2 className="size-3.5" />} onClick={openFix}>
+              {fixAt.label}
+            </Button>
+          )}
         </div>
       </section>
     )
@@ -160,7 +189,7 @@ function StatusHero({ ctx, onShowLogs }: { ctx: ServicePanelContext; onShowLogs:
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2.5">
           <span className={cn('size-2.5 shrink-0 rounded-full', dotTone[info.tone], info.busy && 'animate-pulse-dot')} aria-hidden />
-          <h3 className="text-[26px] leading-tight font-bold tracking-tight">{d?.status === 'active' ? 'Online' : info.label}</h3>
+          <h3 className="text-[26px] leading-tight font-bold tracking-tight">{d?.status === 'active' ? (schedule ? 'Scheduled' : 'Online') : info.label}</h3>
         </div>
         <p className="mt-1 text-[13.5px] text-fg-muted">
           {facts.length
@@ -176,6 +205,11 @@ function StatusHero({ ctx, onShowLogs }: { ctx: ServicePanelContext; onShowLogs:
         {!d && config.source.type && (
           <Button variant="primary" size="sm" loading={deploy.isPending} onClick={() => deploy.mutate(service.id)}>
             Deploy Now
+          </Button>
+        )}
+        {schedule && d?.status === 'active' && (
+          <Button size="sm" variant="primary" icon={<Play className="size-3.5" />} loading={runNow.isPending} onClick={() => runNow.mutate()}>
+            Run Now
           </Button>
         )}
         {d && !isInProgress(d.status) && (
@@ -205,6 +239,19 @@ function Connect({ ctx }: { ctx: ServicePanelContext }) {
   const { service, domains, config, deployment } = ctx.node
   const isDatabase = service.kind === 'database'
   const proxies = useTCPProxies(service.id, ctx.environment.id)
+  const qc = useQueryClient()
+  // An app with no public address yet: one click gives it a generated domain, where people look
+  // first after a deploy. A cron job needs none.
+  const failed = deployment?.status === 'failed' || deployment?.status === 'crashed'
+  const unexposed = service.kind === 'app' && !failed && domains.length === 0 && (proxies.data?.length ?? 0) === 0 && !config.deploy.cronSchedule
+  const generate = useMutation({
+    mutationFn: () => api.createDomain(service.id, ctx.environment.id, {}),
+    onSuccess: (d) => {
+      toast.success(`${d.hostname} added`)
+      void qc.invalidateQueries({ queryKey: keys.domains(service.id, ctx.environment.id) })
+      void qc.invalidateQueries({ queryKey: keys.canvas(ctx.projectId, ctx.environment.id) })
+    },
+  })
   const [all, setAll] = useState(false)
   const shown = all ? domains : domains.slice(0, 3)
   const port = config.networking.port
@@ -215,6 +262,18 @@ function Connect({ ctx }: { ctx: ServicePanelContext }) {
     <section>
       <h3 className="mb-2.5 px-1 text-[13px] font-semibold text-fg-muted">{isDatabase ? 'Connect' : 'Addresses'}</h3>
       <ul className="divide-y divide-border overflow-hidden rounded-[18px] bg-surface-2/50">
+        {unexposed && (
+          <li className="flex items-center gap-3.5 py-3 pr-3 pl-5">
+            <Globe className="size-[18px] shrink-0 text-fg-subtle" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14.5px]">No public address</p>
+              <p className="mt-0.5 truncate text-[12.5px] text-fg-muted">Only the project's other services reach it.</p>
+            </div>
+            <Button size="sm" loading={generate.isPending} onClick={() => generate.mutate()}>
+              Generate Domain
+            </Button>
+          </li>
+        )}
         {shown.map((d) => {
           const live = d.dns?.state === 'live' || d.dns?.state === 'local'
           const warn = !live && d.dns?.state !== 'unchecked'

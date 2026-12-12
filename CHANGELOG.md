@@ -28,6 +28,9 @@ How to write an entry:
   in one step: Ghostfolio on Postgres and Redis, where the first account is the admin.
 - **Flowise template.** Build AI agents and LLM workflows visually, in one step: Flowise on
   Postgres, where the first account is the owner.
+- **Linkwarden template.** A bookmark manager that keeps a copy of every page, in one step:
+  Linkwarden with its Postgres and Meilisearch. The first account made is its admin; the guide
+  says to make it right after deploying and how to close sign-up after.
 - **GitLab, Gitea and Forgejo** connect like GitHub (Settings → Git → Add Git Server): with an
   access token, their repositories show in the repository picker, private ones build, every push
   deploys through a webhook Servera adds itself, and each deployment's result shows beside the
@@ -39,6 +42,23 @@ How to write an entry:
 
 ### Changed
 
+- **A web app with no public address says so on its overview**, with **Generate Domain** right
+  there; before, the button was only in Settings → Networking.
+- **Shorter generated domains for one-service projects**: a service named as its project gets
+  `<project>.<base domain>` instead of `<project>-<project>.<base domain>`. Existing domains keep
+  their names.
+- `/projects` opens the projects list instead of "page not found".
+- **A failed deployment says why in the app's own words**: the line of its last output that names
+  the error (`Error: connect ECONNREFUSED…`, `ModuleNotFoundError…`) is part of the failure, on the
+  service's card, its overview and the notifications. A build that cannot be detected, or a
+  service out of memory, also offers a button to the setting that fixes it.
+- On an older deployment, **Redeploy** and **Roll Back to This** say how they differ: its code with
+  today's settings, or its code and settings as they were.
+- **Cron jobs from the dashboard**: Add → **A Cron Job** sets up a repository or an image with its
+  schedule in one step, and a cron job's overview shows it as **Scheduled**, says when it runs and
+  has **Run Now**, which only the CLI had before.
+- **Palettes match whole words**: typing "cron" no longer lists Grafana and Directus because their
+  letters appear in that order.
 - Settings → GitHub is now **Settings → Git**, and "From GitHub" in the new-project and service
   palettes is "Git Repository": a repository's address from any host is accepted there.
 
@@ -54,6 +74,9 @@ How to write an entry:
 
 - **The search (⌘K) scrolls again** over the projects page: the dialog's scroll lock cancelled the
   list's own wheel and touch scrolling.
+- **Import data from URL is offered for MySQL, MariaDB and Redis databases too.** The Backups tab
+  showed it for Postgres and MongoDB only, though the import takes all five. On MongoDB it now names
+  Railway's `MONGO_PUBLIC_URL` instead of `DATABASE_PUBLIC_URL`.
 - **Choosing a workspace's GitHub accounts reads as a choice.** The New Workspace dialog lists the
   accounts as checkboxes with their kind and reach, Settings → Git shows workspaces against
   accounts as a table, and an avatar no longer outgrows its row.
