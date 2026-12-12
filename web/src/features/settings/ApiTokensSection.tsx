@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
@@ -9,17 +8,15 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
 import { Field, Input, Select } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { api, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
-import { withViewTransition } from '@/lib/motion'
-import { useProjects } from '@/lib/queries'
+import { useCreateToken, useProjects, useRevokeToken, useTokens } from '@/lib/queries'
 import { ProjectAccess } from './ProjectAccess'
 import type { APIToken } from '@/lib/types'
 
 /** The signed-in user's API tokens: create (optionally scoped) and revoke. */
 export function ApiTokensSection() {
-  const qc = useQueryClient()
-  const tokens = useQuery({ queryKey: ['tokens'], queryFn: api.tokens })
+  const tokens = useTokens()
   const projects = useProjects()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
@@ -36,27 +33,23 @@ export function ApiTokensSection() {
   const made = (tokens.data ?? []).filter((t) => !isLogin(t))
   const logins = (tokens.data ?? []).filter(isLogin)
 
-  const create = useMutation({
-    mutationFn: () => api.createToken({ name: name.trim(), role, projects: scope, expiresInDays: Number(days) || 0 }),
-    onSuccess: (r) => {
-      setCreated(r.token)
-      setAdding(false)
-      setName('')
-      setRole('')
-      setScope([])
-      setOnlySome(false)
-      void qc.invalidateQueries({ queryKey: ['tokens'] })
-    },
-  })
-  const revoke = useMutation({
-    mutationFn: api.deleteToken,
-    onSuccess: (_r, id) => {
-      setToRevoke(null)
-      // The row leaves in place before the list is fetched again.
-      withViewTransition(() => qc.setQueryData<APIToken[]>(['tokens'], (list) => list?.filter((t) => t.id !== id)))
-      void qc.invalidateQueries({ queryKey: ['tokens'] })
-    },
-  })
+  // The form shows a failure itself.
+  const create = useCreateToken({ silent: true })
+  const revoke = useRevokeToken()
+  const submit = () =>
+    create.mutate(
+      { name: name.trim(), role, projects: scope, expiresInDays: Number(days) || 0 },
+      {
+        onSuccess: (r) => {
+          setCreated(r.token)
+          setAdding(false)
+          setName('')
+          setRole('')
+          setScope([])
+          setOnlySome(false)
+        },
+      },
+    )
 
   return (
     <section aria-labelledby="settings-tokens-title" className="flex flex-col gap-4">
@@ -110,7 +103,7 @@ export function ApiTokensSection() {
           className="flex flex-col gap-5 rounded-[18px] bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)] animate-expand"
           onSubmit={(e) => {
             e.preventDefault()
-            create.mutate()
+            submit()
           }}
         >
           <h3 className="text-[14px] font-semibold">New token</h3>
@@ -168,7 +161,7 @@ export function ApiTokensSection() {
         confirmLabel="Revoke token"
         danger
         loading={revoke.isPending}
-        onConfirm={() => toRevoke && revoke.mutate(toRevoke)}
+        onConfirm={() => toRevoke && revoke.mutate(toRevoke, { onSuccess: () => setToRevoke(null) })}
       />
     </section>
   )

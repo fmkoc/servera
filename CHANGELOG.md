@@ -88,6 +88,8 @@ How to write an entry:
 - **Saving service settings keeps Postgres extensions and private hostnames.** After redeploying,
   Postgres still loads its configured extensions and apps can still reach the service by its
   imported Railway name.
+- **A token that cannot be created says so once.** Settings → API Tokens showed the error in its
+  form and as a notification too, and a project's Tokens showed the notification twice.
 
 ## v0.1.0-rc.11 (2026-12-11)
 

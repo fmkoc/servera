@@ -1,7 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, KeyRound, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Confetti } from '@/components/ui/Confetti'
@@ -10,9 +8,9 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
 import { Field, Input, Select } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { api, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
-import { withViewTransition } from '@/lib/motion'
+import { useCreateToken, useRevokeToken, useTokens } from '@/lib/queries'
 import type { APIToken } from '@/lib/types'
 import { SectionHeader } from './SettingsPage'
 
@@ -28,8 +26,7 @@ const ACCESS = [
  * chosen here.
  */
 export function TokensSection({ projectId }: { projectId: string }) {
-  const qc = useQueryClient()
-  const tokens = useQuery({ queryKey: ['tokens'], queryFn: api.tokens })
+  const tokens = useTokens()
   const [name, setName] = useState('')
   const [role, setRole] = useState('member')
   const [days, setDays] = useState('90')
@@ -37,23 +34,18 @@ export function TokensSection({ projectId }: { projectId: string }) {
   const [revoking, setRevoking] = useState<APIToken | null>(null)
   const mine = (tokens.data ?? []).filter((t) => t.projects?.length === 1 && t.projects[0] === projectId)
 
-  const create = useMutation({
-    mutationFn: () => api.createToken({ name: name.trim(), role, projects: [projectId], expiresInDays: Number(days) }),
-    onSuccess: (res) => {
-      setCreated({ name: name.trim(), token: res.token, role, days: Number(days) })
-      setName('')
-      void qc.invalidateQueries({ queryKey: ['tokens'] })
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  })
-  const revoke = useMutation({
-    mutationFn: (t: APIToken) => api.deleteToken(t.id),
-    onSuccess: (_r, t) => {
-      setRevoking(null)
-      withViewTransition(() => qc.setQueryData<APIToken[]>(['tokens'], (list) => list?.filter((x) => x.id !== t.id)))
-      void qc.invalidateQueries({ queryKey: ['tokens'] })
-    },
-  })
+  const create = useCreateToken()
+  const revoke = useRevokeToken()
+  const submit = () =>
+    create.mutate(
+      { name: name.trim(), role, projects: [projectId], expiresInDays: Number(days) },
+      {
+        onSuccess: (res) => {
+          setCreated({ name: name.trim(), token: res.token, role, days: Number(days) })
+          setName('')
+        },
+      },
+    )
 
   return (
     <>
@@ -65,7 +57,7 @@ export function TokensSection({ projectId }: { projectId: string }) {
         className="flex items-end gap-3 rounded-[18px] bg-surface-2/60 p-5"
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim()) create.mutate()
+          if (name.trim()) submit()
         }}
       >
         <Field label="Name" htmlFor="tk-name" className="min-w-0 flex-1">
@@ -132,7 +124,7 @@ export function TokensSection({ projectId }: { projectId: string }) {
         confirmLabel="Revoke Token"
         danger
         loading={revoke.isPending}
-        onConfirm={() => revoking && revoke.mutate(revoking)}
+        onConfirm={() => revoking && revoke.mutate(revoking.id, { onSuccess: () => setRevoking(null) })}
       />
     </>
   )

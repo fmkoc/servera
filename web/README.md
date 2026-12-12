@@ -54,19 +54,44 @@ src/
   app/          router, query client, app shell (top bar), shortcuts dialog
   components/   shared UI: ui/ primitives (Button, Dialog, Tabs, ...), ServiceIcon
   features/
-    auth/       setup (first run) and login
-    projects/   projects grid, new project, import from Railway
+    agents/     connecting an AI agent or a CLI (MCP)
+    auth/       setup (first run), login, CLI login, invitations
+    compose/    import from a Docker Compose file
+    database/   a database service's Database tab: data, query, health
+    logs/       the environment's logs page
+    new/        starting a project
+    nodes/      nodes page
+    observability/  the environment's dashboard of charts and logs
     project/    project page: canvas, environment switcher, command palette, settings
+    projects/   projects grid, import from Railway
     service/    service side panel and its tabs (deployments, logs, variables,
                 metrics, settings, backups)
+    settings/   the installation's and the user's settings
     variables/  variables editor (shared by service and shared variables)
-    nodes/      nodes page
+    volume/     a volume's panel and backups
+    welcome/    the steps after the first run
   lib/
     api.ts      the only module that calls the API (typed functions + SSE URLs)
     types.ts    JSON shapes of the API
-    queries.ts  TanStack Query keys, queries and mutations
+    queries.ts  every query key, and the queries and mutations that more than one
+                feature area uses
+    format.ts   dates, times, durations and sizes
     logStreams.ts  EventSource hooks for build/deploy and runtime logs
 ```
+
+## Data and feedback
+
+- **Query keys come from `keys`** in `lib/queries.ts`, also for queries that live next to their
+  screen, so that every invalidation names the same key as the query it refreshes.
+- **A query or mutation lives next to the one screen that uses it.** Once a second feature area
+  uses it, it moves to `lib/queries.ts`; cache updates go with it, and each screen adds its own
+  effects with `mutate(input, { onSuccess })`.
+- **Errors of mutations are shown by the global handler** in `app/queryClient.ts`, as a toast. A
+  screen that shows the error itself, inline in a form, marks the mutation `meta: { silent: true }`
+  and says so in a short comment.
+- **Dates and times go through `lib/format.ts`.**
+- **Copying goes through `CopyButton`, `CopyField` or `CopyInline`**; a control of another shape
+  uses their `useCopy` from `lib/clipboard.ts`.
 
 ## Styling and theming
 

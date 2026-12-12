@@ -1,16 +1,7 @@
 import { Check, Copy, Eye, EyeOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { useCopy } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
-
-function useCopy(value: string) {
-  const [copied, setCopied] = useState(false)
-  const copy = () =>
-    void navigator.clipboard.writeText(value).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1400)
-    })
-  return { copied, copy }
-}
 
 /** The copy control that sits inside a field or block, as part of it rather than beside it. */
 export function CopyInline({ value, label = 'Copy' }: { value: string; label?: string }) {

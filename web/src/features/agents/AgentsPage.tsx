@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   Activity,
@@ -18,10 +17,11 @@ import { useState, type ReactNode } from 'react'
 import { CopyInline } from '@/components/ui/CopyField'
 import { InfoTip } from '@/components/ui/InfoTip'
 import { Tooltip } from '@/components/ui/Tooltip'
-import { api } from '@/lib/api'
+import { useCopy } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { Highlighted, type Lang } from '@/lib/highlight'
+import { useTokens } from '@/lib/queries'
 import { AgentMark } from './AgentMark'
 
 /** The agents `servera mcp install --agent` configures, and where each keeps its MCP servers. */
@@ -118,7 +118,7 @@ export function AgentsPage() {
                 deploys this project. You approve each step it asks about.
               </InfoTip>
               <span className="flex-1" />
-              <CopyButton text={prompt} />
+              <CopyPromptButton text={prompt} />
             </div>
             <pre className="px-5 py-4 font-mono text-[12.5px] leading-[1.75] whitespace-pre-wrap">
               <Highlighted code={prompt} lang="prose" />
@@ -259,7 +259,7 @@ export function AgentsPage() {
 
 /** The agents and CLIs signed in, by last use. */
 function SignedIn() {
-  const tokens = useQuery({ queryKey: ['tokens'], queryFn: api.tokens })
+  const tokens = useTokens()
   const list = [...(tokens.data ?? [])].sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? ''))
   return (
     <SideList title="Signed in">
@@ -345,17 +345,12 @@ function Snippet({ code, lang, title }: { code: string; lang: Lang; title?: stri
 }
 
 /** The prompt's copy button: the page's one primary action. */
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
+function CopyPromptButton({ text }: { text: string }) {
+  const { copied, copy } = useCopy(text)
   return (
     <button
       type="button"
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1600)
-        })
-      }}
+      onClick={copy}
       className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-fg px-3 text-[12.5px] font-semibold text-bg transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.97]"
     >
       {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
