@@ -851,8 +851,8 @@ func (s *Server) commitAuthorLogin(ctx context.Context, workspace uuid.UUID, rep
 // before Servera asked GitHub (deploys by hand), so their avatars show; a few at start-up only.
 func (s *Server) fillCommitAuthors(ctx context.Context) {
 	rows, err := s.store.db.Query(ctx, `SELECT id, service_id, source->>'repo', source->>'commit' FROM deployments
-		WHERE status IN ('active','crashed') AND source->>'repo' <> '' AND source->>'commit' <> ''
-		AND coalesce(source->>'authorLogin','') = '' ORDER BY created_at DESC LIMIT 30`)
+		WHERE status = ANY($1) AND source->>'repo' <> '' AND source->>'commit' <> ''
+		AND coalesce(source->>'authorLogin','') = '' ORDER BY created_at DESC LIMIT 30`, currentStatuses())
 	if err != nil {
 		return
 	}

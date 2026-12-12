@@ -115,7 +115,7 @@ func (s *Server) newStandbyFollow(ctx context.Context, sb Service, envID uuid.UU
 func (s *Server) standbyBusy(ctx context.Context, serviceID, envID uuid.UUID) bool {
 	var n int
 	_ = s.store.db.QueryRow(ctx, `SELECT count(*) FROM deployments WHERE service_id=$1 AND environment_id=$2
-		AND status IN ('queued','building','deploying')`, serviceID, envID).Scan(&n)
+		AND status `+sqlIn(inProgressStatuses()), serviceID, envID).Scan(&n)
 	return n > 0
 }
 

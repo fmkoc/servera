@@ -390,6 +390,6 @@ func (s *Server) passwordMatches(r *http.Request, pw string) bool {
 // control plane in the middle of them.
 func (s *Store) DeploysInProgress(ctx context.Context) (int, error) {
 	var n int
-	err := s.db.QueryRow(ctx, `SELECT count(*) FROM deployments WHERE status IN ('queued', 'building', 'deploying')`).Scan(&n)
+	err := s.db.QueryRow(ctx, `SELECT count(*) FROM deployments WHERE status `+sqlIn(inProgressStatuses())).Scan(&n)
 	return n, err
 }

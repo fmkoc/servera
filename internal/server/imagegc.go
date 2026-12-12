@@ -16,16 +16,17 @@ import (
 
 // imageGCKeepSQL selects the built images to keep: those of deployments that run or are on their way,
 // anything younger than the minimum age ($1 seconds, 24 hours by default), and the last three
-// deployments of each service that went live (rollbacks and moves reach for those).
-const imageGCKeepSQL = `SELECT DISTINCT image FROM deployments WHERE image LIKE 'servera/%' AND (
-	status IN ('queued','building','deploying','active','crashed')
+// deployments of each service that went live (rollbacks and moves reach for those). $2 is
+// inUseStatuses().
+var imageGCKeepSQL = `SELECT DISTINCT image FROM deployments WHERE image LIKE 'servera/%' AND (
+	status = ANY($2)
 	OR created_at > now() - make_interval(secs => $1)
 	OR finished_at > now() - make_interval(secs => $1)
 	OR id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY service_id, environment_id ORDER BY live_at DESC) AS n
 		FROM deployments WHERE live_at IS NOT NULL) recent WHERE n <= 3))
 UNION
 -- the image a deployment on its way will have: a build tags it before the deployment records it
-SELECT 'servera/' || service_id || ':' || id FROM deployments WHERE status IN ('queued','building','deploying')`
+SELECT 'servera/' || service_id || ':' || id FROM deployments WHERE status ` + sqlIn(inProgressStatuses())
 
 // ImageGCOutcome is what one node removed.
 type ImageGCOutcome struct {
@@ -56,7 +57,7 @@ func (s *Server) runImageGCLoop(ctx context.Context) {
 
 // collectImages asks every online node that can to remove the built images not kept.
 func (s *Server) collectImages(ctx context.Context) []ImageGCOutcome {
-	rows, err := s.store.db.Query(ctx, imageGCKeepSQL, s.cfg.ImageGCMinAge.Seconds())
+	rows, err := s.store.db.Query(ctx, imageGCKeepSQL, s.cfg.ImageGCMinAge.Seconds(), inUseStatuses())
 	if err != nil {
 		s.log.Warn("image gc: list images to keep", "err", err)
 		return nil

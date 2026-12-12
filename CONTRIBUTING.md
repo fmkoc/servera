@@ -79,6 +79,10 @@ pull request.
   ([ADR 0029](docs/adr/0029-pinned-images-and-version-catalog.md)). A weekly workflow refreshes each
   series' end of support from endoflife.date and opens a pull request; offering a new series means
   editing `offered` there, with the image, the upgrade path and a test that cover it.
+- **Deployment statuses** a query asks for come from the named sets in
+  [`internal/server/store.go`](internal/server/store.go) (`inProgressStatuses()`, `runningStatuses()`, …),
+  passed as `status = ANY($n)`, or written in with `sqlIn` where a generic plan would differ. A new
+  status gets a row in the table in `internal/server/deploymentstatus_test.go`, which decides its sets.
 - **UI** follows [the experience design](docs/design/experience.md): check every state (empty,
   loading, error, long content, both themes) before calling a screen done.
 

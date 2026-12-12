@@ -43,7 +43,7 @@ func (s *Store) ImagedDeployments(ctx context.Context) ([]imagedDeployment, erro
 		FROM deployments d
 		JOIN services sv ON sv.id = d.service_id AND sv.deleted_at IS NULL AND sv.standby_of IS NULL
 		JOIN environments e ON e.id = d.environment_id AND e.deleted_at IS NULL
-		WHERE d.status IN ('active', 'crashed') AND coalesce(d.source->>'image', '') <> '' AND d.image <> ''
+		WHERE d.status `+sqlIn(currentStatuses())+` AND coalesce(d.source->>'image', '') <> '' AND d.image <> ''
 		ORDER BY d.service_id, d.environment_id, d.created_at DESC`)
 	if err != nil {
 		return nil, err
