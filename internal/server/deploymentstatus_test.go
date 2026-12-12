@@ -28,16 +28,16 @@ var deploymentStatusTable = []struct {
 }
 
 var deploymentStatusSets = map[string]func() []DeploymentStatus{
-	"inProgress":       inProgress,
-	"beforeStart":      beforeStart,
-	"liveOrStarting":   liveOrStarting,
-	"current":          current,
-	"running":          running,
-	"inUse":            inUse,
-	"retiredOnDelete":  retiredOnDelete,
-	"ended":            ended,
-	"shownAsDeploying": shownAsDeploying,
-	"shownAsFailing":   shownAsFailing,
+	"inProgress":       inProgressStatuses,
+	"beforeStart":      beforeStartStatuses,
+	"liveOrStarting":   liveOrStartingStatuses,
+	"current":          currentStatuses,
+	"running":          runningStatuses,
+	"inUse":            inUseStatuses,
+	"retiredOnDelete":  retiredOnDeleteStatuses,
+	"ended":            endedStatuses,
+	"shownAsDeploying": shownAsDeployingStatuses,
+	"shownAsFailing":   shownAsFailingStatuses,
 }
 
 func TestDeploymentStatusSets(t *testing.T) {

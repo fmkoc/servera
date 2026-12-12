@@ -149,54 +149,55 @@ const (
 // The sets of statuses that queries ask for, named for what the callers mean. Each is a function
 // so that every caller gets its own slice. TestDeploymentStatusSets places every status.
 
-// inProgress: on its way to going live: queued, building or starting its containers.
-func inProgress() []DeploymentStatus {
+// inProgressStatuses: on its way to going live: queued, building or starting its containers.
+func inProgressStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusQueued, StatusBuilding, StatusDeploying}
 }
 
-// beforeStart: queued or building, so a newer deployment can cancel it before it starts any
-// container.
-func beforeStart() []DeploymentStatus {
+// beforeStartStatuses: queued or building, so a newer deployment can cancel it before it
+// starts any container.
+func beforeStartStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusQueued, StatusBuilding}
 }
 
-// liveOrStarting: has taken the service's place, so an older deployment must not take it back.
-func liveOrStarting() []DeploymentStatus {
+// liveOrStartingStatuses: has taken the service's place, so an older deployment must not take
+// it back.
+func liveOrStartingStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusDeploying, StatusActive}
 }
 
-// current: the service's deployment now, whether its containers run or crashed.
-func current() []DeploymentStatus {
+// currentStatuses: the service's deployment now, whether its containers run or crashed.
+func currentStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusActive, StatusCrashed}
 }
 
-// running: its containers are in its node's desired state: starting, live or crashed.
-func running() []DeploymentStatus {
+// runningStatuses: its containers are in its node's desired state: starting, live or crashed.
+func runningStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusDeploying, StatusActive, StatusCrashed}
 }
 
-// inUse: holds its node, its image and its upload: in progress or running.
-func inUse() []DeploymentStatus {
+// inUseStatuses: holds its node, its image and its upload: in progress or running.
+func inUseStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusQueued, StatusBuilding, StatusDeploying, StatusActive, StatusCrashed}
 }
 
-// retiredOnDelete: marked removed when its service, project or environment is deleted: every
+// retiredOnDeleteStatuses: marked removed when its service, project or environment is deleted: every
 // deployment that has not ended.
-func retiredOnDelete() []DeploymentStatus {
+func retiredOnDeleteStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusWaiting, StatusQueued, StatusBuilding, StatusDeploying, StatusActive, StatusCrashed}
 }
 
-// ended: given a finish time when a deployment moves to it.
-func ended() []DeploymentStatus {
+// endedStatuses: given a finish time when a deployment moves to it.
+func endedStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusFailed, StatusCrashed, StatusRemoved, StatusCancelled}
 }
 
-// shownAsDeploying and shownAsFailing: how the projects page counts a service's latest deployment.
-func shownAsDeploying() []DeploymentStatus {
+// shownAsDeployingStatuses and shownAsFailingStatuses: how the projects page counts a service's latest deployment.
+func shownAsDeployingStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusWaiting, StatusQueued, StatusBuilding, StatusDeploying}
 }
 
-func shownAsFailing() []DeploymentStatus {
+func shownAsFailingStatuses() []DeploymentStatus {
 	return []DeploymentStatus{StatusFailed, StatusCrashed}
 }
 
