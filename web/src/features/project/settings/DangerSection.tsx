@@ -2,10 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { DeleteServiceDialog } from '@/components/DeleteServiceDialog'
 import { ServiceIcon } from '@/components/ServiceIcon'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { api, errorMessage, isApiError } from '@/lib/api'
+import { api, errorMessage, finalBackupFailure } from '@/lib/api'
 import { keys, useCanvas } from '@/lib/queries'
 import type { CanvasService, Project } from '@/lib/types'
 import { SectionHeader } from './SettingsPage'
@@ -17,27 +18,13 @@ export function DangerSection({ project, environmentId }: { project: Project; en
   const [deleting, setDeleting] = useState(false)
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const removeService = useMutation({
-    mutationFn: (s: CanvasService) => api.deleteService(s.service.id, s.service.name),
-    onSuccess: (_d, s) => {
-      setRemoving(null)
-      void qc.invalidateQueries({ queryKey: ['canvas', project.id] })
-      void qc.invalidateQueries({ queryKey: keys.projects })
-      toast.success(`${s.service.name} removed`)
-    },
-  })
   // When a database cannot be backed up first (it crashes on start, say), deleting stops and says
   // why; the person can then delete without that backup, knowingly.
   const [backupFailed, setBackupFailed] = useState<string | null>(null)
   const deleteProject = useMutation({
     mutationFn: (skipFinalBackup: boolean) => api.deleteProject(project.id, project.name, skipFinalBackup),
     meta: { silent: true },
-    onError: (err) => {
-      if (isApiError(err) && err.code === 'final_backup_failed') {
-        // The cause, without the sentence around it; the whole message if that sentence changes.
-        setBackupFailed(err.message.replace(/^final backup failed, nothing was deleted: /, ''))
-      }
-    },
+    onError: (err) => setBackupFailed(finalBackupFailure(err)),
     onSuccess: () => {
       setDeleting(false)
       setBackupFailed(null)
@@ -58,7 +45,7 @@ export function DangerSection({ project, environmentId }: { project: Project; en
             <ServiceIcon service={s.service} source={s.config.source} />
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">{s.service.name}</span>
             <Button variant="destructive" size="sm" onClick={() => setRemoving(s)}>
-              Remove
+              Delete
             </Button>
           </li>
         ))}
@@ -75,20 +62,11 @@ export function DangerSection({ project, environmentId }: { project: Project; en
         </Button>
       </div>
 
-      <ConfirmDialog
+      <DeleteServiceDialog
+        service={removing?.service ?? null}
+        projectId={project.id}
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={`Remove ${removing?.service.name}?`}
-        description={
-          removing?.service.kind === 'database'
-            ? 'It stops in every environment and is removed; a final backup is taken first.'
-            : 'It stops in every environment and is removed with its deployments and variables.'
-        }
-        confirmLabel="Remove Service"
-        confirmText={removing?.service.name}
-        danger
-        loading={removeService.isPending}
-        onConfirm={() => removing && removeService.mutate(removing)}
       />
       <ConfirmDialog
         open={deleting}

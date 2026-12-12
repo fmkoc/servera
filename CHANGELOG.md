@@ -13,6 +13,12 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **A database service can be deleted without its final backup** when that backup fails (a
+  database that crashes on start, for example), as a project already could: the delete stops,
+  says why, and offers **Delete Without Backup**. Earlier backups are kept.
+
 ## v0.1.0-rc.13 (2026-12-12)
 
 ### Added
