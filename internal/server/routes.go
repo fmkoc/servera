@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -18,15 +19,17 @@ import (
 // keeps the document in step; TestRoutesDescribed fails on a route under /api/v1 that is neither
 // declared nor on its allowlist.
 
-// access is who may call a declared route. A project role is checked by the handler, which loads
-// the resource to find its project: it takes the role from routeAccess(r) and never writes it again.
+// access is who may call a declared route. The handler checks project and workspace roles after
+// loading the resource. It takes the required role from routeAccess(r).
 type access string
 
 const (
-	accessPublic access = "public"
-	accessViewer access = "viewer"
-	accessMember access = "member"
-	accessAdmin  access = "admin" // the project's admin
+	accessPublic   access = "public"
+	accessSignedIn access = "signed-in"
+	accessOwner    access = "owner"
+	accessViewer   access = "viewer"
+	accessMember   access = "member"
+	accessAdmin    access = "admin" // the project's admin
 )
 
 type route struct {
@@ -53,7 +56,9 @@ func (rt route) status() int {
 	return rt.Status
 }
 
-var declaredRoutes = []route{
+var declaredRoutes = slices.Concat(serviceRoutes, projectRoutes, projectToolRoutes, observabilityRoutes)
+
+var serviceRoutes = []route{
 	{Method: http.MethodGet, Path: "/openapi.json", Access: accessPublic,
 		Description: "The OpenAPI 3.1 document for this version of Servera.",
 		Request:     struct{}{}, Response: openAPISpec{}, Handler: (*Server).getOpenAPI},
@@ -274,6 +279,10 @@ type (
 	projectParams struct {
 		ProjectID uuid.UUID `path:"projectID" json:"-"`
 	}
+	projectEnvParams struct {
+		projectParams
+		Environment uuid.UUID `query:"environment" required:"true" json:"-"`
+	}
 	serviceParams struct {
 		ServiceID uuid.UUID `path:"serviceID" json:"-"`
 	}
@@ -310,7 +319,7 @@ func (s *Server) mountDeclared(public, authenticated chi.Router) {
 	}
 }
 
-// routeAccess gives resource loaders the project role the declared route needs.
+// routeAccess gives resource loaders the role the declared route needs.
 // Outside a declared route it is empty, which no role satisfies.
 func routeAccess(r *http.Request) string {
 	a, _ := r.Context().Value(routeAccessKey{}).(access)

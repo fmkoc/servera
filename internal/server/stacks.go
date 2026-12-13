@@ -242,11 +242,16 @@ func (s *Server) stackIcon(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(svg)
 }
 
+type createStackRequest struct {
+	projectParams
+	Key string `path:"key" json:"-"`
+}
+
 // POST /projects/{projectID}/stacks/{key}: create a template's services in the project, wired
 // together, with new secrets, and deploy them in every environment. Answers the services, the
 // apps first.
 func (s *Server) createStack(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

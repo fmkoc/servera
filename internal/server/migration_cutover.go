@@ -26,9 +26,9 @@ type CutoverPlan struct {
 	Environment string `json:"environment"`
 	// HasToken: the Railway token is kept; without it the request must carry one.
 	HasToken  bool                `json:"hasToken"`
-	Apps      []string            `json:"apps"`      // Railway apps the pause stops
-	Databases []string            `json:"databases"` // copied once more
-	Domains   []CutoverPlanDomain `json:"domains"`
+	Apps      []string            `json:"apps" nullable:"false"`      // Railway apps the pause stops
+	Databases []string            `json:"databases" nullable:"false"` // copied once more
+	Domains   []CutoverPlanDomain `json:"domains" nullable:"false"`
 	// Blocker says why it cannot start (already switched, a copy running).
 	Blocker string `json:"blocker,omitempty"`
 }
@@ -37,11 +37,11 @@ type CutoverPlanDomain struct {
 	DomainID uuid.UUID `json:"domainId"`
 	Hostname string    `json:"hostname"`
 	Service  string    `json:"service"`
-	State    string    `json:"state"` // its DNS state now
+	State    string    `json:"state" enum:"unchecked,local,missing,elsewhere,proxied,ready,live,error"` // its DNS state now
 	Provider string    `json:"provider,omitempty"`
 	// Mode: cloudflare (Servera changes the records), manual (the person does, Records says
 	// what), here (it already points here).
-	Mode    string          `json:"mode"`
+	Mode    string          `json:"mode" enum:"cloudflare,manual,here"`
 	Plan    *CloudflarePlan `json:"plan,omitempty"`
 	Records []DNSRecord     `json:"records,omitempty"`
 	// Proxy: Cloudflare proxies it now; the proxy goes back on once the certificate is in place.
@@ -122,10 +122,11 @@ func (s *Server) cutoverPlan(ctx context.Context, m *Migration, env *MigrationEn
 }
 
 type cutoverRequest struct {
-	Pause bool `json:"pause"`
+	projectEnvParams
+	Pause bool `json:"pause,omitempty"`
 	// Hashes are the Cloudflare plans the person reviewed, by domain ID: the cutover refuses if the
 	// records changed since.
-	Hashes map[string]string `json:"hashes"`
+	Hashes map[string]string `json:"hashes,omitempty"`
 	// Token is the Railway token, when the move no longer keeps one.
 	Token string `json:"token,omitempty"`
 }

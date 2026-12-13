@@ -14,7 +14,7 @@ type Connection struct {
 	From uuid.UUID `json:"from"`
 	To   uuid.UUID `json:"to"`
 	// Keys are the variables of From that lead to To, sorted.
-	Keys []string `json:"keys"`
+	Keys []string `json:"keys" nullable:"false" description:"Variables of the source service that lead to the target, sorted by name."`
 }
 
 // serviceConnections derives the connections between services from the variables of one

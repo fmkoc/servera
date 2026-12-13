@@ -4,6 +4,8 @@
  * type ("pgs" finds Postgres, "pgurl" Postgres.DATABASE_URL). Pure functions, no React.
  */
 
+import type { References } from './types'
+
 /** The server's syntax (internal/server/vars.go refRe). */
 export const REF_PATTERN = /\$\{\{\s*(?:([^{}]+?)\.)?([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g
 
@@ -16,25 +18,6 @@ export interface Candidate {
   key: string
   /** The service a 'service' candidate belongs to. */
   serviceId?: string
-}
-
-export interface ReferenceScope {
-  id: string
-  name: string
-  slug: string
-  kind: string
-  template: string
-  icon: string
-  sourceType: string
-  /** A repository source's address, for its provider's mark. */
-  repo?: string
-  own: string[]
-  provided: string[]
-}
-
-export interface References {
-  shared: string[]
-  services: ReferenceScope[]
 }
 
 /**

@@ -79,46 +79,7 @@ var routesNotDescribedYet = []string{
 	"POST /nodes/{nodeID}/drain",
 	"GET /nodes/{nodeID}/metrics",
 	"POST /nodes/{nodeID}/token",
-	"GET /projects",
-	"POST /projects",
-	"DELETE /projects/{projectID}",
-	"GET /projects/{projectID}",
-	"PATCH /projects/{projectID}",
-	"POST /projects/{projectID}/arrange",
-	"GET /projects/{projectID}/canvas",
-	"POST /projects/{projectID}/compose",
-	"GET /projects/{projectID}/dashboard",
-	"PUT /projects/{projectID}/dashboard",
-	"POST /projects/{projectID}/environments",
-	"DELETE /projects/{projectID}/environments/{environmentID}",
-	"PATCH /projects/{projectID}/environments/{environmentID}",
-	"DELETE /projects/{projectID}/favorite",
-	"PUT /projects/{projectID}/favorite",
-	"GET /projects/{projectID}/image-updates",
-	"GET /projects/{projectID}/logs",
-	"GET /projects/{projectID}/logs/attributes",
-	"GET /projects/{projectID}/logs/histogram",
-	"GET /projects/{projectID}/logs/{logID}/context",
-	"GET /projects/{projectID}/migration",
-	"POST /projects/{projectID}/migration/copy",
-	"GET /projects/{projectID}/migration/cutover",
-	"POST /projects/{projectID}/migration/cutover",
-	"POST /projects/{projectID}/migration/finish",
-	"POST /projects/{projectID}/migration/move-back",
-	"DELETE /projects/{projectID}/migration/token",
 	"POST /projects/{projectID}/move",
-	"GET /projects/{projectID}/observability",
-	"GET /projects/{projectID}/observability/http-logs",
-	"GET /projects/{projectID}/observability/usage",
-	"GET /projects/{projectID}/previews",
-	"PUT /projects/{projectID}/previews",
-	"POST /projects/{projectID}/previews/sync",
-	"GET /projects/{projectID}/references",
-	"GET /projects/{projectID}/shared-variables",
-	"PATCH /projects/{projectID}/shared-variables",
-	"POST /projects/{projectID}/stacks/{key}",
-	"GET /projects/{projectID}/webhooks",
-	"POST /projects/{projectID}/webhooks",
 	"DELETE /settings/backup-target",
 	"GET /settings/backup-target",
 	"PUT /settings/backup-target",
@@ -184,7 +145,16 @@ func TestRoutesDescribed(t *testing.T) {
 	}
 	declared := map[string]bool{}
 	for _, rt := range declaredRoutes {
-		declared[rt.Method+" "+rt.Path] = true
+		key := rt.Method + " " + rt.Path
+		if declared[key] {
+			t.Errorf("duplicate route %s", key)
+		}
+		switch rt.Access {
+		case accessPublic, accessSignedIn, accessViewer, accessMember, accessAdmin, accessOwner:
+		default:
+			t.Errorf("unknown access %q for %s", rt.Access, key)
+		}
+		declared[key] = true
 	}
 	mounted := map[string]bool{}
 	err := chi.Walk((&Server{}).routes().(chi.Routes), func(method, pattern string, h http.Handler, _ ...func(http.Handler) http.Handler) error {
@@ -238,7 +208,7 @@ func TestDeclaredRoutesMatch(t *testing.T) {
 	}
 }
 
-// Every declared project route must still pass through requireAuth.
+// Every non-public declared route must still pass through requireAuth.
 func TestDeclaredRoutesRequireAuth(t *testing.T) {
 	mux := (&Server{}).routes()
 	for _, rt := range declaredRoutes {
@@ -261,6 +231,7 @@ func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 	loaders := map[string]bool{
 		"serviceCtx": true, "projectFromURL": true, "deploymentFromURL": true,
 		"dbTarget": true, "standbyTarget": true,
+		"obsContext": true, "logScope": true,
 	}
 	bodies := map[string]*ast.BlockStmt{}
 	files, _ := filepath.Glob("*.go")
@@ -284,7 +255,7 @@ func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 		}
 	}
 	for _, rt := range declaredRoutes {
-		if rt.Access == accessPublic {
+		if rt.Access == accessPublic || rt.Access == accessSignedIn {
 			continue
 		}
 		name := handlerName(rt.Handler)
@@ -294,25 +265,42 @@ func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 			continue
 		}
 		checks := 0
-		ast.Inspect(body, func(n ast.Node) bool {
+		var visit func(ast.Node) bool
+		visit = func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok {
 				return true
 			}
 			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || !loaders[sel.Sel.Name] || len(call.Args) < 2 {
+			if !ok {
+				if isIdent(call.Fun, "can") && len(call.Args) == 2 && isRouteAccess(call.Args[1]) {
+					checks++
+				}
+				return true
+			}
+			// These handlers delegate the project lookup to a shared helper.
+			if sel.Sel.Name == "setFavorite" || sel.Sel.Name == "migrationCtx" {
+				ast.Inspect(bodies[sel.Sel.Name], visit)
+			}
+			if !loaders[sel.Sel.Name] || len(call.Args) < 2 {
 				return true
 			}
 			checks++
-			if role, ok := call.Args[1].(*ast.CallExpr); !ok || !isIdent(role.Fun, "routeAccess") {
+			if !isRouteAccess(call.Args[1]) {
 				t.Errorf("%s: %s takes its role from routeAccess(r), not %s", name, sel.Sel.Name, fset.Position(call.Args[1].Pos()))
 			}
 			return true
-		})
+		}
+		ast.Inspect(body, visit)
 		if checks == 0 {
 			t.Errorf("%s does not pass the declared role to a resource loader", name)
 		}
 	}
+}
+
+func isRouteAccess(expr ast.Expr) bool {
+	call, ok := expr.(*ast.CallExpr)
+	return ok && isIdent(call.Fun, "routeAccess") && len(call.Args) == 1 && isIdent(call.Args[0], "r")
 }
 
 func isServer(recv ast.Expr) bool {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -116,13 +117,14 @@ func openAPIDocument() ([]byte, error) {
 	r.SpecEns().Info.
 		WithTitle("Servera API").
 		WithVersion("v1").
-		WithDescription("The routes described so far (ADR 0046). Each operation's x-servera-access is public or the least project role that may call it.")
+		WithDescription("The routes described so far (ADR 0046). Each operation's x-servera-access identifies public, signed-in or role-based access.")
 	r.SpecEns().WithServers(openapi31.Server{URL: "/api/v1"})
 	// UUIDs: a string with format uuid, written in place.
 	r.JSONSchemaReflector().AddTypeMapping(uuid.UUID{}, uuidSchema(""))
 	r.JSONSchemaReflector().InlineDefinition(uuidSchema(""))
-	// MongoDB sends objects as raw Extended JSON, including fields unknown to Servera.
-	r.JSONSchemaReflector().AddTypeMapping(mongoDocumentResponse{}, mongoDocumentSchema{})
+	// Log attributes and MongoDB documents carry arbitrary JSON object fields.
+	r.JSONSchemaReflector().AddTypeMapping(mongoDocumentResponse{}, jsonObjectSchema{})
+	r.JSONSchemaReflector().AddTypeMapping(logRecordAttributes{}, jsonObjectSchema{})
 	r.DefaultOptions = append(r.DefaultOptions,
 		// Names: a schema is named after its Go type, without the package, starting upper case.
 		jsonschema.InterceptDefName(func(t reflect.Type, _ string) string {
@@ -154,7 +156,7 @@ func openAPIDocument() ([]byte, error) {
 			// can still hold null (for example a database's earliest recovery time).
 			doublePointer := p.Type.Kind() == reflect.Ptr && p.Type.Elem().Kind() == reflect.Ptr
 			switch {
-			case p.OmitEmpty && !doublePointer:
+			case p.OmitEmpty && !doublePointer && !p.NullAdded:
 				p.Schema.RemoveType(jsonschema.Null)
 			case p.Type.Kind() == reflect.Ptr && p.Schema.Ref != nil && !p.NullAdded:
 				ref := *p.Schema
@@ -212,9 +214,9 @@ func openAPIDocument() ([]byte, error) {
 	return append(b, '\n'), nil
 }
 
-type mongoDocumentSchema map[string]json.RawMessage
+type jsonObjectSchema map[string]json.RawMessage
 
-func (mongoDocumentSchema) IgnoreTypeName() {}
+func (jsonObjectSchema) IgnoreTypeName() {}
 
 // uuidSchema describes a uuid.UUID without the sample value the library gives it.
 type uuidSchema string
@@ -228,4 +230,47 @@ func (uuidSchema) PrepareJSONSchema(s *jsonschema.Schema) error {
 func handlerName(h func(*Server, http.ResponseWriter, *http.Request)) string {
 	name := runtime.FuncForPC(reflect.ValueOf(h).Pointer()).Name()
 	return name[strings.LastIndex(name, ".")+1:]
+}
+
+// Every operation must have its own client name and expose the access and
+// success responses of the route, including uploads.
+func TestOpenAPIOperations(t *testing.T) {
+	document, err := openAPIDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type body struct {
+		Content map[string]json.RawMessage
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			OperationID string
+			Access      access `json:"x-servera-access"`
+			RequestBody body
+			Responses   map[string]body
+		}
+	}
+	if err := json.Unmarshal(document, &spec); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	for _, rt := range declaredRoutes {
+		key := rt.Method + " " + rt.Path
+		op := spec.Paths[rt.Path][strings.ToLower(rt.Method)]
+		if prev := seen[op.OperationID]; op.OperationID == "" || prev != "" {
+			t.Errorf("%s has missing or duplicate operation ID %q (previous route %q)", key, op.OperationID, prev)
+		}
+		seen[op.OperationID] = key
+		if op.Access != rt.Access {
+			t.Errorf("%s has access %q, want %q", key, op.Access, rt.Access)
+		}
+		for _, status := range []int{rt.status(), rt.WaitStatus} {
+			if _, ok := op.Responses[strconv.Itoa(status)]; status != 0 && !ok {
+				t.Errorf("%s is missing status %d", key, status)
+			}
+		}
+		if mime := rt.RequestContentType; mime != "" && op.RequestBody.Content[mime] == nil {
+			t.Errorf("%s is missing request media type %s", key, mime)
+		}
+	}
 }

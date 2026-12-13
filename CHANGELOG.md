@@ -17,6 +17,8 @@ How to write an entry:
 
 - **Run the database tests locally** with `scripts/test-db.sh`. Each test applies the migrations
   to a fresh Postgres database, without starting the development stack.
+- **Projects in the API reference.** Look up how to manage environments, query logs and metrics,
+  and configure previews and webhooks in `/api/v1/openapi.json`.
 - **Download the API reference** from `/api/v1/openapi.json` on your installation. It matches
   the version you run and covers services, deployments and database operations.
 - **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:

@@ -9,7 +9,7 @@ import (
 // ReferenceScope is one service's variables, by name only, as ${{Name.KEY}} reaches them: its own
 // and the ones Servera provides it. Values stay on the server.
 type ReferenceScope struct {
-	ID         string `json:"id"`
+	ID         string `json:"id" format:"uuid"`
 	Name       string `json:"name"`
 	Slug       string `json:"slug"`
 	Kind       string `json:"kind"`
@@ -18,15 +18,20 @@ type ReferenceScope struct {
 	SourceType string `json:"sourceType"`
 	// Repo is a repository source's address, for its provider's mark (ADR 0044).
 	Repo     string   `json:"repo,omitempty"`
-	Own      []string `json:"own"`
-	Provided []string `json:"provided"`
+	Own      []string `json:"own" nullable:"false"`
+	Provided []string `json:"provided" nullable:"false"`
+}
+
+type referencesResponse struct {
+	Shared   []string         `json:"shared" nullable:"false"`
+	Services []ReferenceScope `json:"services" nullable:"false"`
 }
 
 // GET /projects/{projectID}/references?environment=: every variable a value in this environment can
 // reference, for the dashboard's autocomplete: the shared variables and, per service, its own and
 // provided ones. Names only.
 func (s *Server) listReferences(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -97,5 +102,5 @@ func (s *Server) listReferences(w http.ResponseWriter, r *http.Request) {
 		sharedKeys = append(sharedKeys, k)
 	}
 	slices.Sort(sharedKeys)
-	writeJSON(w, http.StatusOK, map[string]any{"shared": sharedKeys, "services": scopes})
+	writeJSON(w, http.StatusOK, referencesResponse{Shared: sharedKeys, Services: scopes})
 }

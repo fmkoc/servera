@@ -1,14 +1,17 @@
 import type { MigrationCopy, MigrationEnv } from '@/lib/types'
 import type { Tone } from '@/lib/status'
 
-const UNITS = {
+type Engine = NonNullable<MigrationEnv['services'][number]['engine']>
+
+const UNITS: Record<Engine, [unit: string, item: string]> = {
   postgres: ['table', 'row'],
+  mysql: ['table', 'row'],
   mongo: ['collection', 'document'],
   redis: ['database', 'key'],
-} as const
+}
 
 /** What a copy of a database from Railway did and verified, in a phrase and a tone. */
-export function copySummary(copy: MigrationCopy | undefined, engine: keyof typeof UNITS): { text: string; tone: Tone; busy: boolean } {
+export function copySummary(copy: MigrationCopy | undefined, engine: Engine): { text: string; tone: Tone; busy: boolean } {
   if (!copy) return { text: 'Not copied yet', tone: 'neutral', busy: false }
   if (copy.state === 'running') return { text: 'Copying…', tone: 'warning', busy: true }
   if (copy.state === 'failed') return { text: copy.error || 'The copy failed', tone: 'danger', busy: false }
@@ -32,5 +35,5 @@ export function copySummary(copy: MigrationCopy | undefined, engine: keyof typeo
 
 /** The databases of an environment whose data the move copies. */
 export function copiedDatabases(env: MigrationEnv) {
-  return env.services.filter((s): s is typeof s & { engine: keyof typeof UNITS } => !!s.engine)
+  return env.services.filter((s): s is typeof s & { engine: Engine } => s.engine !== undefined)
 }

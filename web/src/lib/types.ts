@@ -68,100 +68,22 @@ export interface Me {
   baseDomain: string
 }
 
-export interface Project {
-  id: UUID
-  workspaceId: UUID
-  name: string
-  slug: string
-  description: string
-  createdAt: ISODate
-  updatedAt: ISODate
-}
+export type Project = Schemas['Project']
 
-export interface ProjectListItem extends Project {
-  services: number
-  /** Services whose latest deployment is running, in progress, failed or crashed. */
-  running: number
-  deploying: number
-  failing: number
-  /** Its services with their latest deployment, for the overview card. */
-  preview: Array<{
-    id: UUID
-    name: string
-    kind: string
-    template: string
-    icon: string
-    sourceType: string
-    /** A repository source's address, for its provider's mark. */
-    repo?: string
-    status: string
-    trigger?: string
-    at?: string
-  }> | null
-  /** Each environment with its own counts, oldest first. */
-  environments: EnvironmentSummary[] | null
-  /** Starred by the signed-in user. */
-  favorite: boolean
-}
+export type ProjectListItem = Schemas['ProjectListItem']
 
-export interface EnvironmentSummary {
-  id: UUID
-  name: string
-  services: number
-  running: number
-  deploying: number
-  failing: number
-}
+export type EnvironmentSummary = Schemas['EnvironmentSummary']
 
-export interface Environment {
-  id: UUID
-  projectId: UUID
-  name: string
-  slug: string
-  createdAt: ISODate
-  /** The pull request a preview environment runs (ADR 0041). */
-  preview?: { repo: string; number: number; title: string; url: string; headRef: string }
-}
+export type Environment = Schemas['Environment']
 
 /** A project's pull request previews: its settings and the open pull requests it sees. */
-export interface PreviewSettings {
-  enabled: boolean
-  baseEnvironmentId?: UUID
-  limit?: number
-}
+export type PreviewSettings = Schemas['PreviewSettings']
 
-export interface PullRequestPreview {
-  id: UUID
-  repo: string
-  number: number
-  title: string
-  url: string
-  author: string
-  headRef: string
-  headSha: string
-  baseRef: string
-  /** active: it has an environment; waiting: over the limit; fork: never built; dismissed: deleted by hand. */
-  state: 'active' | 'waiting' | 'fork' | 'dismissed'
-  environmentId?: UUID
-  updatedAt: ISODate
-}
+export type PullRequestPreview = Schemas['Preview']
 
-export interface ProjectPreviews {
-  settings: PreviewSettings
-  base?: Environment
-  previews: PullRequestPreview[]
-  repos: string[]
-  /** The base environment's app services and where they come from. */
-  apps: Array<{ id: UUID; name: string; source: 'repo' | 'image' | ''; repo?: string }>
-  github: { app: boolean; webhooks: boolean; token: boolean }
-  /** Repositories on a Git server no connection given to the workspace reads (ADR 0045). */
-  unread: string[]
-}
+export type ProjectPreviews = Schemas['PreviewsOut']
 
-export interface ProjectDetail {
-  project: Project
-  environments: Environment[]
-}
+export type ProjectDetail = Schemas['ProjectDetail']
 
 export type Service = Schemas['Service']
 
@@ -190,13 +112,14 @@ export type DeploymentDetail = Schemas['DeploymentDetail']
 
 // ---- variables, volumes, domains, backups ----
 
+export type References = Schemas['ReferencesResponse']
+export type ReferenceScope = Schemas['ReferenceScope']
+
 export type Variable = Schemas['Variable']
 
 export type ServiceVariables = Schemas['ServiceVariables']
 
-export interface SharedVariables {
-  variables: Variable[]
-}
+export type SharedVariables = Schemas['SharedVariables']
 
 /** One difference between a deployment's variables and the current ones; never a value. */
 export type VariableChange = Schemas['VariableChange']
@@ -214,32 +137,10 @@ export type HTTPMetrics = Schemas['HTTPMetrics']
 
 export type HTTPLogEntry = Schemas['HTTPLogEntry']
 
-export interface Webhook {
-  id: UUID
-  projectId: UUID
-  name: string
-  url: string
-  /** Custom headers sent with each delivery; values are write-only. */
-  headerNames: string[]
-  /** Environments it reports on; empty: all. */
-  environmentIds: UUID[]
-  format: 'servera' | 'slack' | 'discord' | string
-  events: string[]
-  enabled: boolean
-  lastStatus: string
-  lastError: string
-  lastDeliveryAt: ISODate | null
-  createdAt: ISODate
-}
+export type Webhook = Schemas['Webhook']
 
 /** An event a webhook can send (internal/server/alerts.go, eventCatalog). */
-export interface WebhookEventInfo {
-  type: string
-  group: string
-  label: string
-  severity: 'critical' | 'warning' | 'info'
-  description: string
-}
+export type WebhookEventInfo = Schemas['EventInfo']
 
 export interface WebhookInput {
   name?: string
@@ -364,49 +265,15 @@ export interface RecoveryKey {
 
 // ---- canvas ----
 
-export interface CanvasService {
-  service: Service
-  config: ServiceConfig
-  deployment: Deployment | null
-  domains: Domain[]
-  volumes: Volume[]
-  cpuPercent: number
-  memoryMB: number
-  replicas: WorkloadStatus[] | null
-  /** The variables differ from those the deployment was built with. */
-  variablesChanged: boolean
-  /** How many changes wait for the next deploy (variables, shared variables, settings sections). */
-  changes: number
-  /** The settings differ from the deployed ones (the server's verdict, start libraries included). */
-  settingsChanged?: boolean
-  /** What works but needs a person: amber (experience.md, "Attention"). */
-  attention: Attention[]
-}
+export type CanvasService = Schemas['CanvasService']
 
 /** Something about a service that needs a person, and where in the inspector it is fixed. */
-export interface Attention {
-  kind: 'domain' | 'variables' | 'source' | string
-  title: string
-  detail?: string
-  tab: 'settings' | 'variables' | string
-  /** The part of Settings (networking, source). */
-  section?: string
-  /** The item there, such as a hostname. */
-  target?: string
-}
+export type Attention = Schemas['Attention']
 
 /** A service using another through its variables (internal/server/connections.go). */
-export interface Connection {
-  from: string
-  to: string
-  /** Variables of `from` that lead to `to`. */
-  keys: string[]
-}
+export type Connection = Schemas['Connection']
 
-export interface Canvas {
-  services: CanvasService[]
-  connections: Connection[]
-}
+export type Canvas = Schemas['Canvas']
 
 // ---- nodes & templates ----
 
@@ -568,71 +435,18 @@ export interface ImportDomain {
 }
 
 /** GET /projects/{id}/migration: a move from Railway, kept until it is finished (ADR 0025). */
-export interface Migration {
-  id: UUID
-  projectId: UUID
-  source: 'railway'
-  railwayProjectId: string
-  railwayProjectName: string
-  /** The Railway token is still kept (dropped when the move is finished). */
-  hasToken: boolean
-  environments: MigrationEnv[]
-  createdAt: ISODate
-  finishedAt?: ISODate
-}
+export type Migration = Schemas['Migration']
 
-export interface MigrationEnv {
-  railwayId: string
-  name: string
-  environmentId: UUID
-  services: Array<{ railwayId: string; serviceId: UUID; name: string; kind: 'app' | 'database'; engine?: 'postgres' | 'mongo' | 'redis' }>
-  copies: MigrationCopy[]
-  cutover?: Cutover
-}
+export type MigrationEnv = Schemas['MigrationEnv']
 
-export interface MigrationCopy {
-  serviceId: UUID
-  state: 'running' | 'done' | 'failed'
-  startedAt: ISODate
-  finishedAt?: ISODate
-  error?: string
-  /** Rows per table (documents per collection, keys) on Railway and here; -1 = not counted. */
-  counts: Array<{ name: string; source: number; target: number }>
-}
+export type MigrationCopy = Schemas['MigrationCopy']
 
-export type CutoverState = 'running' | 'switched' | 'failed' | 'moving-back' | 'moved-back'
+export type CutoverState = Cutover['state']
 
-export interface Cutover {
-  state: CutoverState
-  pause: boolean
-  startedAt: ISODate
-  finishedAt?: ISODate
-  steps: Array<{ id: string; title: string; state: 'pending' | 'running' | 'done' | 'failed' | 'skipped'; detail?: string }>
-  domains: Array<{ domainId: UUID; hostname: string; mode: 'cloudflare' | 'manual'; proxy: boolean; switched: boolean }>
-  stopped: string[]
-  error?: string
-}
+export type Cutover = Schemas['Cutover']
 
 /** GET /projects/{id}/migration/cutover: what the cutover would do. */
-export interface CutoverPlan {
-  environment: string
-  hasToken: boolean
-  apps: string[]
-  databases: string[]
-  domains: Array<{
-    domainId: UUID
-    hostname: string
-    service: string
-    state: DomainDNSState
-    provider?: string
-    mode: 'cloudflare' | 'manual' | 'here'
-    plan?: CloudflarePlan
-    records?: DNSRecord[]
-    proxy: boolean
-    note?: string
-  }>
-  blocker?: string
-}
+export type CutoverPlan = Schemas['CutoverPlan']
 
 export interface ImportRequest {
   token: string
@@ -744,87 +558,30 @@ export type BucketInfo = Schemas['BucketInfo']
 
 // ---- observability ---------------------------------------------------------------------------
 
-export type ObsMetric = 'cpu' | 'memory' | 'egress' | 'ingress' | 'disk' | 'requests' | 'errors' | 'latency'
+export type ObsMetric = Schemas['ObservabilityMetric']
 
 /** One metric for every service on one time grid (internal/server/observability.go). */
-export interface SeriesResult {
-  metric: ObsMetric
-  since: ISODate
-  step: string
-  times: ISODate[]
-  series: Array<{ id: UUID; name: string; values: Array<number | null> }>
-  warnings: string[]
-}
+export type SeriesResult = Schemas['SeriesResult']
 
-export interface EnvironmentUsage {
-  cpu: number
-  memoryBytes: number
-  diskBytes: number
-  egressBytes: number
-  requests: number
-  errors: number
-  running: number
-  services: number
-}
+export type EnvironmentUsage = Schemas['Usage']
 
-export interface ObsHTTPLogEntry {
-  ts: ISODate
-  serviceId: UUID
-  service: string
-  host: string
-  method: string
-  path: string
-  status: number
-  durationMs: number
-  bytes: number
-  clientIp: string
-}
+export type ObsHTTPLogEntry = Schemas['HTTPLogRow']
 
-export type BlockKind = ObsMetric | 'usage' | 'logs' | 'http_logs'
+export type BlockKind = Schemas['BlockKind']
 
 /** A tile of an environment's dashboard. */
-export interface DashboardBlock {
-  id: string
-  kind: BlockKind
-  title: string
-  description?: string
-  /** Service ids; empty or missing: every service. */
-  services?: UUID[]
-  wide?: boolean
-  query?: string
-  errorsOnly?: boolean
-  status?: string
-}
+export type DashboardBlock = Schemas['Block']
 
 // ---- logs (ADR 0020) -------------------------------------------------------------------------
 
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+export type LogLevel = LogRecord['level']
 
 /** One stored line of a service's output. */
-export interface LogRecord {
-  id: number
-  ts: ISODate
-  serviceId: UUID
-  service: string
-  deploymentId: UUID | null
-  replica: string
-  stream: string
-  level: LogLevel
-  message: string
-  attributes?: Record<string, unknown>
-}
+export type LogRecord = Schemas['LogRecord']
 
-export interface LogPage {
-  entries: LogRecord[]
-  hasMore: boolean
-  oldest?: string
-  newest?: string
-}
+export type LogPage = Schemas['LogPage']
 
-export interface LogHistogram {
-  step: string
-  buckets: Array<{ ts: ISODate; error: number; warn: number; info: number; debug: number }>
-}
+export type LogHistogram = Schemas['LogHistogramResponse']
 
 /** A published Servera release (ADR 0021). */
 export interface Release {
@@ -879,12 +636,7 @@ export type CloudflareRecord = Schemas['CfRecord']
 export type DomainCloudflare = Schemas['DomainCloudflare']
 
 /** What Set Up with Cloudflare would change, for the owner to confirm. */
-export interface CloudflarePlan {
-  zone: string
-  changes: Array<{ action: 'create' | 'update' | 'delete' | 'keep'; before?: CloudflareRecord; after?: CloudflareRecord }>
-  hash: string
-  done: boolean
-}
+export type CloudflarePlan = Schemas['CloudflarePlan']
 
 export interface CloudflareStatus {
   connected: boolean
@@ -978,16 +730,7 @@ export type MySQLVersionInfo = Schemas['MySQLVersionInfo']
 export type Support = Schemas['Support']
 
 /** A newer image for the tag a service runs (ADR 0029). */
-export interface ImageUpdate {
-  serviceId: UUID
-  environmentId: UUID
-  image: string
-  currentDigest: string
-  latestDigest: string
-  currentVersion: string
-  latestVersion: string
-  foundAt: string
-}
+export type ImageUpdate = Schemas['ImageUpdate']
 
 export type DBActionResult = Schemas['DbActionResponse']
 
@@ -1002,7 +745,7 @@ export type TakeoverView = Schemas['TakeoverView']
 
 // ---- Docker Compose import (ADR 0038) ----
 
-export type ComposePublic = '' | 'domain' | 'tcp'
+export type ComposePublic = NonNullable<ComposeChoice['public']>
 
 export interface ComposeService {
   name: string
@@ -1047,18 +790,9 @@ export interface ComposePlan {
   notes?: string[]
 }
 
-export interface ComposeChoice {
-  managed?: boolean
-  public?: ComposePublic
-}
+export type ComposeChoice = Schemas['ComposeChoice']
 
-export interface ComposeRequest {
-  content?: string
-  url?: string
-  values?: Record<string, string>
-  choices?: Record<string, ComposeChoice>
-  projectId?: UUID
-}
+export type ComposeRequest = Schemas['ImportComposeRequest']
 
 export interface ComposePreview {
   content: string

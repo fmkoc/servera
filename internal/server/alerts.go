@@ -56,7 +56,7 @@ type EventInfo struct {
 	Type        string `json:"type"`
 	Group       string `json:"group"`
 	Label       string `json:"label"`
-	Severity    string `json:"severity"` // critical, warning, info
+	Severity    string `json:"severity" enum:"critical,warning,info"`
 	Description string `json:"description"`
 }
 
@@ -189,16 +189,16 @@ type Webhook struct {
 	Name      string    `json:"name"`
 	URLHint   string    `json:"url"`
 	// HeaderNames are the custom headers sent with every delivery; values are write-only.
-	HeaderNames []string `json:"headerNames"`
+	HeaderNames []string `json:"headerNames" nullable:"false"`
 	// EnvironmentIDs limits deliveries to some environments; empty: all of them.
-	EnvironmentIDs []uuid.UUID `json:"environmentIds"`
-	Events         []string    `json:"events"`
+	EnvironmentIDs []uuid.UUID `json:"environmentIds" nullable:"false"`
+	Events         []string    `json:"events" nullable:"false"`
 	Enabled        bool        `json:"enabled"`
 	LastStatus     string      `json:"lastStatus"`
 	LastError      string      `json:"lastError"`
 	LastDeliveryAt *time.Time  `json:"lastDeliveryAt"`
 	CreatedAt      time.Time   `json:"createdAt"`
-	Format         string      `json:"format"` // servera | slack | discord
+	Format         string      `json:"format" enum:"servera,slack,discord"`
 
 	url, secret string
 	headers     map[string]string
@@ -485,14 +485,14 @@ func (s *Server) postWebhook(w Webhook, ev *Event, body []byte) (int, string) {
 // ---- webhooks: API --------------------------------------------------------------------------
 
 type webhookInput struct {
-	Name    *string  `json:"name"`
+	Name    *string  `json:"name,omitempty"`
 	URL     string   `json:"url"`
-	Events  []string `json:"events"`
-	Enabled *bool    `json:"enabled"`
+	Events  []string `json:"events,omitempty"`
+	Enabled *bool    `json:"enabled,omitempty"`
 	// Headers sets custom headers: a name with a value adds or replaces it, a name with null
 	// removes it, names left out stay as they are.
-	Headers        map[string]*string `json:"headers"`
-	EnvironmentIDs *[]uuid.UUID       `json:"environmentIds"`
+	Headers        map[string]*string `json:"headers,omitempty"`
+	EnvironmentIDs *[]uuid.UUID       `json:"environmentIds,omitempty"`
 }
 
 var headerNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,63}$`)
@@ -563,8 +563,14 @@ func normalizeEvents(in []string) ([]string, error) {
 	return out, nil
 }
 
+type listWebhooksResponse struct {
+	Webhooks []Webhook   `json:"webhooks" nullable:"false"`
+	Events   []string    `json:"events" nullable:"false"`
+	Catalog  []EventInfo `json:"catalog" nullable:"false"`
+}
+
 func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -574,16 +580,26 @@ func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"webhooks": hooks, "events": allEvents, "catalog": eventCatalog})
+	writeJSON(w, http.StatusOK, listWebhooksResponse{Webhooks: hooks, Events: allEvents, Catalog: eventCatalog})
+}
+
+type createWebhookRequest struct {
+	projectParams
+	webhookInput
+}
+
+type createWebhookResponse struct {
+	Webhook Webhook `json:"webhook"`
+	Secret  string  `json:"secret"`
 }
 
 func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in webhookInput
+	var in createWebhookRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -598,7 +614,7 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	draft := Webhook{Events: events}
-	if err := s.applyWebhookInput(r.Context(), &draft, in, p.ID); err != nil {
+	if err := s.applyWebhookInput(r.Context(), &draft, in.webhookInput, p.ID); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -610,7 +626,7 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, &p.ID, "webhook.create", "webhook", &hook.ID, map[string]any{"url": hook.URLHint, "events": events})
 	// The signing secret is shown once, like an API token.
-	writeJSON(w, http.StatusCreated, map[string]any{"webhook": hook, "secret": secret})
+	writeJSON(w, http.StatusCreated, createWebhookResponse{Webhook: hook, Secret: secret})
 }
 
 func (s *Server) webhookFromURL(r *http.Request, min string) (Webhook, error) {

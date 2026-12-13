@@ -247,7 +247,7 @@ func (s *Server) withCloudflareZones(ctx context.Context, ds []Domain) {
 
 // cfChange is one line of a plan, as the confirmation shows it.
 type cfChange struct {
-	Action string    `json:"action"` // create, update, delete, keep
+	Action string    `json:"action" enum:"create,update,delete,keep"` // create, update, delete, keep
 	Before *cfRecord `json:"before,omitempty"`
 	After  *cfRecord `json:"after,omitempty"`
 }

@@ -196,7 +196,7 @@ function VolumeMetrics({
         ) : !series.data ? (
           <Skeleton className="mt-3 h-[200px] w-full" />
         ) : (
-          <TimeChart className="mt-2" height={220} times={series.data.times} format={(v) => bytes(v)} series={[{ id: volume.id, name: 'Used', slot: VOLUME_SLOT, values }]} />
+          <TimeChart className="mt-2" height={220} times={series.data.times ?? []} format={(v) => bytes(v)} series={[{ id: volume.id, name: 'Used', slot: VOLUME_SLOT, values }]} />
         )}
       </figure>
       <DiskBar used={latest ?? 0} free={free} total={total} serverName={serverName} />

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,23 +43,37 @@ const (
 var resourceMetrics = map[string]bool{MetricCPU: true, MetricMemory: true, MetricEgress: true, MetricIngress: true, MetricDisk: true}
 var httpMetrics = map[string]bool{MetricRequests: true, MetricErrors: true, MetricLatency: true}
 
+type observabilityMetric string
+
+func (observabilityMetric) Enum() []any {
+	metrics := make([]string, 0, len(resourceMetrics)+len(httpMetrics))
+	metrics = slices.AppendSeq(metrics, maps.Keys(resourceMetrics))
+	metrics = slices.AppendSeq(metrics, maps.Keys(httpMetrics))
+	slices.Sort(metrics)
+	values := make([]any, 0, len(metrics))
+	for _, metric := range metrics {
+		values = append(values, metric)
+	}
+	return values
+}
+
 // Series is one line of a chart: a service (or a volume, for disk) and its value per step.
 // A nil value means there was nothing to measure then (the service was not running).
 type Series struct {
 	ID     uuid.UUID  `json:"id"`
 	Name   string     `json:"name"`
-	Values []*float64 `json:"values"`
+	Values []*float64 `json:"values" nullable:"false"`
 }
 
 // SeriesResult is a chart's data: the steps' start times and one series per item.
 type SeriesResult struct {
-	Metric string      `json:"metric"`
-	Since  time.Time   `json:"since"`
-	Step   string      `json:"step"`
-	Times  []time.Time `json:"times"`
-	Series []Series    `json:"series"`
+	Metric observabilityMetric `json:"metric"`
+	Since  time.Time           `json:"since"`
+	Step   string              `json:"step"`
+	Times  []time.Time         `json:"times"`
+	Series []Series            `json:"series" nullable:"false"`
 	// Warnings say what could not be read (a node that did not answer).
-	Warnings []string `json:"warnings"`
+	Warnings []string `json:"warnings" nullable:"false"`
 }
 
 // grid returns the start of every step from since to now.
@@ -210,9 +226,24 @@ func (s *Server) presentServices(ctx context.Context, r *http.Request, projectID
 	return out, nil
 }
 
+type observabilityScopeParams struct {
+	projectEnvParams
+	Services string `query:"services" json:"-" description:"Comma-separated service IDs. An omitted or empty filter includes every service."`
+}
+
+type observabilityUsageRequest struct {
+	observabilityScopeParams
+	Since string `query:"since" json:"-" default:"1h" description:"An RFC 3339 timestamp or a duration ago, like 30m."`
+}
+
+type observabilitySeriesRequest struct {
+	observabilityUsageRequest
+	Metric observabilityMetric `query:"metric" required:"true" json:"-"`
+}
+
 // GET /projects/{id}/observability?environment=&metric=cpu&since=1h&services=id,id
 func (s *Server) observabilitySeries(w http.ResponseWriter, r *http.Request) {
-	p, envID, err := s.obsContext(r, "viewer")
+	p, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -246,7 +277,7 @@ func (s *Server) series(ctx context.Context, r *http.Request, projectID, envID u
 	}
 	step := stepFor(now.Sub(since))
 	times := grid(since, now, step)
-	res := SeriesResult{Metric: metric, Since: since, Step: step.String(), Times: times, Series: []Series{}, Warnings: []string{}}
+	res := SeriesResult{Metric: observabilityMetric(metric), Since: since, Step: step.String(), Times: times, Series: []Series{}, Warnings: []string{}}
 	svcs, err := s.presentServices(ctx, r, projectID, envID)
 	if err != nil {
 		return res, err
@@ -398,7 +429,7 @@ func latest(vals []*float64) float64 {
 
 // GET /projects/{id}/observability/usage?environment=&since=1h
 func (s *Server) observabilityUsage(w http.ResponseWriter, r *http.Request) {
-	p, envID, err := s.obsContext(r, "viewer")
+	p, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -490,9 +521,21 @@ type HTTPLogRow struct {
 	Service   string    `json:"service"`
 }
 
+type observabilityHTTPLogsRequest struct {
+	observabilityScopeParams
+	Status string `query:"status" json:"-" description:"A status code or filter like 404, 5xx, >=400, <500, or 500..599."`
+	Since  string `query:"since" json:"-" description:"An RFC 3339 timestamp or a duration ago, like 30m."`
+	Limit  int    `query:"limit" json:"-" minimum:"1" maximum:"1000" default:"200" description:"A limit outside 1-1000 gives the default."`
+}
+
+type observabilityHTTPLogsResponse struct {
+	Entries  []HTTPLogRow `json:"entries" nullable:"false"`
+	Warnings []string     `json:"warnings" nullable:"false"`
+}
+
 // GET /projects/{id}/observability/http-logs?environment=&services=&status=5xx&since=1h&limit=200
 func (s *Server) observabilityHTTPLogs(w http.ResponseWriter, r *http.Request) {
-	p, envID, err := s.obsContext(r, "viewer")
+	p, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -552,29 +595,39 @@ func (s *Server) observabilityHTTPLogs(w http.ResponseWriter, r *http.Request) {
 	for w := range warnings {
 		ws = append(ws, w)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"entries": rows, "warnings": ws})
+	writeJSON(w, http.StatusOK, observabilityHTTPLogsResponse{Entries: rows, Warnings: ws})
 }
 
 // ---- dashboards ------------------------------------------------------------------------------
 
 // Block kinds a dashboard can hold.
-var blockKinds = map[string]bool{
-	"usage": true, "cpu": true, "memory": true, "egress": true, "ingress": true, "disk": true,
-	"requests": true, "errors": true, "latency": true, "logs": true, "http_logs": true,
+var blockKinds = map[blockKind]bool{
+	"usage": true, MetricCPU: true, MetricMemory: true, MetricEgress: true, MetricIngress: true, MetricDisk: true,
+	MetricRequests: true, MetricErrors: true, MetricLatency: true, "logs": true, "http_logs": true,
+}
+
+type blockKind string
+
+func (blockKind) Enum() []any {
+	values := make([]any, 0, len(blockKinds))
+	for _, kind := range slices.Sorted(maps.Keys(blockKinds)) {
+		values = append(values, kind)
+	}
+	return values
 }
 
 // Block is one tile of a dashboard. The dashboard stores it as the browser sends it, after
 // checking what matters for safety and shape.
 type Block struct {
-	ID          string   `json:"id"`
-	Kind        string   `json:"kind"`
-	Title       string   `json:"title"`
-	Description string   `json:"description,omitempty"`
-	Services    []string `json:"services,omitempty"` // empty: every service
-	Wide        bool     `json:"wide,omitempty"`     // spans both columns
-	Query       string   `json:"query,omitempty"`    // logs: text to look for
-	ErrorsOnly  bool     `json:"errorsOnly,omitempty"`
-	Status      string   `json:"status,omitempty"` // http_logs: "5xx", "4xx", "500-599"…
+	ID          string    `json:"id"`
+	Kind        blockKind `json:"kind"`
+	Title       string    `json:"title"`
+	Description string    `json:"description,omitempty"`
+	Services    []string  `json:"services,omitempty"` // empty: every service
+	Wide        bool      `json:"wide,omitempty"`     // spans both columns
+	Query       string    `json:"query,omitempty"`    // logs: text to look for
+	ErrorsOnly  bool      `json:"errorsOnly,omitempty"`
+	Status      string    `json:"status,omitempty"` // http_logs: "5xx", "4xx", "500..599"…
 }
 
 func validateBlocks(blocks []Block) error {
@@ -588,7 +641,7 @@ func validateBlocks(blocks []Block) error {
 		}
 		seen[b.ID] = true
 		if !blockKinds[b.Kind] {
-			return validationError{errors.New("unknown block kind " + strconv.Quote(b.Kind))}
+			return validationError{errors.New("unknown block kind " + strconv.Quote(string(b.Kind)))}
 		}
 		if len(b.Title) > 120 || len(b.Description) > 500 || len(b.Query) > 200 || len(b.Services) > 100 {
 			return validationError{errors.New("block " + strconv.Quote(b.Title) + " is too long")}
@@ -602,10 +655,19 @@ func validateBlocks(blocks []Block) error {
 	return nil
 }
 
+type putDashboardRequest struct {
+	projectEnvParams
+	Blocks []Block `json:"blocks,omitempty" nullable:"true" maxItems:"50" description:"Omitting blocks or setting it to null clears the dashboard."`
+}
+
+type dashboardResponse struct {
+	Blocks []Block `json:"blocks" nullable:"false"`
+}
+
 // GET /projects/{id}/dashboard?environment= — the environment's blocks; an empty list when it
 // has none yet (the page offers a starting dashboard then).
 func (s *Server) getDashboard(w http.ResponseWriter, r *http.Request) {
-	_, envID, err := s.obsContext(r, "viewer")
+	_, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -619,19 +681,17 @@ func (s *Server) getDashboard(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"blocks": blocks})
+	writeJSON(w, http.StatusOK, dashboardResponse{Blocks: blocks})
 }
 
 // PUT /projects/{id}/dashboard?environment= {blocks}
 func (s *Server) putDashboard(w http.ResponseWriter, r *http.Request) {
-	p, envID, err := s.obsContext(r, "member")
+	p, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Blocks []Block `json:"blocks"`
-	}
+	var in putDashboardRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -650,5 +710,5 @@ func (s *Server) putDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, &p.ID, "dashboard.update", "environment", &envID, map[string]int{"blocks": len(in.Blocks)})
-	writeJSON(w, http.StatusOK, map[string]any{"blocks": in.Blocks})
+	writeJSON(w, http.StatusOK, dashboardResponse{Blocks: in.Blocks})
 }

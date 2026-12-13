@@ -307,50 +307,14 @@ func (s *Server) routes() http.Handler {
 			r.Post("/workspaces/{workspaceID}/invites", s.createInvite)
 			r.Delete("/workspaces/{workspaceID}/invites/{inviteID}", s.revokeInvite)
 
-			r.Get("/projects", s.listProjects)
-			r.Post("/projects", s.createProject)
 			r.Post("/projects/{projectID}/move", s.moveProject)
-			r.Get("/projects/{projectID}", s.getProject)
-			r.Patch("/projects/{projectID}", s.updateProject)
-			r.Delete("/projects/{projectID}", s.deleteProject)
-			r.Put("/projects/{projectID}/favorite", s.setFavorite(true))
-			r.Delete("/projects/{projectID}/favorite", s.setFavorite(false))
-			r.Post("/projects/{projectID}/environments", s.createEnvironment)
-			r.Get("/projects/{projectID}/previews", s.getPreviews)
-			r.Put("/projects/{projectID}/previews", s.putPreviews)
-			r.Post("/projects/{projectID}/previews/sync", s.syncPreviews)
-			r.Get("/projects/{projectID}/canvas", s.canvas)
-			r.Post("/projects/{projectID}/arrange", s.arrangeCanvas)
-			r.Get("/projects/{projectID}/image-updates", s.listImageUpdates)
-			r.Get("/projects/{projectID}/references", s.listReferences)
+
 			r.Get("/stacks", s.listStacks)
-			r.Post("/projects/{projectID}/stacks/{key}", s.createStack)
 			r.Post("/compose/preview", s.previewCompose)
-			r.Post("/projects/{projectID}/compose", s.importCompose)
-			r.Get("/projects/{projectID}/migration", s.getMigration)
-			r.Get("/projects/{projectID}/migration/cutover", s.getCutoverPlan)
-			r.Post("/projects/{projectID}/migration/cutover", s.postCutover)
-			r.Post("/projects/{projectID}/migration/move-back", s.postMoveBack)
-			r.Post("/projects/{projectID}/migration/copy", s.postMigrationCopy)
-			r.Post("/projects/{projectID}/migration/finish", s.finishMigration)
-			r.Delete("/projects/{projectID}/migration/token", s.forgetMigrationToken)
-			r.Get("/projects/{projectID}/observability", s.observabilitySeries)
-			r.Get("/projects/{projectID}/observability/usage", s.observabilityUsage)
-			r.Get("/projects/{projectID}/observability/http-logs", s.observabilityHTTPLogs)
-			r.Get("/projects/{projectID}/logs", s.listLogs)
-			r.Get("/projects/{projectID}/logs/histogram", s.logHistogram)
-			r.Get("/projects/{projectID}/logs/attributes", s.logAttributes)
-			r.Get("/projects/{projectID}/logs/{logID}/context", s.logContext)
-			r.Get("/projects/{projectID}/dashboard", s.getDashboard)
-			r.Put("/projects/{projectID}/dashboard", s.putDashboard)
-			r.Get("/projects/{projectID}/shared-variables", s.getSharedVariables)
-			r.Patch("/projects/{projectID}/shared-variables", s.patchSharedVariables)
 
 			r.Post("/image-updates/check", s.checkImagesNow)
 			r.Get("/services/{serviceID}/logs", s.runtimeLogs)
 			r.Get("/services/{serviceID}/exec", s.execWS)
-			r.Delete("/projects/{projectID}/environments/{environmentID}", s.deleteEnvironment)
-			r.Patch("/projects/{projectID}/environments/{environmentID}", s.renameEnvironment)
 
 			r.Get("/deployments/{deploymentID}/logs", s.deploymentLogs)
 			r.Delete("/domains/{domainID}", s.deleteDomain)
@@ -362,8 +326,7 @@ func (s *Server) routes() http.Handler {
 			r.Get("/settings/cloudflare", s.getCloudflare)
 			r.Put("/settings/cloudflare", s.putCloudflare)
 			r.Delete("/settings/cloudflare", s.deleteCloudflare)
-			r.Get("/projects/{projectID}/webhooks", s.listWebhooks)
-			r.Post("/projects/{projectID}/webhooks", s.createWebhook)
+
 			r.Patch("/webhooks/{webhookID}", s.updateWebhook)
 			r.Delete("/webhooks/{webhookID}", s.deleteWebhook)
 			r.Post("/webhooks/{webhookID}/test", s.testWebhook)
@@ -572,6 +535,20 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 
 // ---- projects -------------------------------------------------------------------------
 
+type projectListItem struct {
+	Project
+	Services int `json:"services"`
+	// The state at a glance, from each service's latest deployment in every environment:
+	// running, in progress, and failed or crashed (the dashboard's sidebar and overview).
+	Running   int              `json:"running"`
+	Deploying int              `json:"deploying"`
+	Failing   int              `json:"failing"`
+	Preview   []ServicePreview `json:"preview" description:"The project's services with their latest deployments."`
+	// Each environment with its own counts, for "production · 4/4 online".
+	Environments []EnvironmentSummary `json:"environments" description:"Environment summaries, oldest first."`
+	Favorite     bool                 `json:"favorite" description:"Starred by the user asking."`
+}
+
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 	ps, err := s.store.ListProjects(r.Context(), principal(r.Context()).UserID)
 	if err != nil {
@@ -581,39 +558,32 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 	if sc := principal(r.Context()).Scope; sc != nil && sc.Projects != nil {
 		ps = slices.DeleteFunc(ps, func(p Project) bool { return !sc.allowsProject(p.ID) })
 	}
-	type projectOut struct {
-		Project
-		Services int `json:"services"`
-		// The state at a glance, from each service's latest deployment in every environment:
-		// running, in progress, and failed or crashed (the dashboard's sidebar and overview).
-		Running   int              `json:"running"`
-		Deploying int              `json:"deploying"`
-		Failing   int              `json:"failing"`
-		Preview   []ServicePreview `json:"preview"`
-		// Each environment with its own counts, for "production · 4/4 online".
-		Environments []EnvironmentSummary `json:"environments"`
-		// Starred by the user asking.
-		Favorite bool `json:"favorite"`
-	}
 	states := s.store.ProjectStates(r.Context())
 	envs := s.store.ProjectEnvironments(r.Context())
 	favorites := s.store.FavoriteProjects(r.Context(), principal(r.Context()).UserID)
 	previews := s.store.ProjectPreviews(r.Context())
-	out := make([]projectOut, 0, len(ps))
+	out := make([]projectListItem, 0, len(ps))
 	for _, p := range ps {
 		svcs, _ := s.store.ListServices(r.Context(), p.ID)
 		st := states[p.ID]
-		out = append(out, projectOut{Project: p, Services: len(svcs), Running: st[0], Deploying: st[1], Failing: st[2], Preview: previews[p.ID], Environments: envs[p.ID], Favorite: favorites[p.ID]})
+		out = append(out, projectListItem{Project: p, Services: len(svcs), Running: st[0], Deploying: st[1], Failing: st[2], Preview: previews[p.ID], Environments: envs[p.ID], Favorite: favorites[p.ID]})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
+type createProjectRequest struct {
+	Name        string    `json:"name"`
+	Description string    `json:"description,omitempty"`
+	WorkspaceID uuid.UUID `json:"workspaceId,omitempty" description:"Defaults to the user's first workspace."`
+}
+
+type createProjectResponse struct {
+	Project     Project     `json:"project"`
+	Environment Environment `json:"environment"`
+}
+
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name        string    `json:"name"`
-		Description string    `json:"description"`
-		WorkspaceID uuid.UUID `json:"workspaceId"`
-	}
+	var in createProjectRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -637,7 +607,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		in.WorkspaceID = wss[0].ID
 	}
 	role, err := s.store.WorkspaceRole(r.Context(), uid, in.WorkspaceID)
-	if err != nil || !can(role, "member") {
+	if err != nil || !can(role, routeAccess(r)) {
 		s.fail(w, errForbidden)
 		return
 	}
@@ -647,7 +617,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, &p.ID, "project.create", "project", &p.ID, map[string]string{"name": p.Name})
-	writeJSON(w, http.StatusCreated, map[string]any{"project": p, "environment": env})
+	writeJSON(w, http.StatusCreated, createProjectResponse{Project: p, Environment: env})
 }
 
 func (s *Server) projectFromURL(r *http.Request, min string) (Project, error) {
@@ -661,8 +631,13 @@ func (s *Server) projectFromURL(r *http.Request, min string) (Project, error) {
 	return s.store.GetProject(r.Context(), id)
 }
 
+type projectDetail struct {
+	Project      Project       `json:"project"`
+	Environments []Environment `json:"environments" nullable:"false"`
+}
+
 func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -672,36 +647,44 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"project": p, "environments": envs})
+	writeJSON(w, http.StatusOK, projectDetail{Project: p, Environments: envs})
 }
 
-// setFavorite stars (PUT) or unstars (DELETE) a project for the signed-in user. Any member who
-// can see the project may star it; it changes nothing for anyone else.
-func (s *Server) setFavorite(on bool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		p, err := s.projectFromURL(r, "viewer")
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		if err := s.store.SetFavorite(r.Context(), principal(r.Context()).UserID, p.ID, on); err != nil {
-			s.fail(w, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	}
+func (s *Server) favoriteProject(w http.ResponseWriter, r *http.Request) {
+	s.setFavorite(w, r, true)
 }
 
-func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+func (s *Server) unfavoriteProject(w http.ResponseWriter, r *http.Request) {
+	s.setFavorite(w, r, false)
+}
+
+// setFavorite changes only the signed-in user's favorites. Anyone who can see the project may star it.
+func (s *Server) setFavorite(w http.ResponseWriter, r *http.Request, on bool) {
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Name        *string `json:"name"`
-		Description *string `json:"description"`
+	if err := s.store.SetFavorite(r.Context(), principal(r.Context()).UserID, p.ID, on); err != nil {
+		s.fail(w, err)
+		return
 	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type updateProjectRequest struct {
+	projectParams
+	Name        *string `json:"name,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
+	p, err := s.projectFromURL(r, routeAccess(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	var in updateProjectRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -720,22 +703,31 @@ func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.audit(r, &p.ID, "project.update", "project", &p.ID, in)
+	s.audit(r, &p.ID, "project.update", "project", &p.ID, map[string]*string{"name": in.Name, "description": in.Description})
 	writeJSON(w, http.StatusOK, p)
 }
 
+type deleteProjectRequest struct {
+	projectParams
+	ConfirmName     string `json:"confirmName" description:"The project's name, typed to confirm."`
+	SkipFinalBackup bool   `json:"skipFinalBackup,omitempty" description:"Delete even when a final backup fails (409 final_backup_failed)."`
+}
+
+func (deleteProjectRequest) ForceRequestBody() {}
+
+type projectFinalBackupError struct {
+	apiError
+	// Kept for scripts outside the repository: the code replaces it, and a later release removes it.
+	FinalBackupFailed bool `json:"finalBackupFailed"`
+}
+
 func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "owner")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		ConfirmName string `json:"confirmName"`
-		// SkipFinalBackup deletes even when a database cannot be backed up first (one that
-		// crashes on start, for example). Only sent after the person saw why the backup failed.
-		SkipFinalBackup bool `json:"skipFinalBackup"`
-	}
+	var in deleteProjectRequest
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	if in.ConfirmName != p.Name {
 		writeError(w, http.StatusUnprocessableEntity, "type the project name to confirm deletion")
@@ -745,12 +737,7 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
 	var audit map[string]any
 	if err := s.finalBackups(r.Context(), p.ID); err != nil {
 		if !in.SkipFinalBackup {
-			writeJSON(w, http.StatusConflict, struct {
-				apiError
-				// Kept for scripts outside the repository: the code replaces it, and a later
-				// release removes it.
-				FinalBackupFailed bool `json:"finalBackupFailed"`
-			}{finalBackupFailed(err), true})
+			writeJSON(w, http.StatusConflict, projectFinalBackupError{apiError: finalBackupFailed(err), FinalBackupFailed: true})
 			return
 		}
 		audit = map[string]any{"skippedFinalBackup": err.Error()}
@@ -794,9 +781,18 @@ func (s *Server) finalBackups(ctx context.Context, projectID uuid.UUID) error {
 	return nil
 }
 
-// PATCH /projects/{id}/environments/{envID} {name} — renames an environment; its slug follows.
+type projectEnvironmentParams struct {
+	projectParams
+	EnvironmentID uuid.UUID `path:"environmentID" json:"-"`
+}
+
+type renameEnvironmentRequest struct {
+	projectEnvironmentParams
+	Name string `json:"name"`
+}
+
 func (s *Server) renameEnvironment(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -810,9 +806,7 @@ func (s *Server) renameEnvironment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, ErrNotFound)
 		return
 	}
-	var in struct {
-		Name string `json:"name"`
-	}
+	var in renameEnvironmentRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -831,16 +825,19 @@ func (s *Server) renameEnvironment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, env)
 }
 
+type createEnvironmentRequest struct {
+	projectParams
+	Name string     `json:"name"`
+	From *uuid.UUID `json:"from,omitempty" description:"An environment in this project to copy settings, variables and volume definitions from."`
+}
+
 func (s *Server) createEnvironment(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Name string     `json:"name"`
-		From *uuid.UUID `json:"from"`
-	}
+	var in createEnvironmentRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -860,7 +857,7 @@ func (s *Server) createEnvironment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.audit(r, &p.ID, "environment.create", "environment", &env.ID, in)
+	s.audit(r, &p.ID, "environment.create", "environment", &env.ID, map[string]any{"name": in.Name, "from": in.From})
 	// Buckets cost nothing until used: give the new environment its own right away, so its
 	// services' references resolve to its own credentials.
 	if svcs, err := s.store.ListServices(r.Context(), p.ID); err == nil {
@@ -875,9 +872,29 @@ func (s *Server) createEnvironment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, env)
 }
 
+type canvasService struct {
+	Service          Service                   `json:"service"`
+	Config           model.ServiceConfig       `json:"config"`
+	Deployment       *Deployment               `json:"deployment"`
+	Domains          []Domain                  `json:"domains" nullable:"false"`
+	Volumes          []Volume                  `json:"volumes" nullable:"false"`
+	CPU              float64                   `json:"cpuPercent"`
+	MemoryMB         float64                   `json:"memoryMB"`
+	Replicas         []protocol.WorkloadStatus `json:"replicas" nullable:"false"`
+	VariablesChanged bool                      `json:"variablesChanged" description:"Whether variables differ from those used for the latest deployment."`
+	Changes          int                       `json:"changes" description:"The number of changes waiting for the next deploy, including shared variables and settings sections."`
+	SettingsChanged  bool                      `json:"settingsChanged" description:"Whether settings differ from those deployed, including libraries loaded at startup."`
+	Attention        []Attention               `json:"attention" nullable:"false" description:"What works but needs a person, such as a domain that does not resolve."`
+}
+
+type canvas struct {
+	Services    []canvasService `json:"services" nullable:"false"`
+	Connections []Connection    `json:"connections" nullable:"false"`
+}
+
 // canvas returns everything the project canvas needs for one environment in one call.
 func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -926,26 +943,6 @@ func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	type node struct {
-		Service    Service                   `json:"service"`
-		Config     model.ServiceConfig       `json:"config"`
-		Deployment *Deployment               `json:"deployment"`
-		Domains    []Domain                  `json:"domains"`
-		Volumes    []Volume                  `json:"volumes"`
-		CPU        float64                   `json:"cpuPercent"`
-		MemoryMB   float64                   `json:"memoryMB"`
-		Replicas   []protocol.WorkloadStatus `json:"replicas"`
-		// VariablesChanged: the variables differ from those the deployment was built with.
-		VariablesChanged bool `json:"variablesChanged"`
-		// Changes counts what waits for the next deploy: changed variables (own and shared)
-		// and settings sections.
-		Changes int `json:"changes"`
-		// SettingsChanged: the service's settings differ from the deployed ones, start libraries of
-		// declared extensions included (ADR 0027).
-		SettingsChanged bool `json:"settingsChanged"`
-		// Attention lists what works but needs a person (attention.go).
-		Attention []Attention `json:"attention"`
-	}
 	// Attention needs every service's resolved variables, the domains' Cloudflare zones and
 	// whether Cloudflare is connected: each read once for the whole canvas.
 	resolve, err := s.envResolver(r.Context(), p.ID, envID)
@@ -955,7 +952,7 @@ func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
 	}
 	s.withCloudflareZones(r.Context(), domains)
 	cf, _ := s.cloudflare(r.Context())
-	out := make([]node, 0, len(svcs))
+	out := make([]canvasService, 0, len(svcs))
 	present := make([]Service, 0, len(svcs))
 	rebuilds := s.store.SwitchedRebuilds(r.Context(), envID)
 	updates := map[uuid.UUID]ImageUpdate{}
@@ -965,7 +962,7 @@ func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, sv := range svcs {
-		n := node{Service: sv, Domains: []Domain{}, Volumes: []Volume{}, Replicas: []protocol.WorkloadStatus{}}
+		n := canvasService{Service: sv, Domains: []Domain{}, Volumes: []Volume{}, Replicas: []protocol.WorkloadStatus{}}
 		inst, err := s.store.GetInstance(r.Context(), sv.ID, envID)
 		if errors.Is(err, ErrNotFound) {
 			continue // the service does not exist in this environment
@@ -1038,7 +1035,7 @@ func (s *Server) canvas(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, n)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"services": out, "connections": serviceConnections(present, vars)})
+	writeJSON(w, http.StatusOK, canvas{Services: out, Connections: serviceConnections(present, vars)})
 }
 
 // ---- services -------------------------------------------------------------------------
@@ -1452,8 +1449,12 @@ func (s *Server) patchVariables(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type sharedVariables struct {
+	Variables []Variable `json:"variables" nullable:"false"`
+}
+
 func (s *Server) getSharedVariables(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1472,11 +1473,16 @@ func (s *Server) getSharedVariables(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"variables": vars})
+	writeJSON(w, http.StatusOK, sharedVariables{Variables: vars})
+}
+
+type patchSharedVariablesRequest struct {
+	projectEnvParams
+	variablesPatch
 }
 
 func (s *Server) patchSharedVariables(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1490,7 +1496,7 @@ func (s *Server) patchSharedVariables(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, ErrNotFound)
 		return
 	}
-	var in variablesPatch
+	var in patchSharedVariablesRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
