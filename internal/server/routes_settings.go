@@ -1,0 +1,48 @@
+package server
+
+import "net/http"
+
+var settingsRoutes = []route{
+	{Method: http.MethodGet, Path: "/settings/backup-target", Access: accessInstanceAdmin,
+		Description: "Shows the off-site backup target with its secrets redacted.",
+		Response:    backupTargetState{}, Handler: (*Server).getBackupTarget},
+	{Method: http.MethodPut, Path: "/settings/backup-target", Access: accessInstanceAdmin,
+		Description: "Requires a dashboard session. Saves the target after a write and read-back test. Send `********` in a secret field to keep its stored value.",
+		Request:     putBackupTargetRequest{}, Response: backupTargetState{}, Handler: (*Server).putBackupTarget},
+	{Method: http.MethodDelete, Path: "/settings/backup-target", Access: accessInstanceAdmin,
+		Description: "Requires a dashboard session. Previously uploaded backups stay on the target.",
+		Status:      http.StatusNoContent, Handler: (*Server).deleteBackupTarget},
+	{Method: http.MethodGet, Path: "/settings/recovery-key", Access: accessInstanceAdmin,
+		Description: "Requires a dashboard session. Reveals the age identity needed to recover off-site backups independently of this installation.",
+		Response:    recoveryKey{}, Handler: (*Server).getRecoveryKey},
+	{Method: http.MethodGet, Path: "/settings/control-plane-backups", Access: accessInstanceAdmin,
+		Response: []controlPlaneBackup{}, Handler: (*Server).listControlPlaneBackups},
+	{Method: http.MethodPost, Path: "/settings/control-plane-backups", Access: accessInstanceAdmin,
+		Description: "Takes a backup of the installation's own database.",
+		Response:    controlPlaneBackup{}, Status: http.StatusCreated, Handler: (*Server).createControlPlaneBackup},
+
+	{Method: http.MethodGet, Path: "/settings/cloudflare", Access: accessInstanceAdmin,
+		Response: cloudflareStatus{}, Handler: (*Server).getCloudflare},
+	{Method: http.MethodPut, Path: "/settings/cloudflare", Access: accessInstanceAdmin,
+		Description: "Saves the token after checking that it can see at least one zone.",
+		Request:     cloudflareSettings{}, Response: cloudflareStatus{}, Handler: (*Server).putCloudflare},
+	{Method: http.MethodDelete, Path: "/settings/cloudflare", Access: accessInstanceAdmin,
+		Description: "Disconnects Cloudflare. Existing DNS records stay in Cloudflare.",
+		Status:      http.StatusNoContent, Handler: (*Server).deleteCloudflare},
+
+	{Method: http.MethodGet, Path: "/settings/notifications", Access: accessInstanceAdmin,
+		Response: notificationSettings{}, Handler: (*Server).listChannels},
+	{Method: http.MethodPost, Path: "/settings/notifications", Access: accessInstanceAdmin,
+		Description: "Creates a channel. Provide a URL for webhook, Slack or Discord, a bot token and chat ID for Telegram, or an email address for email.",
+		Request:     createChannelRequest{}, Response: createChannelResponse{}, Status: http.StatusCreated, Handler: (*Server).createChannel},
+	{Method: http.MethodPatch, Path: "/settings/notifications/{channelID}", Access: accessInstanceAdmin,
+		Request: updateChannelRequest{}, Response: NotificationChannel{}, Handler: (*Server).updateChannel},
+	{Method: http.MethodDelete, Path: "/settings/notifications/{channelID}", Access: accessInstanceAdmin,
+		Request: channelParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteChannel},
+	{Method: http.MethodPost, Path: "/settings/notifications/{channelID}/test", Access: accessInstanceAdmin,
+		Description: "Sends a test notification and reports a delivery failure in the response's error field.",
+		Request:     channelParams{}, Response: testChannelResponse{}, Handler: (*Server).testChannel},
+	{Method: http.MethodPut, Path: "/settings/smtp", Access: accessInstanceAdmin,
+		Description: "An empty password keeps the stored password when the host and username match.",
+		Request:     putSMTPRequest{}, Status: http.StatusNoContent, Handler: (*Server).putSMTP},
+}

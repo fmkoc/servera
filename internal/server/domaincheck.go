@@ -424,7 +424,7 @@ func (s *Server) recheckDomain(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if err := s.authorizeProject(r, sv.ProjectID, "viewer"); err != nil {
+	if err := s.authorizeProject(r, sv.ProjectID, routeAccess(r)); err != nil {
 		s.fail(w, err)
 		return
 	}

@@ -419,6 +419,20 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request) {
 
 // ---- the invitation page (public: the link is the credential) -----------------------------------
 
+type inviteParams struct {
+	Token string `path:"token" json:"-" description:"Secret from the invitation link."`
+}
+
+type invitation struct {
+	Account   bool      `json:"account" description:"Whether an account exists for the invited address."`
+	Email     string    `json:"email"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	InvitedBy string    `json:"invitedBy"`
+	Role      string    `json:"role" enum:"owner,admin,member,viewer"`
+	State     string    `json:"state" enum:"pending,accepted,revoked,expired"`
+	Workspace string    `json:"workspace"`
+}
+
 func (s *Server) inviteFromURL(r *http.Request) (Invite, error) {
 	tok := chi.URLParam(r, "token")
 	if tok == "" || len(tok) > 100 {
@@ -436,10 +450,25 @@ func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, uerr := s.store.UserByEmail(r.Context(), inv.Email)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"workspace": inv.workspace, "email": inv.Email, "role": inv.Role, "invitedBy": inv.InvitedBy,
-		"state": inv.state, "expiresAt": inv.ExpiresAt, "account": uerr == nil,
+	writeJSON(w, http.StatusOK, invitation{
+		Account: uerr == nil, Email: inv.Email, ExpiresAt: inv.ExpiresAt, InvitedBy: inv.InvitedBy,
+		Role: inv.Role, State: inv.state, Workspace: inv.workspace,
 	})
+}
+
+type acceptInviteRequest struct {
+	inviteParams
+	Name     string `json:"name"`
+	Password string `json:"password"`
+}
+
+type acceptedInvite struct {
+	WorkspaceID uuid.UUID `json:"workspaceId"`
+}
+
+type createdInviteAccount struct {
+	User        User      `json:"user"`
+	WorkspaceID uuid.UUID `json:"workspaceId"`
 }
 
 func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
@@ -476,17 +505,14 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.store.Audit(r.Context(), &inv.WorkspaceID, &u.ID, "user", "workspace.invite.accept", "workspace", &inv.WorkspaceID, nil)
-		writeJSON(w, http.StatusOK, map[string]any{"workspaceId": inv.WorkspaceID})
+		writeJSON(w, http.StatusOK, acceptedInvite{WorkspaceID: inv.WorkspaceID})
 		return
 	}
 	if _, err := s.store.UserByEmail(r.Context(), inv.Email); err == nil {
 		writeError(w, http.StatusConflict, "an account for "+inv.Email+" exists: sign in to accept")
 		return
 	}
-	var in struct {
-		Name     string `json:"name"`
-		Password string `json:"password"`
-	}
+	var in acceptInviteRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -511,5 +537,5 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), &inv.WorkspaceID, &u.ID, "user", "workspace.invite.accept", "workspace", &inv.WorkspaceID, map[string]string{"new": "account"})
 	s.startSession(w, r, u.ID)
-	writeJSON(w, http.StatusCreated, map[string]any{"workspaceId": inv.WorkspaceID, "user": u})
+	writeJSON(w, http.StatusCreated, createdInviteAccount{User: *u, WorkspaceID: inv.WorkspaceID})
 }

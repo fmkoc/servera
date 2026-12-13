@@ -17,9 +17,9 @@ The value is shown once; Servera stores only its SHA-256 hash.
 ## API reference
 
 `GET /api/v1/openapi.json` returns the OpenAPI 3.1 document built into the running version of
-Servera. You can download it without signing in. It covers projects, workspaces, services and
-deployments, including the database browser, backups, logs and metrics. Other route groups are
-being added. Live log streams and the terminal WebSocket are outside the document.
+Servera. You can download it without signing in. It covers the HTTP routes under `/api/v1`,
+including sign-in, projects, workspaces, services, deployments, imports and settings. The change
+stream, the two log streaming routes and the terminal WebSocket are outside the document.
 
 Each operation's `x-servera-access` gives the minimum project or workspace role, or one of
 `public`, `signed-in` and `instance-admin`. Check the description for additional requirements,

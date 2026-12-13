@@ -18,6 +18,8 @@ import (
 	"github.com/swaggest/jsonschema-go"
 	openapi "github.com/swaggest/openapi-go"
 	"github.com/swaggest/openapi-go/openapi31"
+
+	"github.com/tayfunerbilen/servera/internal/compose"
 )
 
 // openAPIFile is the committed document: TestOpenAPI fails when it differs from declaredRoutes,
@@ -117,7 +119,7 @@ func openAPIDocument() ([]byte, error) {
 	r.SpecEns().Info.
 		WithTitle("Servera API").
 		WithVersion("v1").
-		WithDescription("The routes described so far (ADR 0046). Each operation's x-servera-access identifies public, signed-in or role-based access.")
+		WithDescription("The HTTP API excluding streams and the terminal WebSocket (ADR 0046). Each operation's x-servera-access identifies public, signed-in or role-based access.")
 	r.SpecEns().WithServers(openapi31.Server{URL: "/api/v1"})
 	// UUIDs: a string with format uuid, written in place.
 	r.JSONSchemaReflector().AddTypeMapping(uuid.UUID{}, uuidSchema(""))
@@ -125,9 +127,15 @@ func openAPIDocument() ([]byte, error) {
 	// Log attributes and MongoDB documents carry arbitrary JSON object fields.
 	r.JSONSchemaReflector().AddTypeMapping(mongoDocumentResponse{}, jsonObjectSchema{})
 	r.JSONSchemaReflector().AddTypeMapping(logRecordAttributes{}, jsonObjectSchema{})
+	r.JSONSchemaReflector().AddTypeMapping(nodeCapacity{}, nodeCapacitySchema{})
+	r.JSONSchemaReflector().AddTypeMapping(listNodesResponse{}, jsonschema.AnyOf([]nodeSummary{}, []clusterNode{}))
 	r.DefaultOptions = append(r.DefaultOptions,
 		// Names: a schema is named after its Go type, without the package, starting upper case.
 		jsonschema.InterceptDefName(func(t reflect.Type, _ string) string {
+			// Compose has its own Service, Variable and Volume types.
+			if t.PkgPath() == reflect.TypeOf(compose.Plan{}).PkgPath() {
+				return "Compose" + t.Name()
+			}
 			first, size := utf8.DecodeRuneInString(t.Name())
 			return string(unicode.ToUpper(first)) + t.Name()[size:]
 		}),
@@ -177,7 +185,11 @@ func openAPIDocument() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		oc.SetID(handlerName(rt.Handler))
+		id := rt.OperationID
+		if id == "" {
+			id = handlerName(rt.Handler)
+		}
+		oc.SetID(id)
 		oc.SetDescription(rt.Description)
 		oc.AddReqStructure(rt.Request)
 		for _, mime := range strings.Split(rt.RequestContentType, ",") {
@@ -193,7 +205,11 @@ func openAPIDocument() ([]byte, error) {
 				response := c.(*openapi31.ResponseOrReference).Response
 				response.Content = make(map[string]openapi31.MediaType)
 				for _, mime := range strings.Split(rt.ResponseContentType, ",") {
-					response.Content[mime] = openapi31.MediaType{Schema: map[string]any{"type": "string", "format": "binary"}}
+					schema := map[string]any{"type": "string"}
+					if mime != "text/html" && mime != "image/svg+xml" {
+						schema["format"] = "binary"
+					}
+					response.Content[mime] = openapi31.MediaType{Schema: schema}
 				}
 				return
 			}
@@ -205,8 +221,8 @@ func openAPIDocument() ([]byte, error) {
 				content["application/json"] = media
 			}
 		}))
-		if rt.WaitStatus != 0 {
-			oc.AddRespStructure(rt.WaitResponse, openapi.WithHTTPStatus(rt.WaitStatus))
+		if rt.AlternateStatus != 0 {
+			oc.AddRespStructure(rt.AlternateResponse, openapi.WithHTTPStatus(rt.AlternateStatus))
 		}
 		oc.AddRespStructure(apiError{}, func(cu *openapi.ContentUnit) { cu.IsDefault = true })
 		op := oc.(openapi31.OperationExposer).Operation()
@@ -275,7 +291,7 @@ func TestOpenAPIOperations(t *testing.T) {
 		if op.Access != rt.Access {
 			t.Errorf("%s has access %q, want %q", key, op.Access, rt.Access)
 		}
-		for _, status := range []int{rt.status(), rt.WaitStatus} {
+		for _, status := range []int{rt.status(), rt.AlternateStatus} {
 			if _, ok := op.Responses[strconv.Itoa(status)]; status != 0 && !ok {
 				t.Errorf("%s is missing status %d", key, status)
 			}

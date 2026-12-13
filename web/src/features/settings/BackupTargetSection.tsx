@@ -34,7 +34,7 @@ export function BackupTargetSection() {
     return <ErrorState message={msg} onRetry={() => void target.refetch()} />
   }
   const state = target.data
-  const current = state.configured ? state.target : null
+  const current = state.configured ? state.target ?? null : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -110,7 +110,7 @@ function TargetForm({ current }: { current: BackupTarget | null }) {
   const set3 = (p: Partial<S3Config>) => setS3((v) => ({ ...v, ...p }))
   const storedHint = (v: string | undefined) => (v === REDACTED ? 'A value is stored. Leave it as is to keep it.' : undefined)
 
-  const body = (): BackupTarget => {
+  const body = (): Parameters<typeof api.putBackupTarget>[0] => {
     const base = { type, prefix: prefix.trim() || undefined }
     if (type === 'sftp') {
       return {

@@ -15,10 +15,9 @@ How to write an entry:
 
 ### Added
 
-- **Projects and workspaces in the API reference.** Look up how to manage members, move projects,
-  query logs and metrics, and configure previews and webhooks in `/api/v1/openapi.json`.
 - **Download the API reference** from `/api/v1/openapi.json` on your installation. It matches
-  the version you run and covers services, deployments and database operations.
+  the version you run and covers sign-in, projects, workspaces, services, deployments, databases,
+  nodes, integrations, imports and server settings.
 - **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
   HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 - **Actual Budget template.** Personal budgeting with envelope budgets, synced across your

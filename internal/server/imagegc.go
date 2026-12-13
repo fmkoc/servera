@@ -109,10 +109,6 @@ func (s *Server) forgetImages(ctx context.Context, node uuid.UUID, images []stri
 
 // POST /system/image-gc: remove unused built images on every node now (installation owner).
 func (s *Server) imageGCNow(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	out := s.collectImages(r.Context())
 	if out == nil {
 		out = []ImageGCOutcome{}

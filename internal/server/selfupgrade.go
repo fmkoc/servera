@@ -102,10 +102,10 @@ type UpgradeInfo struct {
 	// Stale: a running upgrade that stopped saying anything, or whose container is gone.
 	Stale          bool                 `json:"stale"`
 	RunningDeploys int                  `json:"runningDeploys"`
-	Nodes          []UpgradeNode        `json:"nodes"`
+	Nodes          []UpgradeNode        `json:"nodes" nullable:"false"`
 	NodesRunning   bool                 `json:"nodesRunning"`
 	NodesCurrent   string               `json:"nodesCurrent,omitempty"`
-	NodesDone      []nodeUpgradeOutcome `json:"nodesDone"`
+	NodesDone      []nodeUpgradeOutcome `json:"nodesDone" nullable:"false"`
 }
 
 // UpgradeNode is a server and the agent version it runs.
@@ -117,12 +117,17 @@ type UpgradeNode struct {
 	CanUpgrade   bool   `json:"canUpgrade"` // its agent can run the upgrader
 }
 
+type startUpgradeRequest struct {
+	Version  string `json:"version"`
+	Password string `json:"password"`
+}
+
+type startNodeUpgradesRequest struct {
+	Password string `json:"password"`
+}
+
 // GET /system/upgrade: whether the button can upgrade, and the upgrade's progress.
 func (s *Server) getUpgrade(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	info := UpgradeInfo{Nodes: []UpgradeNode{}, NodesDone: []nodeUpgradeOutcome{}}
 	cp, ok := s.controlPlaneNode(r.Context())
 	if ok && s.hub.hasFeature(cp, protocol.FeatureUpgrader) {
@@ -178,17 +183,10 @@ func (s *Server) upgradeAvailable(ctx context.Context, cp uuid.UUID, cpOnline bo
 
 // POST /system/upgrade {"version", "password"}: start the upgrade to the newest release.
 func (s *Server) startUpgrade(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
-	var in struct {
-		Version  string `json:"version"`
-		Password string `json:"password"`
-	}
+	var in startUpgradeRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -229,16 +227,10 @@ func (s *Server) startUpgrade(w http.ResponseWriter, r *http.Request) {
 // POST /system/upgrade/nodes {"password"}: upgrade the other servers' agents to this version, one
 // at a time, stopping at the first that fails.
 func (s *Server) startNodeUpgrades(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
-	var in struct {
-		Password string `json:"password"`
-	}
+	var in startNodeUpgradesRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

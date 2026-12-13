@@ -158,6 +158,44 @@ func (s *Server) kickGitHooks() {
 	}()
 }
 
+// gitPushRequest describes the webhook fields Servera reads. Signatures are verified against
+// the original request body, including any additional fields supplied by the provider.
+type gitPushRequest struct {
+	gitConnectionParams
+	GitLabEvent      string             `header:"X-Gitlab-Event"`
+	GitLabToken      string             `header:"X-Gitlab-Token"`
+	GiteaEvent       string             `header:"X-Gitea-Event"`
+	GiteaSignature   string             `header:"X-Gitea-Signature"`
+	ForgejoEvent     string             `header:"X-Forgejo-Event"`
+	ForgejoSignature string             `header:"X-Forgejo-Signature"`
+	Ref              string             `json:"ref,omitempty"`
+	After            string             `json:"after,omitempty"`
+	Total            int                `json:"total_commits_count,omitempty"`
+	Commits          []gitPushFiles     `json:"commits,omitempty"`
+	Project          *gitPushProject    `json:"project,omitempty"`
+	Repository       *gitPushRepository `json:"repository,omitempty"`
+}
+
+type gitPushFiles struct {
+	Added    []string `json:"added,omitempty"`
+	Modified []string `json:"modified,omitempty"`
+	Removed  []string `json:"removed,omitempty"`
+}
+
+type gitPushProject struct {
+	Path          string `json:"path_with_namespace"`
+	DefaultBranch string `json:"default_branch,omitempty"`
+}
+
+type gitPushRepository struct {
+	FullName      string `json:"full_name"`
+	DefaultBranch string `json:"default_branch,omitempty"`
+}
+
+type gitPushResponse struct {
+	Deployments int `json:"deployments"`
+}
+
 // gitPush is POST /api/v1/git/{connectionID}/push: a push event from a connection's server. It is
 // public; the secret Servera gave that repository's hook proves where it comes from (GitLab sends
 // it as X-Gitlab-Token, Gitea and Forgejo sign the body with it).
@@ -228,7 +266,7 @@ func (s *Server) gitPush(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"deployments": n})
+	writeJSON(w, http.StatusOK, gitPushResponse{Deployments: n})
 }
 
 // gitHookAuthentic checks a push came from the hook Servera made: GitLab's token header equals
@@ -289,26 +327,18 @@ type gitPushEvent struct {
 // parseGitPush reads a push to a branch; ok is false for any other event.
 func parseGitPush(kind string, h http.Header, body []byte) (gitPushEvent, bool) {
 	var ev gitPushEvent
-	type files struct {
-		Added    []string `json:"added"`
-		Modified []string `json:"modified"`
-		Removed  []string `json:"removed"`
-	}
-	var commits []files
+	var commits []gitPushFiles
 	var ref string
 	if kind == gitKindGitLab {
 		if h.Get("X-Gitlab-Event") != "Push Hook" {
 			return ev, false
 		}
 		var p struct {
-			Ref     string  `json:"ref"`
-			After   string  `json:"after"`
-			Total   int     `json:"total_commits_count"`
-			Commits []files `json:"commits"`
-			Project struct {
-				Path          string `json:"path_with_namespace"`
-				DefaultBranch string `json:"default_branch"`
-			} `json:"project"`
+			Ref     string         `json:"ref"`
+			After   string         `json:"after"`
+			Total   int            `json:"total_commits_count"`
+			Commits []gitPushFiles `json:"commits"`
+			Project gitPushProject `json:"project"`
 		}
 		if json.Unmarshal(body, &p) != nil {
 			return ev, false
@@ -326,13 +356,10 @@ func parseGitPush(kind string, h http.Header, body []byte) (gitPushEvent, bool) 
 			return ev, false
 		}
 		var p struct {
-			Ref        string  `json:"ref"`
-			After      string  `json:"after"`
-			Commits    []files `json:"commits"`
-			Repository struct {
-				FullName      string `json:"full_name"`
-				DefaultBranch string `json:"default_branch"`
-			} `json:"repository"`
+			Ref        string            `json:"ref"`
+			After      string            `json:"after"`
+			Commits    []gitPushFiles    `json:"commits"`
+			Repository gitPushRepository `json:"repository"`
 		}
 		if json.Unmarshal(body, &p) != nil {
 			return ev, false

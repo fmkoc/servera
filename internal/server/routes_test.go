@@ -26,111 +26,12 @@ var routesOutOfScope = []string{
 	"GET /services/{serviceID}/logs",
 }
 
-// routesNotDescribedYet are mounted by hand, not yet declared. Each route group that moves to
-// declaredRoutes leaves this list.
-var routesNotDescribedYet = []string{
-	"POST /auth/login",
-	"POST /auth/login/two-step",
-	"POST /auth/logout",
-	"POST /backups/{backupID}/restore",
-	"POST /cli/login",
-	"GET /cli/login-info",
-	"POST /cli/login/approve",
-	"GET /cli/login/{deviceCode}",
-	"POST /compose/preview",
-	"DELETE /domains/{domainID}",
-	"POST /domains/{domainID}/check",
-	"GET /domains/{domainID}/cloudflare",
-	"POST /domains/{domainID}/cloudflare",
-	"POST /domains/{domainID}/cloudflare/proxy",
-	"POST /domains/{domainID}/cloudflare/revert",
-	"GET /git/branches",
-	"GET /git/connections",
-	"POST /git/connections",
-	"DELETE /git/connections/{connectionID}",
-	"GET /git/repos",
-	"POST /git/{connectionID}/push",
-	"DELETE /github",
-	"GET /github",
-	"GET /github/branches",
-	"POST /github/manifest",
-	"GET /github/manifest/callback",
-	"GET /github/repos",
-	"GET /github/setup",
-	"POST /image-updates/check",
-	"POST /import/railway",
-	"POST /import/railway/plan",
-	"POST /import/railway/projects",
-	"GET /invites/{token}",
-	"POST /invites/{token}/accept",
-	"GET /me",
-	"POST /me/password",
-	"GET /me/security",
-	"DELETE /me/sessions/{sessionID}",
-	"POST /me/two-step/disable",
-	"POST /me/two-step/enable",
-	"POST /me/two-step/recovery-codes",
-	"POST /me/two-step/setup",
-	"DELETE /monitors/{monitorID}",
-	"PATCH /monitors/{monitorID}",
-	"GET /nodes",
-	"POST /nodes",
-	"DELETE /nodes/{nodeID}",
-	"PATCH /nodes/{nodeID}",
-	"POST /nodes/{nodeID}/drain",
-	"GET /nodes/{nodeID}/metrics",
-	"POST /nodes/{nodeID}/token",
-
-	"DELETE /settings/backup-target",
-	"GET /settings/backup-target",
-	"PUT /settings/backup-target",
-	"DELETE /settings/cloudflare",
-	"GET /settings/cloudflare",
-	"PUT /settings/cloudflare",
-	"GET /settings/control-plane-backups",
-	"POST /settings/control-plane-backups",
-	"GET /settings/notifications",
-	"POST /settings/notifications",
-	"DELETE /settings/notifications/{channelID}",
-	"PATCH /settings/notifications/{channelID}",
-	"POST /settings/notifications/{channelID}/test",
-	"GET /settings/recovery-key",
-	"PUT /settings/smtp",
-	"GET /setup",
-	"POST /setup",
-	"GET /setup/checklist",
-	"PUT /setup/checklist",
-	"GET /stacks",
-	"GET /stacks/{key}/icon.svg",
-	"POST /system/image-gc",
-	"GET /system/upgrade",
-	"POST /system/upgrade",
-	"POST /system/upgrade/nodes",
-	"GET /system/version",
-	"POST /system/version/check",
-	"POST /system/volume-gc",
-	"DELETE /tcp-proxies/{proxyID}",
-	"PATCH /tcp-proxies/{proxyID}",
-	"GET /templates",
-	"GET /tokens",
-	"POST /tokens",
-	"GET /tokens/current",
-	"DELETE /tokens/{tokenID}",
-	"DELETE /webhooks/{webhookID}",
-	"PATCH /webhooks/{webhookID}",
-	"GET /webhooks/{webhookID}/deliveries",
-	"POST /webhooks/{webhookID}/test",
-}
-
 // TestRoutesDescribed walks the router: every route under /api/v1 is declared and mounted from
-// declaredRoutes, or is on one of the lists above.
+// declaredRoutes, or is one of the streams listed above.
 func TestRoutesDescribed(t *testing.T) {
 	listed := map[string]string{}
 	for _, k := range routesOutOfScope {
 		listed[k] = "routesOutOfScope"
-	}
-	for _, k := range routesNotDescribedYet {
-		listed[k] = "routesNotDescribedYet"
 	}
 	declared := map[string]bool{}
 	for _, rt := range declaredRoutes {
@@ -221,6 +122,7 @@ func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 		"serviceCtx": true, "projectFromURL": true, "deploymentFromURL": true,
 		"dbTarget": true, "standbyTarget": true, "actorRole": true, "workspaceFromURL": true,
 		"obsContext": true, "logScope": true,
+		"githubWorkspace": true, "cloudflareDomain": true, "monitorFromURL": true, "webhookFromURL": true,
 	}
 	bodies := map[string]*ast.BlockStmt{}
 	files, _ := filepath.Glob("*.go")
@@ -266,6 +168,9 @@ func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 					checks++
 				}
 				return true
+			}
+			if sel.Sel.Name == "authorizeProject" && len(call.Args) == 3 && isRouteAccess(call.Args[2]) {
+				checks++
 			}
 			// These handlers delegate the project lookup to a shared helper.
 			if sel.Sel.Name == "setFavorite" || sel.Sel.Name == "migrationCtx" {

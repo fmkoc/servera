@@ -225,109 +225,13 @@ func (s *Server) routes() http.Handler {
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Get("/setup", s.getSetup)
-		r.Get("/stacks/{key}/icon.svg", s.stackIcon) // public: a template's mark, like the catalog itself
-		r.Post("/setup", s.postSetup)
-		r.Post("/auth/login", s.login)
-		r.Post("/auth/logout", s.logout)
-		r.Post("/auth/login/two-step", s.loginTwoStep)
-		r.Get("/invites/{token}", s.getInvite) // public: the link is the credential (ADR 0043)
-		r.Post("/invites/{token}/accept", s.acceptInvite)
-		r.Post("/git/{connectionID}/push", s.gitPush) // public: the hook's secret proves the sender (ADR 0044)
-		r.Post("/cli/login", s.cliLoginStart)
-		r.Get("/cli/login/{deviceCode}", s.cliLoginPoll)
-
-		s.mountDeclared(r, r.With(s.requireAuth))
-		r.Group(func(r chi.Router) {
-			r.Use(s.requireAuth)
-			r.Get("/me", s.me)
-			r.Get("/me/security", s.getAccountSecurity)
-			r.Post("/me/password", s.changePassword)
-			r.Post("/me/two-step/setup", s.setupTwoStep)
-			r.Post("/me/two-step/enable", s.enableTwoStep)
-			r.Post("/me/two-step/disable", s.disableTwoStep)
-			r.Post("/me/two-step/recovery-codes", s.newRecoveryCodes)
-			r.Delete("/me/sessions/{sessionID}", s.deleteAccountSession)
-			r.Get("/changes", s.streamChanges)
-			r.Get("/system/version", s.getVersion)
-			r.Get("/system/upgrade", s.getUpgrade)
-			r.Post("/system/upgrade", s.startUpgrade)
-			r.Post("/system/upgrade/nodes", s.startNodeUpgrades)
-			r.Post("/system/image-gc", s.imageGCNow)
-			r.Post("/system/volume-gc", s.volumeGCNow)
-			r.Get("/setup/checklist", s.getChecklist)
-			r.Put("/setup/checklist", s.putChecklist)
-			r.Post("/system/version/check", s.postVersionCheck)
-			r.Get("/cli/login-info", s.cliLoginInfo)
-			r.Post("/cli/login/approve", s.cliLoginApprove)
-			r.Post("/tokens", s.createToken)
-			r.Get("/tokens", s.listTokens)
-			r.Get("/tokens/current", s.currentToken)
-			r.Delete("/tokens/{tokenID}", s.deleteToken)
-			r.Get("/templates", s.listTemplates)
-			r.Get("/nodes", s.listNodes)
-			r.Post("/nodes", s.createNode)
-			r.Patch("/nodes/{nodeID}", s.updateNode)
-			r.Post("/nodes/{nodeID}/drain", s.drainNode)
-			r.Post("/nodes/{nodeID}/token", s.rotateNodeToken)
-			r.Delete("/nodes/{nodeID}", s.deleteNode)
-			r.Post("/import/railway/projects", s.importRailwayProjects)
-			r.Post("/import/railway/plan", s.importRailwayPlan)
-			r.Post("/import/railway", s.importRailway)
-			r.Get("/settings/backup-target", s.getBackupTarget)
-			r.Put("/settings/backup-target", s.putBackupTarget)
-			r.Delete("/settings/backup-target", s.deleteBackupTarget)
-			r.Get("/settings/recovery-key", s.getRecoveryKey)
-			r.Get("/settings/control-plane-backups", s.listControlPlaneBackups)
-			r.Get("/github", s.githubStatus)
-			r.Post("/github/manifest", s.githubManifest)
-			r.Get("/github/manifest/callback", s.githubManifestCallback)
-			r.Get("/github/setup", s.githubSetup)
-			r.Delete("/github", s.githubDisconnect)
-			r.Get("/github/repos", s.githubRepos)
-			r.Get("/github/branches", s.githubBranches)
-			// Every provider's (ADR 0044); the /github paths stay for older clients.
-			r.Get("/git/repos", s.githubRepos)
-			r.Get("/git/branches", s.githubBranches)
-			r.Get("/git/connections", s.listGitConnections)
-			r.Post("/git/connections", s.createGitConnection)
-			r.Delete("/git/connections/{connectionID}", s.deleteGitConnection)
-			r.Post("/settings/control-plane-backups", s.createControlPlaneBackup)
-			r.Get("/stacks", s.listStacks)
-			r.Post("/compose/preview", s.previewCompose)
-
-			r.Post("/image-updates/check", s.checkImagesNow)
-			r.Get("/services/{serviceID}/logs", s.runtimeLogs)
-			r.Get("/services/{serviceID}/exec", s.execWS)
-
-			r.Get("/deployments/{deploymentID}/logs", s.deploymentLogs)
-			r.Delete("/domains/{domainID}", s.deleteDomain)
-			r.Post("/domains/{domainID}/check", s.recheckDomain)
-			r.Get("/domains/{domainID}/cloudflare", s.getDomainCloudflare)
-			r.Post("/domains/{domainID}/cloudflare", s.applyDomainCloudflare)
-			r.Post("/domains/{domainID}/cloudflare/revert", s.revertDomainCloudflare)
-			r.Post("/domains/{domainID}/cloudflare/proxy", s.proxyDomainCloudflare)
-			r.Get("/settings/cloudflare", s.getCloudflare)
-			r.Put("/settings/cloudflare", s.putCloudflare)
-			r.Delete("/settings/cloudflare", s.deleteCloudflare)
-
-			r.Patch("/webhooks/{webhookID}", s.updateWebhook)
-			r.Delete("/webhooks/{webhookID}", s.deleteWebhook)
-			r.Post("/webhooks/{webhookID}/test", s.testWebhook)
-			r.Get("/webhooks/{webhookID}/deliveries", s.listWebhookDeliveries)
-			r.Patch("/monitors/{monitorID}", s.updateMonitor)
-			r.Delete("/monitors/{monitorID}", s.deleteMonitor)
-			r.Get("/settings/notifications", s.listChannels)
-			r.Post("/settings/notifications", s.createChannel)
-			r.Patch("/settings/notifications/{channelID}", s.updateChannel)
-			r.Delete("/settings/notifications/{channelID}", s.deleteChannel)
-			r.Post("/settings/notifications/{channelID}/test", s.testChannel)
-			r.Put("/settings/smtp", s.putSMTP)
-			r.Get("/nodes/{nodeID}/metrics", s.nodeMetrics)
-			r.Patch("/tcp-proxies/{proxyID}", s.updateTCPProxy)
-			r.Delete("/tcp-proxies/{proxyID}", s.deleteTCPProxy)
-			r.Post("/backups/{backupID}/restore", s.restore)
-		})
+		authenticated := r.With(s.requireAuth)
+		s.mountDeclared(r, authenticated)
+		// The streams and WebSocket are outside the document (ADR 0046).
+		authenticated.Get("/changes", s.streamChanges)
+		authenticated.Get("/services/{serviceID}/logs", s.runtimeLogs)
+		authenticated.Get("/services/{serviceID}/exec", s.execWS)
+		authenticated.Get("/deployments/{deploymentID}/logs", s.deploymentLogs)
 	})
 	r.Handle("/*", s.web)
 	return r
@@ -359,19 +263,31 @@ func securityHeaders(next http.Handler) http.Handler {
 
 // ---- setup & auth ----------------------------------------------------------------------
 
+type setupStatus struct {
+	NeedsSetup         bool `json:"needsSetup"`
+	SetupTokenRequired bool `json:"setupTokenRequired"`
+}
+
 func (s *Server) getSetup(w http.ResponseWriter, r *http.Request) {
 	n, err := s.store.CountUsers(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": n == 0, "setupTokenRequired": true})
+	writeJSON(w, http.StatusOK, setupStatus{NeedsSetup: n == 0, SetupTokenRequired: true})
 }
 
 var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
+type setupRequest struct {
+	Email      string `json:"email"`
+	Name       string `json:"name,omitempty"`
+	Password   string `json:"password"`
+	SetupToken string `json:"setupToken"`
+}
+
 func (s *Server) postSetup(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Email, Name, Password, SetupToken string }
+	var in setupRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -413,8 +329,24 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, uid uuid.U
 	s.setSessionCookie(w, r, tok)
 }
 
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type loginChallenge struct {
+	Challenge string `json:"challenge"`
+	TwoStep   bool   `json:"twoStep" enum:"[true]"`
+}
+
+type loginResponse struct{}
+
+func (loginResponse) JSONSchemaAnyOf() []any {
+	return []any{User{}, loginChallenge{}}
+}
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Email, Password string }
+	var in loginRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -441,7 +373,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if u.TwoStep {
 		// The password was right: the session waits for the code (ADR 0034).
-		writeJSON(w, http.StatusOK, map[string]any{"twoStep": true, "challenge": s.challenges.issue(u.ID)})
+		writeJSON(w, http.StatusOK, loginChallenge{Challenge: s.challenges.issue(u.ID), TwoStep: true})
 		return
 	}
 	s.store.Audit(r.Context(), nil, &u.ID, "user", "auth.login", "user", &u.ID, map[string]string{"ip": ip})
@@ -459,6 +391,12 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type meResponse struct {
+	BaseDomain string      `json:"baseDomain"`
+	User       User        `json:"user"`
+	Workspaces []Workspace `json:"workspaces" nullable:"false"`
+}
+
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	p := principal(r.Context())
 	u, err := s.store.UserByID(r.Context(), p.UserID)
@@ -471,7 +409,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": u, "workspaces": wss, "baseDomain": s.cfg.BaseDomain})
+	writeJSON(w, http.StatusOK, meResponse{BaseDomain: s.cfg.BaseDomain, User: *u, Workspaces: wss})
 }
 
 func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
@@ -487,32 +425,20 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	type nodeOut struct {
-		Node
-		Online    bool `json:"online"`
-		Workloads int  `json:"workloads"`
-	}
 	// Addresses, capacity, versions and how busy each server is (with every workspace's workloads)
 	// are the installation administrator's; others see enough to pick a server (ADR 0042).
 	if !s.isInstanceAdmin(r) {
-		type brief struct {
-			ID          uuid.UUID `json:"id"`
-			Name        string    `json:"name"`
-			Status      string    `json:"status"`
-			Online      bool      `json:"online"`
-			Schedulable bool      `json:"schedulable"`
-		}
-		out := make([]brief, 0, len(nodes))
+		out := make([]nodeSummary, 0, len(nodes))
 		for _, n := range nodes {
-			out = append(out, brief{ID: n.ID, Name: n.Name, Status: n.Status, Online: s.hub.Online(n.ID), Schedulable: n.Schedulable})
+			out = append(out, nodeSummary{ID: n.ID, Name: n.Name, Status: n.Status, Online: s.hub.Online(n.ID), Schedulable: n.Schedulable})
 		}
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	out := make([]nodeOut, 0, len(nodes))
+	out := make([]clusterNode, 0, len(nodes))
 	for _, n := range nodes {
 		st, _ := s.hub.NodeStatus(n.ID)
-		out = append(out, nodeOut{Node: n, Online: s.hub.Online(n.ID), Workloads: len(st.Workloads)})
+		out = append(out, clusterNode{Node: n, Online: s.hub.Online(n.ID), Workloads: len(st.Workloads)})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -1881,7 +1807,7 @@ func (s *Server) deleteDomain(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if err := s.authorizeProject(r, sv.ProjectID, "member"); err != nil {
+	if err := s.authorizeProject(r, sv.ProjectID, routeAccess(r)); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -2019,7 +1945,7 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if err := s.authorizeProject(r, sv.ProjectID, "admin"); err != nil {
+	if err := s.authorizeProject(r, sv.ProjectID, routeAccess(r)); err != nil {
 		s.fail(w, err)
 		return
 	}

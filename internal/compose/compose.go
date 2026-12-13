@@ -29,9 +29,9 @@ const (
 
 // Plan is what a Compose file becomes.
 type Plan struct {
-	Services []Service `json:"services"`
+	Services []Service `json:"services" nullable:"false"`
 	// Variables are the file's ${VAR}s: each needs a value unless it has a default.
-	Variables []Variable `json:"variables"`
+	Variables []Variable `json:"variables" nullable:"false"`
 	// Skipped are services that are not imported, and why (a profile).
 	Skipped []Skipped `json:"skipped,omitempty"`
 	// Notes are about the file as a whole (custom networks, top-level secrets).
@@ -44,7 +44,7 @@ type Variable struct {
 	Default  string   `json:"default,omitempty"`
 	Required bool     `json:"required"`         // ${VAR:?…}, or no default at all
 	Secret   bool     `json:"secret,omitempty"` // its name says it holds a secret
-	UsedBy   []string `json:"usedBy"`
+	UsedBy   []string `json:"usedBy" nullable:"false"`
 }
 
 type Skipped struct {
@@ -72,9 +72,9 @@ type Service struct {
 	Port      int   `json:"port,omitempty"`
 	Published []int `json:"published,omitempty"`
 	// Public is how it is reached from outside by default: "domain", "tcp" or "" (private).
-	Public    string            `json:"public"`
+	Public    string            `json:"public" enum:"domain,tcp,"`
 	Volumes   []Volume          `json:"volumes,omitempty"`
-	Variables map[string]string `json:"variables"`
+	Variables map[string]string `json:"variables" nullable:"false"`
 	// Rewrites are variables changed so they keep working against a managed database.
 	Rewrites []Rewrite `json:"rewrites,omitempty"`
 	// Entrypoint and Command are the file's; StartCommand is what Servera runs, filled in by the

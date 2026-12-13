@@ -42,7 +42,7 @@ export function NodesPage() {
   const isOwner = useIsAdmin()
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
-  const list = [...(nodes.data ?? [])].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+  const list = (nodes.data ?? []).filter((n) => 'capacity' in n).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
   const live = list.filter((n) => n.online)
   const sum = (f: (n: ClusterNode) => number | undefined) => live.reduce((t, n) => t + (f(n) ?? 0), 0)
   const cores = sum((n) => n.capacity?.cpus)

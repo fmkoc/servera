@@ -486,12 +486,11 @@ func (s *Server) postWebhook(w Webhook, ev *Event, body []byte) (int, string) {
 
 type webhookInput struct {
 	Name    *string  `json:"name,omitempty"`
-	URL     string   `json:"url"`
 	Events  []string `json:"events,omitempty"`
 	Enabled *bool    `json:"enabled,omitempty"`
 	// Headers sets custom headers: a name with a value adds or replaces it, a name with null
 	// removes it, names left out stay as they are.
-	Headers        map[string]*string `json:"headers,omitempty"`
+	Headers        map[string]*string `json:"headers,omitempty" description:"A value adds or replaces a header. Null removes it. Omitted names stay unchanged."`
 	EnvironmentIDs *[]uuid.UUID       `json:"environmentIds,omitempty"`
 }
 
@@ -584,6 +583,7 @@ func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request) {
 }
 
 type createWebhookRequest struct {
+	URL string `json:"url"`
 	projectParams
 	webhookInput
 }
@@ -641,13 +641,19 @@ func (s *Server) webhookFromURL(r *http.Request, min string) (Webhook, error) {
 	return hook, s.authorizeProject(r, hook.ProjectID, min)
 }
 
+type updateWebhookRequest struct {
+	URL string `json:"url,omitempty"`
+	webhookParams
+	webhookInput
+}
+
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
-	hook, err := s.webhookFromURL(r, "admin")
+	hook, err := s.webhookFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in webhookInput
+	var in updateWebhookRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -667,7 +673,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	if in.Enabled != nil {
 		hook.Enabled = *in.Enabled
 	}
-	if err := s.applyWebhookInput(r.Context(), &hook, in, hook.ProjectID); err != nil {
+	if err := s.applyWebhookInput(r.Context(), &hook, in.webhookInput, hook.ProjectID); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -681,7 +687,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
-	hook, err := s.webhookFromURL(r, "admin")
+	hook, err := s.webhookFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -696,7 +702,7 @@ func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
 
 // testWebhook delivers a test event synchronously and returns the outcome.
 func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
-	hook, err := s.webhookFromURL(r, "member")
+	hook, err := s.webhookFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -708,7 +714,7 @@ func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
-	hook, err := s.webhookFromURL(r, "viewer")
+	hook, err := s.webhookFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -909,18 +915,32 @@ func (s *Server) monitorFromURL(r *http.Request, min string) (Monitor, error) {
 	return m, s.authorizeProject(r, m.ProjectID, min)
 }
 
+type updateMonitorPayload struct {
+	Name            string   `json:"name,omitempty"`
+	Metric          string   `json:"metric,omitempty" description:"A metric from the list monitors response."`
+	Comparison      string   `json:"comparison,omitempty" enum:"above,below,"`
+	Threshold       *float64 `json:"threshold,omitempty"`
+	DurationMinutes int      `json:"durationMinutes,omitempty" minimum:"0" maximum:"1440" description:"Zero leaves the duration unchanged."`
+	Enabled         *bool    `json:"enabled,omitempty"`
+}
+
+type updateMonitorRequest struct {
+	monitorParams
+	updateMonitorPayload
+}
+
 func (s *Server) updateMonitor(w http.ResponseWriter, r *http.Request) {
-	m, err := s.monitorFromURL(r, "member")
+	m, err := s.monitorFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in monitorInput
+	var in updateMonitorRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
-	if err := in.apply(&m); err != nil {
+	if err := monitorInput(in.updateMonitorPayload).apply(&m); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -934,7 +954,7 @@ func (s *Server) updateMonitor(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteMonitor(w http.ResponseWriter, r *http.Request) {
-	m, err := s.monitorFromURL(r, "member")
+	m, err := s.monitorFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

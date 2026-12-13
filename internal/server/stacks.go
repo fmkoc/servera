@@ -221,6 +221,16 @@ func (s *Server) listStacks(w http.ResponseWriter, r *http.Request) {
 // stackKey is the shape of a template's directory name.
 var stackKey = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
+type stackIconRequest struct {
+	Key string `path:"key"`
+}
+
+type stackIconResponse struct {
+	CacheControl          string `header:"Cache-Control"`
+	ContentSecurityPolicy string `header:"Content-Security-Policy"`
+	ContentTypeOptions    string `header:"X-Content-Type-Options"`
+}
+
 // GET /stacks/{key}/icon.svg: a template's mark. It is drawn from the dashboard's origin, so it is
 // served as an image that can run nothing even when opened on its own.
 func (s *Server) stackIcon(w http.ResponseWriter, r *http.Request) {

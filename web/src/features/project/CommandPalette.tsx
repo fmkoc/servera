@@ -223,7 +223,7 @@ export function CommandPalette({
                       <StackMark icon={st.icon} className="size-6" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{st.name}</span>
-                        <span className="block truncate text-xs text-fg-subtle">{st.services.map((s) => s.name).join(' + ')} · {st.description}</span>
+                        <span className="block truncate text-xs text-fg-subtle">{st.services?.map((s) => s.name).join(' + ')} · {st.description}</span>
                       </span>
                       {stack.isPending && stack.variables === st.key && <span className="text-xs text-fg-muted">Creating…</span>}
                     </Item>

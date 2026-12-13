@@ -290,12 +290,12 @@ func (s *Server) applyImageUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, d)
 }
 
+type checkImagesResponse struct {
+	Updates int `json:"updates"`
+}
+
 // POST /image-updates/check: check every image now (installation admins).
 func (s *Server) checkImagesNow(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
 	n, err := s.checkImages(ctx)
@@ -303,5 +303,5 @@ func (s *Server) checkImagesNow(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"updates": n})
+	writeJSON(w, http.StatusOK, checkImagesResponse{Updates: n})
 }

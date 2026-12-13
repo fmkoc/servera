@@ -1,6 +1,6 @@
 // Where a deployment's replicas run (ADR 0031): replicas of a service without a volume can be spread
 // across servers. A replica's container is named srv-<slug>-<deployment>-<index>.
-import type { ClusterNode, Deployment, WorkloadStatus } from './types'
+import type { NodeSummary, Deployment, WorkloadStatus } from './types'
 
 /** The replica index in a workload's name, or -1. */
 export function replicaIndex(name: string): number {
@@ -15,7 +15,7 @@ export function replicaNodeId(d: Deployment | null | undefined, i: number): stri
 }
 
 /** Replicas in index order, each with the name of its server. */
-export function replicasWithNodes(d: Deployment | null | undefined, replicas: WorkloadStatus[], nodes: ClusterNode[] | undefined) {
+export function replicasWithNodes(d: Deployment | null | undefined, replicas: WorkloadStatus[], nodes: NodeSummary[] | undefined) {
   return [...replicas]
     .map((r) => {
       const i = replicaIndex(r.name)
@@ -26,7 +26,7 @@ export function replicasWithNodes(d: Deployment | null | undefined, replicas: Wo
 }
 
 /** The names of the servers a deployment runs on, its own first. */
-export function deploymentNodeNames(d: Deployment | null | undefined, nodes: ClusterNode[] | undefined): string[] {
+export function deploymentNodeNames(d: Deployment | null | undefined, nodes: NodeSummary[] | undefined): string[] {
   if (!d) return []
   const ids = [d.nodeId, ...(d.replicaNodes ?? [])].filter((x, i, all): x is string => !!x && all.indexOf(x) === i)
   return ids.map((id) => nodes?.find((n) => n.id === id)?.name).filter((x): x is string => !!x)

@@ -8,11 +8,18 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
 import { Field, Input, Select } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { errorMessage } from '@/lib/api'
+import { errorMessage, type api } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
 import { useCreateToken, useProjects, useRevokeToken, useTokens } from '@/lib/queries'
 import { ProjectAccess } from './ProjectAccess'
 import type { APIToken } from '@/lib/types'
+
+const ACCESS = [
+  { role: '', label: 'Same as yours' },
+  { role: 'admin', label: 'Full' },
+  { role: 'member', label: 'Deploy' },
+  { role: 'viewer', label: 'Read only' },
+] as const satisfies readonly { role: NonNullable<Parameters<typeof api.createToken>[0]['role']>; label: string }[]
 
 /** The signed-in user's API tokens: create (optionally scoped) and revoke. */
 export function ApiTokensSection() {
@@ -20,7 +27,7 @@ export function ApiTokensSection() {
   const projects = useProjects()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
-  const [role, setRole] = useState('')
+  const [role, setRole] = useState<(typeof ACCESS)[number]['role']>('')
   const [scope, setScope] = useState<string[]>([])
   const [onlySome, setOnlySome] = useState(false)
   const [days, setDays] = useState('0')
@@ -112,11 +119,15 @@ export function ApiTokensSection() {
               <Input id="tok-name" autoFocus required placeholder="GitHub Actions" value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <Field label="Access" htmlFor="tok-role">
-              <Select id="tok-role" value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="">Same as yours</option>
-                <option value="admin">Full</option>
-                <option value="member">Deploy</option>
-                <option value="viewer">Read only</option>
+              <Select
+                id="tok-role"
+                value={role}
+                onChange={(e) => {
+                  const access = ACCESS.find((a) => a.role === e.target.value)
+                  if (access) setRole(access.role)
+                }}
+              >
+                {ACCESS.map((a) => <option key={a.role} value={a.role}>{a.label}</option>)}
               </Select>
             </Field>
             <Field label="Expires" htmlFor="tok-exp">

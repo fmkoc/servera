@@ -31,9 +31,18 @@ type MetricPoint struct {
 	Replicas    *int      `json:"replicas,omitempty"`
 }
 
+type metricWindowParams struct {
+	Since string `query:"since" json:"-" default:"1h" description:"An RFC 3339 timestamp or a duration ago, like 24h. Limited to seven days of history."`
+}
+
 type serviceMetricsRequest struct {
 	serviceEnvParams
-	Since string `query:"since" json:"-" default:"1h" description:"An RFC 3339 timestamp or a duration ago, like 24h. Limited to seven days of history."`
+	metricWindowParams
+}
+
+type nodeMetricsRequest struct {
+	nodeParams
+	metricWindowParams
 }
 
 type MetricSeries struct {
@@ -202,10 +211,6 @@ func (s *Server) serviceMetrics(w http.ResponseWriter, r *http.Request) {
 
 // GET /nodes/{id}/metrics?since=24h
 func (s *Server) nodeMetrics(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) { // a server's load is every workspace's: the administrator's (ADR 0042)
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuidParam(r, "nodeID")
 	if err != nil {
 		s.fail(w, err)

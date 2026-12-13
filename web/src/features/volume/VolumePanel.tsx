@@ -54,6 +54,7 @@ export function VolumePanel({
   const isDatabase = node.service.kind === 'database'
   const nodes = useNodes(30_000)
   const server = nodes.data?.find((n) => n.id === volume.nodeId)
+  const capacity = server && 'capacity' in server ? server.capacity : undefined
   const multi = (nodes.data?.length ?? 0) > 1
 
   useEffect(() => {
@@ -115,7 +116,7 @@ export function VolumePanel({
         </RT.List>
         <div className="relative min-h-0 flex-1 overflow-hidden">
           <TabsContent value="metrics" className="h-full overflow-y-auto focus:outline-none">
-            <VolumeMetrics projectId={projectId} environment={environment} node={node} volume={volume} free={server?.capacity?.diskFree} total={server?.capacity?.diskBytes} serverName={server?.name} />
+            <VolumeMetrics projectId={projectId} environment={environment} node={node} volume={volume} free={capacity?.diskFree} total={capacity?.diskBytes} serverName={server?.name} />
           </TabsContent>
           {!isDatabase && (
             <TabsContent value="backups" className="h-full overflow-y-auto focus:outline-none">
@@ -123,7 +124,7 @@ export function VolumePanel({
             </TabsContent>
           )}
           <TabsContent value="settings" className="h-full overflow-y-auto focus:outline-none">
-            <VolumeSettings environment={environment} node={node} volume={volume} serverName={server?.name} free={server?.capacity?.diskFree} total={server?.capacity?.diskBytes} multi={multi} onDeleted={onClose} onOpenService={onOpenService} />
+            <VolumeSettings environment={environment} node={node} volume={volume} serverName={server?.name} free={capacity?.diskFree} total={capacity?.diskBytes} multi={multi} onDeleted={onClose} onOpenService={onOpenService} />
           </TabsContent>
         </div>
       </TabsRoot>

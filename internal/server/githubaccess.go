@@ -120,14 +120,14 @@ func (s *Server) workspaceOfDeployment(ctx context.Context, deploymentID uuid.UU
 var errWorkspaceParam = errors.New("workspace is required: the workspace whose GitHub accounts to use")
 
 // githubWorkspace is the workspace a GitHub picker request is for (?workspace=), if the caller is
-// at least a member of it.
-func (s *Server) githubWorkspace(r *http.Request) (uuid.UUID, error) {
+// at least the declared role in it.
+func (s *Server) githubWorkspace(r *http.Request, minRole string) (uuid.UUID, error) {
 	id, err := uuid.Parse(r.URL.Query().Get("workspace"))
 	if err != nil {
 		return uuid.Nil, validationError{errWorkspaceParam}
 	}
 	role, err := s.store.WorkspaceRole(r.Context(), principal(r.Context()).UserID, id)
-	if err != nil || !can(role, "member") {
+	if err != nil || !can(role, minRole) {
 		return uuid.Nil, ErrNotFound
 	}
 	return id, nil
@@ -162,7 +162,7 @@ func (s *Server) setWorkspaceGitHub(w http.ResponseWriter, r *http.Request) {
 type workspaceGitHub struct {
 	ID       uuid.UUID `json:"id"`
 	Name     string    `json:"name"`
-	Accounts []string  `json:"accounts"`
+	Accounts []string  `json:"accounts" nullable:"false"`
 }
 
 // githubAccessList is every workspace with the GitHub accounts it may use, for Settings → Git.

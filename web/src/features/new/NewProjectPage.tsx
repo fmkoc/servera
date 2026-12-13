@@ -383,7 +383,7 @@ function TemplateView({ query, setQuery, busy, back, onPick }: ViewProps & { bac
         </span>
         <span className="mt-0.5 block text-caption leading-snug text-fg-muted">{st.description}</span>
         <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-fg-subtle">
-          <span>{st.services.map((s) => s.name).join(' + ')}</span>
+          <span>{st.services?.map((s) => s.name).join(' + ')}</span>
           <span>{st.license}</span>
         </span>
       </span>

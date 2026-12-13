@@ -52,10 +52,11 @@ export function NotificationsSection() {
   const [scope, setScope] = useState<'all' | 'platform'>('all')
   const [secret, setSecret] = useState<string | null>(null)
 
+  const kindInfo = KINDS.find((k) => k.value === kind) ?? KINDS[0]
   const create = useMutation({
     mutationFn: () =>
       api.createNotificationChannel({
-        kind,
+        kind: kindInfo.value,
         name: name.trim(),
         url,
         botToken,
@@ -101,7 +102,6 @@ export function NotificationsSection() {
   if (data.isPending) return <SkeletonRows rows={3} />
   if (data.isError) return <ErrorState message={errorMessage(data.error)} />
   const d = data.data
-  const kindInfo = KINDS.find((k) => k.value === kind)!
 
   return (
     <section aria-labelledby="settings-notifications-title" className="flex flex-col gap-4">
@@ -251,6 +251,12 @@ export function NotificationsSection() {
   )
 }
 
+const SMTP_MODES = [
+  { value: 'starttls', label: 'STARTTLS' },
+  { value: 'tls', label: 'TLS' },
+  { value: 'none', label: 'None (local relay)' },
+] as const satisfies readonly { value: NonNullable<Parameters<typeof api.putSMTP>[0]['tls']>; label: string }[]
+
 /** The email server, filled in with what is stored (the password stays write-only). */
 function SmtpForm({ smtp, onSaved }: { smtp: NotificationSettings['smtp']; onSaved: () => void }) {
   const [form, setForm] = useState({
@@ -293,10 +299,15 @@ function SmtpForm({ smtp, onSaved }: { smtp: NotificationSettings['smtp']; onSav
           <Input id="smtp-port" type="number" required value={form.port} onChange={(e) => set({ port: e.target.value })} />
         </Field>
         <Field label="Security" htmlFor="smtp-tls">
-          <Select id="smtp-tls" value={form.tls} onChange={(e) => set({ tls: e.target.value })}>
-            <option value="starttls">STARTTLS</option>
-            <option value="tls">TLS</option>
-            <option value="none">None (local relay)</option>
+          <Select
+            id="smtp-tls"
+            value={form.tls}
+            onChange={(e) => {
+              const mode = SMTP_MODES.find((option) => option.value === e.target.value)
+              if (mode) set({ tls: mode.value })
+            }}
+          >
+            {SMTP_MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
           </Select>
         </Field>
       </div>
