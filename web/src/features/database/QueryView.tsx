@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/Input'
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Popover'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { keys } from '@/lib/queries'
 import { modKey } from '@/lib/platform'
 import type { DBResultSet, MongoDocument, MongoResult } from '@/lib/types'
 import type { BrowserEngine } from './DatabaseTab'
@@ -39,7 +40,7 @@ export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: st
   const dbKey = `servera.query-db.${serviceId}.${envId}`
   const [database, setDatabase] = useState(() => localStorage.getItem(dbKey) ?? '')
   const databases = useQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'databases'],
+    queryKey: keys.dbDatabases(serviceId, envId),
     queryFn: () => api.dbDatabases(serviceId, envId),
     enabled: engine === 'mongo',
   })
@@ -53,6 +54,7 @@ export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: st
       started.current = performance.now()
       return api.dbQuery<Reply>(serviceId, envId, q, write, engine === 'mongo' ? db : undefined)
     },
+    // The editor shows the database error beneath the query.
     meta: { silent: true },
     onSuccess: (_, q) => {
       setTook(Math.round(performance.now() - started.current))

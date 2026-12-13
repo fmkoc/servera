@@ -11,7 +11,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { useIsAdmin, useVariables } from '@/lib/queries'
+import { keys, useIsAdmin, useVariables } from '@/lib/queries'
 import type { DBExtension } from '@/lib/types'
 import { Setting } from '../service/settings/primitives'
 import type { ServicePanelContext } from '../service/ServicePanel'
@@ -114,14 +114,13 @@ export function ExtensionsSetting({ ctx }: { ctx: ServicePanelContext }) {
   const qc = useQueryClient()
   const isOwner = useIsAdmin()
   const running = deployment?.status === 'active'
-  const key = ['service', service.id, envId, 'db', 'extensions']
+  const key = keys.dbExtensions(service.id, envId)
   const exts = useQuery({ queryKey: key, queryFn: () => api.dbExtensions(service.id, envId), enabled: running })
   const [picker, setPicker] = usePicker(`${service.id}/${envId}`)
   const [remove, setRemove] = useState<DBExtension>()
 
   const set = useMutation({
     mutationFn: ({ name, install }: { name: string; install: boolean }) => api.dbSetExtension(service.id, envId, name, install),
-    meta: { silent: true },
     onSuccess: (r, v) => {
       setRemove(undefined)
       if (r.pendingDeploy) {
@@ -130,7 +129,6 @@ export function ExtensionsSetting({ ctx }: { ctx: ServicePanelContext }) {
       } else toast.success(`${v.name} ${v.install ? 'installed' : 'removed'}`)
       void qc.invalidateQueries({ queryKey: key })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const list = exts.data ?? []
   const mine = list.filter((e) => e.installed || e.declared)

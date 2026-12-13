@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IconButton } from '@/components/ui/IconButton'
 import { Kbd } from '@/components/ui/Kbd'
+import { clockTime, formatDate } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { isTypingTarget } from '@/lib/platform'
 
@@ -22,8 +23,8 @@ function stamp(iso: string): { day: string; time: string } {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return { day: '', time: '' }
   return {
-    day: d.toLocaleDateString('en', { month: 'short', day: '2-digit' }),
-    time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    day: formatDate(d, { month: 'short', day: '2-digit' }),
+    time: clockTime(iso),
   }
 }
 

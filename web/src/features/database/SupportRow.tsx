@@ -1,10 +1,11 @@
 import { TriangleAlert } from 'lucide-react'
+import { formatDate } from '@/lib/format'
 import type { Support } from '@/lib/types'
 
-/** "30 Apr 2034" from "2034-04-30", in the reader's language. */
+/** "30 Apr 2034" from "2034-04-30", in UTC. */
 function day(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return formatDate(new Date(Date.UTC(y, m - 1, d)), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 /**

@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/Button'
 import { CheckboxMark } from '@/components/ui/Checkbox'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { Environment, Webhook, WebhookEventInfo, WebhookInput } from '@/lib/types'
 
 /** What the receiver gets, from its URL: Slack and Discord their own messages, anything else signed JSON. */
@@ -118,14 +119,13 @@ function WebhookForm({
       return { webhook: res.webhook, secret: res.secret }
     },
     onSuccess: onSaved,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const test = useMutation({
     mutationFn: () => api.testWebhook(webhook!.id),
     onSuccess: (d) => (d.error ? toast.error(`Test failed: ${d.error}`) : toast.success(`Delivered (${d.statusCode})`)),
   })
   const deliveries = useQuery({
-    queryKey: ['webhook-deliveries', webhook?.id],
+    queryKey: keys.webhookDeliveries(webhook?.id),
     queryFn: () => api.webhookDeliveries(webhook!.id),
     enabled: !!webhook,
   })

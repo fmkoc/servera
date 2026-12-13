@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { absoluteTime, clockTime, relativeTime } from './format'
+import { absoluteTime, clockTime, formatDate, formatDateTime, relativeTime } from './format'
 
 // A local time, so the test reads the same in every time zone.
 const at = new Date(2026, 2, 4, 17, 5, 9).toISOString()
@@ -8,6 +8,13 @@ test('writes dates with the day before the month and a 24-hour clock', () => {
   expect(absoluteTime(at)).toBe('4 Mar 2026, 17:05:09')
   expect(clockTime(at)).toBe('17:05:09')
   expect(relativeTime(at, new Date(2026, 5, 1).getTime())).toBe('4 Mar 2026')
+})
+
+test('formats log dates, calendar labels and UTC dates with the requested fields', () => {
+  expect(formatDate(at, { day: '2-digit', month: 'short' })).toBe('04 Mar')
+  expect(formatDate(at, { month: 'long', year: 'numeric' })).toBe('March 2026')
+  expect(formatDate('2034-04-30', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })).toBe('30 Apr 2034')
+  expect(formatDateTime(at, { hour: '2-digit', minute: '2-digit' })).toBe('17:05')
 })
 
 test('writes recent times without abbreviation stops', () => {

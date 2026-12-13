@@ -10,7 +10,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage, isApiError } from '@/lib/api'
 import { bytes, relativeTime } from '@/lib/format'
-import { useDeploy } from '@/lib/queries'
+import { keys, useDeploy } from '@/lib/queries'
 import type { ServicePanelContext } from './ServicePanel'
 
 /** S3 bucket of a bucket service in the current environment: endpoint, usage and credentials. */
@@ -21,7 +21,7 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
   const create = useDeploy(ctx.projectId, envId)
   const [reveal, setReveal] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const key = ['service', service.id, envId, 'bucket']
+  const key = keys.bucket(service.id, envId)
   const bucket = useQuery({
     queryKey: key,
     queryFn: () => api.bucket(service.id, envId),
@@ -31,6 +31,8 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
   const [confirmRestore, setConfirmRestore] = useState(false)
   const mirror = useMutation({
     mutationFn: () => api.mirrorBucket(service.id, envId),
+    // The off-site copy section shows the failure.
+    meta: { silent: true },
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: key })
       toast.success(`Off-site copy up to date (${r.uploaded} new or changed)`)
@@ -38,6 +40,8 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
   })
   const restore = useMutation({
     mutationFn: () => api.restoreBucket(service.id, envId),
+    // The restore confirmation shows the failure.
+    meta: { silent: true },
     onSuccess: () => {
       setConfirmRestore(false)
       void qc.invalidateQueries({ queryKey: key })
@@ -45,6 +49,8 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
   })
   const reset = useMutation({
     mutationFn: () => api.resetBucketCredentials(service.id, envId),
+    // The credentials confirmation shows the failure.
+    meta: { silent: true },
     onSuccess: (r) => {
       setConfirm(false)
       void qc.invalidateQueries({ queryKey: key })
@@ -78,6 +84,8 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
     )
   }
   const b = bucket.data
+  const restoreError = restore.error && <ErrorState message={errorMessage(restore.error)} />
+  const resetError = reset.error && <ErrorState message={errorMessage(reset.error)} />
   const ref = (v: string) => `\${{${service.name}.${v}}}`
   const envBlock = [
     `BUCKET=${b.bucket}`,
@@ -162,7 +170,7 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
             </Button>
           </div>
           {mirror.error && <ErrorState message={errorMessage(mirror.error)} />}
-          {restore.error && <ErrorState message={errorMessage(restore.error)} />}
+          {!confirmRestore && restoreError}
           <ConfirmDialog
             open={confirmRestore}
             onOpenChange={setConfirmRestore}
@@ -171,7 +179,9 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
             confirmLabel="Restore"
             loading={restore.isPending}
             onConfirm={() => restore.mutate()}
-          />
+          >
+            {restoreError}
+          </ConfirmDialog>
         </section>
       )}
 
@@ -185,7 +195,7 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
           <div>
             <Button onClick={() => setConfirm(true)}>Reset credentials</Button>
           </div>
-          {reset.error && <ErrorState message={errorMessage(reset.error)} />}
+          {!confirm && resetError}
           <ConfirmDialog
             open={confirm}
             onOpenChange={setConfirm}
@@ -194,7 +204,9 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
             confirmLabel="Reset Credentials"
             loading={reset.isPending}
             onConfirm={() => reset.mutate()}
-          />
+          >
+            {resetError}
+          </ConfirmDialog>
         </section>
       )}
     </div>

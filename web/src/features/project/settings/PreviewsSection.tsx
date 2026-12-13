@@ -2,16 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Circle, CircleCheck, ExternalLink, GitBranch, GitPullRequest, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Select, Switch } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { repoLabel } from '@/lib/github'
 import { relativeTime } from '@/lib/format'
-import { keys, useIsAdmin } from '@/lib/queries'
+import { githubQuery, keys, useIsAdmin } from '@/lib/queries'
 import type { Environment, PreviewSettings, ProjectPreviews, PullRequestPreview } from '@/lib/types'
 import { SectionHeader } from './SettingsPage'
 
@@ -23,7 +22,7 @@ const LIMITS = [1, 2, 3, 5, 10, 20]
  */
 export function PreviewsSection({ projectId, environments }: { projectId: string; environments: Environment[] }) {
   const qc = useQueryClient()
-  const key = ['project', projectId, 'previews'] as const
+  const key = keys.previews(projectId)
   const data = useQuery({ queryKey: key, queryFn: () => api.previews(projectId), refetchInterval: 15_000 })
   const done = (d: ProjectPreviews) => {
     qc.setQueryData(key, d)
@@ -32,12 +31,10 @@ export function PreviewsSection({ projectId, environments }: { projectId: string
   const save = useMutation({
     mutationFn: (s: PreviewSettings) => api.setPreviews(projectId, s),
     onSuccess: done,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const sync = useMutation({
     mutationFn: () => api.syncPreviews(projectId),
     onSuccess: done,
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const [turningOff, setTurningOff] = useState(false)
@@ -47,7 +44,7 @@ export function PreviewsSection({ projectId, environments }: { projectId: string
   const bases = environments.filter((e) => !e.preview)
   const change = (patch: Partial<PreviewSettings>) => save.mutate({ ...settings, ...patch })
   const live = d?.previews.filter((p) => p.state === 'active').length ?? 0
-  const github = useQuery({ queryKey: ['settings', 'github'], queryFn: api.github, staleTime: 30_000 })
+  const github = useQuery({ ...githubQuery, staleTime: 30_000 })
   const gh = github.data
   // What previews need: a way to read the repositories' Git server, and a service built from one.
   const hasRepo = (d?.repos.length ?? 0) > 0

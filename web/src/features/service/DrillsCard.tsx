@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { InfoTip } from '@/components/ui/InfoTip'
 import { api, errorMessage } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { ServicePanelContext } from './ServicePanel'
 
 /** Restore drills: the latest backup restored into a throwaway database and verified. */
@@ -12,7 +13,7 @@ export function DrillsCard({ ctx, intervalDays }: { ctx: ServicePanelContext; in
   const { service } = ctx.node
   const envId = ctx.environment.id
   const qc = useQueryClient()
-  const key = ['service', service.id, envId, 'drills']
+  const key = keys.drills(service.id, envId)
   const drills = useQuery({
     queryKey: key,
     queryFn: () => api.drills(service.id, envId),

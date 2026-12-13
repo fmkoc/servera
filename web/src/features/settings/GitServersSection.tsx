@@ -15,7 +15,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import type { GitConnection } from '@/lib/types'
 import { GIT_PROVIDER_NAMES } from '@/lib/github'
-import { gitConnectionsKey } from '@/lib/githubAccounts'
+import { gitConnectionsQuery, keys } from '@/lib/queries'
 import { useWorkspace } from '@/lib/workspace'
 
 /**
@@ -23,7 +23,7 @@ import { useWorkspace } from '@/lib/workspace'
  * a list, and one dialog to add a server. What each workspace may use is in the table below them.
  */
 export function GitServersSection() {
-  const connections = useQuery({ queryKey: gitConnectionsKey, queryFn: api.gitConnections })
+  const connections = useQuery(gitConnectionsQuery)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<GitConnection>()
   const qc = useQueryClient()
@@ -31,10 +31,9 @@ export function GitServersSection() {
     mutationFn: (c: GitConnection) => api.deleteGitConnection(c.id),
     onSuccess: async (_, c) => {
       setRemoving(undefined)
-      await Promise.all([qc.invalidateQueries({ queryKey: gitConnectionsKey }), qc.invalidateQueries({ queryKey: ['settings', 'github'] })])
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.gitConnections }), qc.invalidateQueries({ queryKey: keys.github })])
       toast.success(`${c.name} removed`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const list = connections.data ?? []
   return (
@@ -90,7 +89,7 @@ export function GitServersSection() {
           <DialogContent title="Add Git Server" description="Private repositories, deploys on every push and commit statuses, as with GitHub." size="lg">
             <AddGitServerForm
               onDone={async (c) => {
-                await Promise.all([qc.invalidateQueries({ queryKey: gitConnectionsKey }), qc.invalidateQueries({ queryKey: ['settings', 'github'] })])
+                await Promise.all([qc.invalidateQueries({ queryKey: keys.gitConnections }), qc.invalidateQueries({ queryKey: keys.github })])
                 setAdding(false)
                 toast.success(`${c.name} connected`)
               }}
@@ -139,6 +138,7 @@ function AddGitServerForm({ onDone, onCancel }: { onDone: (c: GitConnection) => 
   const [off, setOff] = useState<string[]>([])
   const create = useMutation({
     mutationFn: () => api.createGitConnection({ kind, baseUrl: baseUrl.trim(), token: token.trim(), workspaces: workspaces.map((w) => w.id).filter((id) => !off.includes(id)) }),
+    // The form shows the failure next to the connection settings.
     meta: { silent: true },
     onSuccess: (c) => onDone(c),
   })

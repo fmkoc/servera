@@ -474,7 +474,9 @@ duration, Apple's motion guidance, GitLab's feedback animation):
   120 ms" or the error) for a few seconds; a saved backup target shows the test it passed under
   the button, and its status card switches with a pop.
 - **Toasts** remain for what happens away from the current place (a deploy that started, an
-  error from a background action).
+  error from a background action). Show a failure once. If a form or confirmation already shows
+  it, leave the toast out. A batch of changes to several services reports one failure after the
+  requests finish.
 - Reduced Motion collapses all of this to instant state changes; the words still change.
 
 ### Controls

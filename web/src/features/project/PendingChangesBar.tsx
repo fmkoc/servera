@@ -26,8 +26,9 @@ export function PendingChangesBar({
   services: CanvasService[]
   onSelect: (id: string) => void
 }) {
-  const deploy = useDeploy(projectId, environmentId)
-  const discard = useDiscardChanges(projectId, environmentId)
+  // Each batch reports one failure after its requests settle.
+  const deploy = useDeploy(projectId, environmentId, { silent: true })
+  const discard = useDiscardChanges(projectId, environmentId, { silent: true })
   const [deploying, setDeploying] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [confirm, setConfirm] = useState(false)

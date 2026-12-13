@@ -50,17 +50,13 @@ export function PitrCard({
 
   const restore = useMutation({
     mutationFn: (iso: string) => api.pointInTimeRestore(service.id, envId, iso),
-    meta: { silent: true },
     onSuccess: async (svc) => {
       setConfirm(false)
       toast.success(`${svc.name} created`, { description: `${service.name} was not changed.` })
       await qc.refetchQueries({ queryKey: keys.canvas(ctx.projectId, envId) })
       ctx.selectService(svc.id)
     },
-    onError: (err) => {
-      setConfirm(false)
-      toast.error(errorMessage(err))
-    },
+    onError: () => setConfirm(false),
   })
 
   if (recoveryError) return <ErrorState message={errorMessage(recoveryError)} />
@@ -254,12 +250,10 @@ function MySQLLogState({ ctx, recovery }: { ctx: ServicePanelContext; recovery: 
   const staged = service.template === 'mariadb' && /--log-bin/.test(ctx.node.config.deploy.startCommand ?? '')
   const enable = useMutation({
     mutationFn: () => api.dbAction(service.id, ctx.environment.id, 'enable-binlog'),
-    meta: { silent: true },
     onSuccess: (r) => {
       ctx.markPending()
       toast.info(r.message)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   if (service.template === 'mariadb' && !recovery.binlog?.enabled) {
     if (staged) return <>Turns on with the next deploy</>

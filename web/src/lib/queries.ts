@@ -2,31 +2,45 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isApiError } from './api'
 import { withViewTransition } from './motion'
-import type { APIToken, Backup, Canvas, Service, ServiceConfig, UUID, VariablesPatch } from './types'
+import type { APIToken, Backup, Canvas, DBFilter, Service, ServiceConfig, UUID, VariablesPatch } from './types'
 
-// An `all…` or `project…` key is a prefix: invalidating it reaches every key that starts with it.
+const serviceScopedKey = (id: UUID, envId: UUID) => ['service', id, envId] as const
+const databaseKey = (id: UUID, envId: UUID) => [...serviceScopedKey(id, envId), 'db'] as const
+const projectKey = (id: UUID) => ['project', id] as const
+const migrationKey = (projectId: UUID) => [...projectKey(projectId), 'migration'] as const
+
+// Invalidating a prefix reaches every key that starts with it, for example every canvas of a project.
 export const keys = {
   setup: ['setup'] as const,
   me: ['me'] as const,
   version: ['system', 'version'] as const,
   cloudflare: ['settings', 'cloudflare'] as const,
+  github: ['settings', 'github'] as const,
+  gitConnections: ['settings', 'git', 'connections'] as const,
+  githubBranches: (repo: string, workspaceId: UUID) => ['github', 'branches', repo, workspaceId] as const,
   checklist: ['setup', 'checklist'] as const,
   templates: ['templates'] as const,
+  stacks: ['stacks'] as const,
   nodes: ['nodes'] as const,
   nodeMetrics: (id: UUID, since: string) => ['node', id, 'metrics', since] as const,
   tokens: ['tokens'] as const,
   projects: ['projects'] as const,
-  project: (id: UUID) => ['project', id] as const,
+  project: projectKey,
   allCanvases: ['canvas'] as const,
   projectCanvases: (projectId: UUID) => ['canvas', projectId] as const,
   canvas: (projectId: UUID, envId: UUID) => ['canvas', projectId, envId] as const,
-  migration: (projectId: UUID) => ['project', projectId, 'migration'] as const,
+  migration: migrationKey,
+  cutoverPlan: (projectId: UUID, envId: UUID) => [...migrationKey(projectId), 'cutover', envId] as const,
+  previews: (projectId: UUID) => [...projectKey(projectId), 'previews'] as const,
+  webhooks: (projectId: UUID) => [...projectKey(projectId), 'webhooks'] as const,
+  webhookDeliveries: (id: UUID | undefined) => ['webhook-deliveries', id] as const,
+  imageUpdates: (projectId: UUID, envId: UUID) => ['image-updates', projectId, envId] as const,
   sharedVariables: (projectId: UUID, envId: UUID) => ['shared-variables', projectId, envId] as const,
   allReferences: ['references'] as const,
   references: (projectId: UUID, envId: UUID) => ['references', projectId, envId] as const,
   allServices: ['service'] as const,
   service: (id: UUID) => ['service', id] as const,
-  serviceScoped: (id: UUID, envId: UUID) => ['service', id, envId] as const,
+  serviceScoped: serviceScopedKey,
   config: (id: UUID, envId: UUID) => ['service', id, envId, 'config'] as const,
   variables: (id: UUID, envId: UUID) => ['service', id, envId, 'variables'] as const,
   changes: (id: UUID, envId: UUID) => ['service', id, envId, 'changes'] as const,
@@ -36,6 +50,34 @@ export const keys = {
   volumes: (id: UUID, envId: UUID) => ['service', id, envId, 'volumes'] as const,
   backups: (id: UUID, envId: UUID) => ['service', id, envId, 'backups'] as const,
   recovery: (id: UUID, envId: UUID) => ['service', id, envId, 'recovery'] as const,
+  bucket: (id: UUID, envId: UUID) => ['service', id, envId, 'bucket'] as const,
+  drills: (id: UUID, envId: UUID) => ['service', id, envId, 'drills'] as const,
+  monitors: (id: UUID, envId: UUID) => ['service', id, envId, 'monitors'] as const,
+  serviceMetrics: (id: UUID, envId: UUID, since: string) => ['service', id, envId, 'metrics', since] as const,
+  httpMetrics: (id: UUID, envId: UUID, since: string) => ['service', id, envId, 'http-metrics', since] as const,
+  httpLogs: (id: UUID, envId: UUID, limit: number) => ['service', id, envId, 'http-logs', limit] as const,
+  passwordRotation: (id: UUID, envId: UUID) => ['service', id, envId, 'password-rotation'] as const,
+  standby: (id: UUID, envId: UUID) => ['service', id, envId, 'standby'] as const,
+  database: databaseKey,
+  dbExtensions: (id: UUID, envId: UUID) => [...databaseKey(id, envId), 'extensions'] as const,
+  dbHealth: (id: UUID, envId: UUID) => [...databaseKey(id, envId), 'health'] as const,
+  dbVersion: (id: UUID, envId: UUID) => [...databaseKey(id, envId), 'version'] as const,
+  dbTables: (id: UUID, envId: UUID) => [...databaseKey(id, envId), 'tables'] as const,
+  dbRows: (
+    id: UUID,
+    envId: UUID,
+    table: string,
+    offset: number,
+    sort: { column: string; desc: boolean } | undefined,
+    filters: DBFilter[],
+  ) => [...databaseKey(id, envId), 'rows', table, offset, sort, filters] as const,
+  dbRow: (id: UUID, envId: UUID, table: string, rowKey: Record<string, string> | null) =>
+    [...databaseKey(id, envId), 'row', table, rowKey] as const,
+  dbDocuments: (id: UUID, envId: UUID, table: string, filter: string, sort: string, skip: number) =>
+    [...databaseKey(id, envId), 'documents', table, filter, sort, skip] as const,
+  dbKeys: (id: UUID, envId: UUID, pattern: string) => [...databaseKey(id, envId), 'keys', pattern] as const,
+  dbKey: (id: UUID, envId: UUID, hex: string | undefined) => [...databaseKey(id, envId), 'key', hex] as const,
+  dbDatabases: (id: UUID, envId: UUID) => [...databaseKey(id, envId), 'databases'] as const,
   backupTarget: ['settings', 'backup-target'] as const,
   deployment: (id: UUID) => ['deployment', id] as const,
 }
@@ -45,6 +87,14 @@ export const setupQuery = queryOptions({ queryKey: keys.setup, queryFn: api.getS
 export const versionQuery = queryOptions({ queryKey: keys.version, queryFn: api.version, staleTime: 60 * 60_000 })
 
 export const meQuery = queryOptions({ queryKey: keys.me, queryFn: api.me, staleTime: 5 * 60_000, retry: false })
+
+export const stacksQuery = queryOptions({ queryKey: keys.stacks, queryFn: api.stacks, staleTime: Infinity })
+export const githubQuery = queryOptions({ queryKey: keys.github, queryFn: api.github })
+export const gitConnectionsQuery = queryOptions({ queryKey: keys.gitConnections, queryFn: api.gitConnections })
+export const cloudflareQuery = queryOptions({ queryKey: keys.cloudflare, queryFn: api.cloudflare })
+
+export const dbTablesQuery = (id: UUID, envId: UUID) =>
+  queryOptions({ queryKey: keys.dbTables(id, envId), queryFn: () => api.dbTables(id, envId) })
 
 export const useTemplates = () => useQuery({ queryKey: keys.templates, queryFn: api.templates, staleTime: Infinity })
 export const useNodes = (refetchInterval: number | false = 5000) =>
@@ -182,10 +232,11 @@ function useInvalidateService() {
   }
 }
 
-export function useDeploy(projectId: UUID, envId: UUID) {
+export function useDeploy(projectId: UUID, envId: UUID, { silent = false } = {}) {
   const invalidate = useInvalidateService()
   return useMutation({
     mutationFn: (serviceId: UUID) => api.deploy(serviceId, envId),
+    meta: { silent },
     onSuccess: (_d, serviceId) => invalidate(serviceId, envId, projectId),
   })
 }
@@ -229,10 +280,11 @@ export function useServiceChanges(serviceId: UUID, envId: UUID, enabled: boolean
   })
 }
 
-export function useDiscardChanges(projectId: UUID, envId: UUID) {
+export function useDiscardChanges(projectId: UUID, envId: UUID, { silent = false } = {}) {
   const invalidate = useInvalidateService()
   return useMutation({
     mutationFn: (serviceId: UUID) => api.discardChanges(serviceId, envId),
+    meta: { silent },
     onSuccess: (_d, serviceId) => invalidate(serviceId, envId, projectId),
   })
 }

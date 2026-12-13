@@ -230,6 +230,7 @@ function ImportDataSection({ ctx, source, onDone }: { ctx: ServicePanelContext; 
   const engine = engineInfo(service)?.label ?? service.template
   const importData = useMutation({
     mutationFn: () => api.importData(service.id, ctx.environment.id, url.trim()),
+    // The import handler reports the failure and closes the dialog.
     meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)

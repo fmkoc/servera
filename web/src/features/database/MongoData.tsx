@@ -10,6 +10,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { dbTablesQuery, keys } from '@/lib/queries'
 import type { DBTable, MongoDocument } from '@/lib/types'
 import { count } from './format'
 import { TableList } from './PgData'
@@ -20,10 +21,7 @@ const PAGE = 20
 
 /** MongoDB: the collections on the left, the chosen one's documents on the right. */
 export function MongoData({ serviceId, envId, canEdit }: { serviceId: string; envId: string; canEdit: boolean }) {
-  const tables = useQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'tables'],
-    queryFn: () => api.dbTables(serviceId, envId),
-  })
+  const tables = useQuery(dbTablesQuery(serviceId, envId))
   const [chosen, setChosenState] = useState<string>()
   // Query runs on the database being browsed.
   const setChosen = (t: string) => {
@@ -62,15 +60,14 @@ function Documents({ serviceId, envId, table, canEdit, meta }: { serviceId: stri
   const [sortDraft, setSortDraft] = useState('')
   const [sort, setSort] = useState('')
   const [adding, setAdding] = useState(false)
-  const key = ['service', serviceId, envId, 'db', 'documents', table, filter, sort, skip] as const
+  const key = keys.dbDocuments(serviceId, envId, table, filter, sort, skip)
   const page = useQuery({
     queryKey: key,
     queryFn: () => api.dbDocuments(serviceId, envId, { table, filter: filter || undefined, sort: sort || undefined, skip, limit: PAGE }),
     placeholderData: keepPreviousData,
-    meta: { silent: true },
   })
   const editable = canEdit && meta?.kind === 'table'
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['service', serviceId, envId, 'db'] })
+  const refresh = () => void qc.invalidateQueries({ queryKey: keys.database(serviceId, envId) })
   const p = page.data
   const total = p?.total ?? -1
 
@@ -223,18 +220,14 @@ export function DocumentCard({
   const id = JSON.stringify(doc._id)
   const remove = useMutation({
     mutationFn: () => api.dbWriteDocument(serviceId, envId, { table, op: 'delete', id }),
-    meta: { silent: true },
     onSuccess: () => {
       toast.success('Document deleted')
       setConfirmDelete(false)
       onChanged()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const load = useMutation({
     mutationFn: () => api.dbDocument(serviceId, envId, table, id),
-    meta: { silent: true },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const full = load.data ?? (tooLarge === null ? doc : undefined)
 
@@ -340,6 +333,7 @@ function DocumentEditor({
       }
       return onSave(text)
     },
+    // The document editor shows the failure.
     meta: { silent: true },
     onError: (e) => setError(errorMessage(e)),
   })

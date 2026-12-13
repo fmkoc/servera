@@ -14,7 +14,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { TabsContent, TabsRoot } from '@/components/ui/Tabs'
 import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { absoluteTime, duration, relativeTime } from '@/lib/format'
+import { absoluteTime, duration, formatDate, formatDateTime, relativeTime } from '@/lib/format'
 import { useDeploymentLogs } from '@/lib/logStreams'
 import { useCancelDeployment, useDeploy, useDeployments, useRedeploy } from '@/lib/queries'
 import { deploymentReason, deploymentStatusInfo, isInProgress } from '@/lib/status'
@@ -227,7 +227,7 @@ function dayLabel(iso: string, now: number): string {
   const diff = Math.round((today.getTime() - day.getTime()) / DAY)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Yesterday'
-  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(day.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) })
+  return formatDate(day, { day: 'numeric', month: 'short', ...(day.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) })
 }
 
 /** Only what is not simply past gets a word: removed is how every older deployment ends. */
@@ -392,7 +392,7 @@ function TimelineRow({
       <span className="flex h-6 shrink-0 items-center gap-1">
         {!lead && (
           <time dateTime={d.createdAt} title={absoluteTime(d.createdAt)} className="text-caption text-fg-subtle tabular-nums group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden">
-            {new Date(d.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+            {formatDateTime(d.createdAt, { hour: '2-digit', minute: '2-digit' })}
           </time>
         )}
         {/* Shown on hover, and while its menu is open, so the menu keeps its anchor; always for the live one. */}

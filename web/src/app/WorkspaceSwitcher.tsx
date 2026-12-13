@@ -8,10 +8,10 @@ import { GitHubAccountChecklist } from '@/components/GitHubAccounts'
 import { Button } from '@/components/ui/Button'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
-import { gitConnectionsKey, githubAccounts } from '@/lib/githubAccounts'
+import { api } from '@/lib/api'
+import { githubAccounts } from '@/lib/githubAccounts'
 import { cn } from '@/lib/cn'
-import { keys, useIsAdmin, useProjects } from '@/lib/queries'
+import { githubQuery, gitConnectionsQuery, keys, useIsAdmin, useProjects } from '@/lib/queries'
 import type { Workspace } from '@/lib/types'
 import { setCurrentWorkspace, useWorkspace } from '@/lib/workspace'
 
@@ -127,8 +127,8 @@ export function WorkspaceSwitcher() {
  * unless unticked, so someone who works alone does nothing; untick for a client's workspace.
  */
 function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (ws: Workspace) => Promise<void> }) {
-  const github = useQuery({ queryKey: ['settings', 'github'], queryFn: api.github, staleTime: 30_000 })
-  const connections = useQuery({ queryKey: gitConnectionsKey, queryFn: api.gitConnections, staleTime: 30_000 })
+  const github = useQuery({ ...githubQuery, staleTime: 30_000 })
+  const connections = useQuery({ ...gitConnectionsQuery, staleTime: 30_000 })
   const accounts = githubAccounts(github.data, connections.data)
   const [name, setName] = useState('')
   const [off, setOff] = useState<string[]>([])
@@ -139,7 +139,6 @@ function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCre
         accounts.map((a) => a.id).filter((a) => !off.includes(a)),
       ),
     onSuccess: (ws) => onCreated(ws),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const go = (e: FormEvent) => {
     e.preventDefault()

@@ -234,6 +234,7 @@ function useTokenAction<T>(fn: (token?: string) => Promise<T>, onDone: (r: T) =>
   const [token, setToken] = useState('')
   const run = useMutation({
     mutationFn: (t?: string) => fn(t),
+    // The action can ask for a token in place of showing an error.
     meta: { silent: true },
     onSuccess: (r) => {
       setAsking(false)

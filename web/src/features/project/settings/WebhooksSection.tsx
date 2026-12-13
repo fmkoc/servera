@@ -13,6 +13,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { useFresh, withViewTransition } from '@/lib/motion'
+import { keys } from '@/lib/queries'
 import type { Environment, Webhook } from '@/lib/types'
 import { SectionHeader } from './SettingsPage'
 import { WebhookSheet } from './WebhookSheet'
@@ -23,7 +24,7 @@ const formatLabel: Record<string, string> = { slack: 'Slack', discord: 'Discord'
 export function WebhooksSection({ projectId, environments }: { projectId: string; environments: Environment[] }) {
   const qc = useQueryClient()
   const [fresh, markFresh] = useFresh()
-  const key = ['project', projectId, 'webhooks']
+  const key = keys.webhooks(projectId)
   const hooks = useQuery({ queryKey: key, queryFn: () => api.webhooks(projectId) })
   const [sheet, setSheet] = useState<Webhook | 'new' | null>(null)
   const [secret, setSecret] = useState<string | null>(null)
@@ -34,7 +35,6 @@ export function WebhooksSection({ projectId, environments }: { projectId: string
   const toggle = useMutation({
     mutationFn: (w: Webhook) => api.updateWebhook(w.id, { enabled: !w.enabled }),
     onSuccess: refresh,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const test = useMutation({
     mutationFn: (w: Webhook) => api.testWebhook(w.id),

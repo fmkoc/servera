@@ -9,9 +9,8 @@ import { Field, Input } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { useFlash } from '@/lib/motion'
-import { keys } from '@/lib/queries'
+import { cloudflareQuery, keys } from '@/lib/queries'
 
-const cloudflareKey = keys.cloudflare
 // Every service's domain list (keys.domains): zones decide which show Set Up with Cloudflare.
 const isDomainsQuery = (q: { queryKey: readonly unknown[] }) => q.queryKey[0] === 'service' && q.queryKey[3] === 'domains'
 const card = 'rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)]'
@@ -22,16 +21,17 @@ const card = 'rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--bo
  */
 export function CloudflareSection() {
   const qc = useQueryClient()
-  const status = useQuery({ queryKey: cloudflareKey, queryFn: api.cloudflare })
+  const status = useQuery(cloudflareQuery)
   const [token, setToken] = useState('')
   const [replacing, setReplacing] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const [saved, flashSaved] = useFlash()
   const save = useMutation({
     mutationFn: () => api.saveCloudflare(token),
+    // The form shows the failure next to the connection settings.
     meta: { silent: true },
     onSuccess: (st) => {
-      qc.setQueryData(cloudflareKey, st)
+      qc.setQueryData(keys.cloudflare, st)
       void qc.invalidateQueries({ predicate: isDomainsQuery })
       setToken('')
       setReplacing(false)
@@ -42,7 +42,7 @@ export function CloudflareSection() {
     mutationFn: api.disconnectCloudflare,
     onSuccess: () => {
       setConfirmDisconnect(false)
-      void qc.invalidateQueries({ queryKey: cloudflareKey })
+      void qc.invalidateQueries({ queryKey: keys.cloudflare })
       void qc.invalidateQueries({ predicate: isDomainsQuery })
     },
   })

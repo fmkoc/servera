@@ -8,7 +8,9 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { formatDateTime } from '@/lib/format'
 import { useRuntimeLogs } from '@/lib/logStreams'
+import { keys } from '@/lib/queries'
 import { LogViewer } from './LogViewer'
 import type { ServicePanelContext } from './ServicePanel'
 
@@ -140,9 +142,10 @@ const statusTone = (s: number) => (s >= 500 ? 'text-danger' : s >= 400 ? 'text-w
 function HTTPLog({ ctx, lead, trail }: { ctx: ServicePanelContext; lead: ReactNode; trail: ReactNode }) {
   const { service } = ctx.node
   const [filter, setFilter] = useState('')
+  const limit = 200
   const q = useQuery({
-    queryKey: ['service', service.id, ctx.environment.id, 'http-logs', 200],
-    queryFn: () => api.httpLogs(service.id, ctx.environment.id, 200),
+    queryKey: keys.httpLogs(service.id, ctx.environment.id, limit),
+    queryFn: () => api.httpLogs(service.id, ctx.environment.id, limit),
     refetchInterval: 5000,
   })
   const needle = filter.trim().toLowerCase()
@@ -194,7 +197,7 @@ function HTTPLog({ ctx, lead, trail }: { ctx: ServicePanelContext; lead: ReactNo
               {rows.map((e, i) => (
                 <tr key={`${e.ts}:${i}`} className="hover:bg-surface-2/50 [&>td]:px-4 [&>td]:py-1" title={e.userAgent}>
                   <td className="whitespace-nowrap text-fg-subtle tabular-nums">
-                    {new Date(e.ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                    {formatDateTime(e.ts, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                   </td>
                   <td className="text-fg-muted">{e.method}</td>
                   <td className="max-w-0 truncate" title={e.path}>

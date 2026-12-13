@@ -3,6 +3,14 @@
 /** Every date and time is written in one locale: English words, the day before the month, a 24-hour clock. */
 const LOCALE = 'en-GB'
 
+export function formatDate(date: Date | string, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(date).toLocaleDateString(LOCALE, options)
+}
+
+export function formatDateTime(date: Date | string, options: Intl.DateTimeFormatOptions): string {
+  return new Date(date).toLocaleString(LOCALE, options)
+}
+
 const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto', style: 'short' })
 
 export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
@@ -16,18 +24,18 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute')
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour')
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day')
-  return new Date(iso).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatDate(iso, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function absoluteTime(iso: string | null | undefined): string {
   if (!iso) return ''
-  return new Date(iso).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium' })
+  return formatDateTime(iso, { dateStyle: 'medium', timeStyle: 'medium' })
 }
 
 export function clockTime(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return formatDateTime(d, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 export function duration(ms: number): string {

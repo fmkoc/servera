@@ -782,7 +782,7 @@ function TCPProxies({ ctx }: { ctx: ServicePanelContext }) {
   const [confirmOff, setConfirmOff] = useState(false)
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: keys.tcpProxies(service.id, envId) })
-    void qc.invalidateQueries({ queryKey: ['service', service.id, envId] })
+    void qc.invalidateQueries({ queryKey: keys.serviceScoped(service.id, envId) })
   }
   const create = useMutation({ mutationFn: () => api.createTCPProxy(service.id, envId), onSuccess: refresh })
   const del = useMutation({
@@ -795,7 +795,6 @@ function TCPProxies({ ctx }: { ctx: ServicePanelContext }) {
   const requireTLS = useMutation({
     mutationFn: (v: { id: string; on: boolean }) => api.updateTCPProxy(v.id, { requireTls: v.on }),
     onSuccess: refresh,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const proxy = proxies.data?.[0]
   return (
@@ -1065,7 +1064,6 @@ function NodeSetting({ ctx }: { ctx: ServicePanelContext }) {
   const [confirm, setConfirm] = useState(false)
   const move = useMutation({
     mutationFn: (nodeId: string) => api.moveService(service.id, ctx.environment.id, nodeId),
-    meta: { silent: true },
     onSuccess: (res) => {
       setConfirm(false)
       setTarget('')
@@ -1074,10 +1072,7 @@ function NodeSetting({ ctx }: { ctx: ServicePanelContext }) {
       void qc.invalidateQueries({ queryKey: keys.serviceScoped(service.id, ctx.environment.id) })
       void qc.invalidateQueries({ queryKey: keys.nodes })
     },
-    onError: (err) => {
-      setConfirm(false)
-      toast.error(errorMessage(err))
-    },
+    onError: () => setConfirm(false),
   })
   const list = nodes.data ?? []
   const current = list.find((n) => n.id === deployment?.nodeId)
@@ -1246,7 +1241,7 @@ function PasswordSetting({ ctx }: { ctx: ServicePanelContext }) {
   const envId = ctx.environment.id
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
-  const key = ['service', service.id, envId, 'password-rotation']
+  const key = keys.passwordRotation(service.id, envId)
   const rotation = useQuery({
     queryKey: key,
     queryFn: () => api.passwordRotation(service.id, envId).catch(() => null),
@@ -1254,12 +1249,15 @@ function PasswordSetting({ ctx }: { ctx: ServicePanelContext }) {
   })
   const reset = useMutation({
     mutationFn: () => api.resetDatabasePassword(service.id, envId),
+    // The reset dialog shows the failure.
+    meta: { silent: true },
     onSuccess: () => {
       setOpen(false)
       void qc.invalidateQueries({ queryKey: key })
     },
   })
   const r = rotation.data
+  const resetError = reset.error && <ErrorState message={errorMessage(reset.error)} />
   return (
     <Setting
       title="Password"
@@ -1281,7 +1279,7 @@ function PasswordSetting({ ctx }: { ctx: ServicePanelContext }) {
           {r.error && <p className="mt-1 text-caption text-danger">{r.error}</p>}
         </div>
       )}
-      {reset.error && <ErrorState message={errorMessage(reset.error)} />}
+      {!open && resetError}
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -1290,7 +1288,9 @@ function PasswordSetting({ ctx }: { ctx: ServicePanelContext }) {
         confirmLabel="Reset Password"
         loading={reset.isPending}
         onConfirm={() => reset.mutate()}
-      />
+      >
+        {resetError}
+      </ConfirmDialog>
     </Setting>
   )
 }

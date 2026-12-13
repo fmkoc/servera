@@ -8,9 +8,9 @@ import { IconButton } from '@/components/ui/IconButton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { domainState } from '@/lib/domainState'
-import { relativeTime } from '@/lib/format'
+import { formatDate, relativeTime } from '@/lib/format'
 import { useFlash } from '@/lib/motion'
-import { keys, useIsAdmin } from '@/lib/queries'
+import { cloudflareQuery, keys, useIsAdmin } from '@/lib/queries'
 import { CloudflareDomain, ConnectCloudflareHint } from './CloudflareDomain'
 import type { Domain } from '@/lib/types'
 
@@ -34,7 +34,7 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
   const state = domainState(d)
   const needsWork = d.kind === 'custom' && d.dns && !['live', 'local', 'unchecked'].includes(d.dns.state)
   const isOwner = useIsAdmin()
-  const cloudflare = useQuery({ queryKey: keys.cloudflare, queryFn: api.cloudflare, enabled: isOwner && d.kind === 'custom', staleTime: 5 * 60_000 })
+  const cloudflare = useQuery({ ...cloudflareQuery, enabled: isOwner && d.kind === 'custom', staleTime: 5 * 60_000 })
   const showCloudflare = isOwner && (!!d.cloudflare || (needsWork && !!d.cloudflareZone))
   const [open, setOpen] = useState(false)
   const [checked, flashChecked] = useFlash()
@@ -42,6 +42,8 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
     qc.setQueryData<Domain[]>(keys.domains(serviceId, envId), (list) => list?.map((x) => (x.id === fresh.id ? fresh : x)))
   const recheck = useMutation({
     mutationFn: () => api.recheckDomain(d.id),
+    // The domain row shows why the check failed.
+    meta: { silent: true },
     onSuccess: (fresh) => {
       replace(fresh)
       flashChecked()
@@ -62,7 +64,7 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
             {meta}
             {d.dns?.state !== 'local' && <span className={toneText[state.tone]}> · {state.label}</span>}
             {d.dns?.state === 'live' && d.dns.certExpiresAt && (
-              <span className="text-fg-subtle"> · certificate until {new Date(d.dns.certExpiresAt).toLocaleDateString()}</span>
+              <span className="text-fg-subtle"> · certificate until {formatDate(d.dns.certExpiresAt)}</span>
             )}
           </span>
         </div>

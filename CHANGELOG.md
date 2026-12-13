@@ -31,6 +31,10 @@ How to write an entry:
 
 ### Fixed
 
+- A failed action in a project, service or database now shows one error. When a confirmation
+  stays open, you can read the error without closing it.
+- Log dates, certificate expiry dates and database support dates use the same day-first
+  format as the rest of the dashboard.
 - **Turning automatic takeover off, removing a standby or promoting it is no longer refused with
   "a takeover of this database is under way"** when no takeover runs. Servera reads each
   database's takeover state every two seconds; a change that arrived during that read was refused.

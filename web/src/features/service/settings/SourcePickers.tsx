@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { GitProviderMark } from '@/components/GitProviderMark'
 import { isRepoRef, repoLabel, repoName, repoProvider, repoSource } from '@/lib/github'
+import { keys } from '@/lib/queries'
 
 const itemClass =
   'flex h-10 cursor-default items-center gap-2.5 rounded-control px-2.5 text-lead outline-none select-none data-[selected=true]:bg-surface-3'
@@ -100,12 +101,11 @@ export function BranchPicker({ repo, value, onChange }: { repo: string; value: s
   const name = repoName(repo)
   const { current } = useWorkspace()
   const branches = useQuery({
-    queryKey: ['github', 'branches', name, current?.id ?? ''],
+    queryKey: keys.githubBranches(name, current?.id ?? ''),
     queryFn: () => api.githubBranches(name, current?.id as string),
     enabled: isRepoRef(name) && !!current,
     staleTime: 60_000,
     retry: false,
-    meta: { silent: true },
   })
   if (branches.isError || !isRepoRef(name)) {
     return (
