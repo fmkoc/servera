@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -67,7 +68,15 @@ export function DeleteServiceDialog({
       loading={del.isPending}
       onConfirm={() => service && del.mutate({ s: service, skipFinalBackup: backupFailed !== null })}
     >
-      {backupFailed && <ErrorDetails text={backupFailed} />}
+      {backupFailed && (
+        <>
+          <p className="flex items-center justify-center gap-1.5 text-[12.5px] font-medium text-danger" role="alert">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+            No final backup: changes since the last backup are lost.
+          </p>
+          <ErrorDetails text={backupFailed} />
+        </>
+      )}
       {del.error && !backupFailed && (
         <p className="text-[12.5px] text-danger" role="alert">
           {errorMessage(del.error)}

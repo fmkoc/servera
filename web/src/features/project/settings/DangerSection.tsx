@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { DeleteServiceDialog } from '@/components/DeleteServiceDialog'
@@ -90,7 +91,15 @@ export function DangerSection({ project, environmentId }: { project: Project; en
         loading={deleteProject.isPending}
         onConfirm={() => deleteProject.mutate(backupFailed !== null)}
       >
-        {backupFailed && <ErrorDetails text={backupFailed} />}
+        {backupFailed && (
+          <>
+            <p className="flex items-center justify-center gap-1.5 text-[12.5px] font-medium text-danger" role="alert">
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+              No final backup: changes since the last backup are lost.
+            </p>
+            <ErrorDetails text={backupFailed} />
+          </>
+        )}
         {deleteProject.error && !backupFailed && (
           <p className="text-[12.5px] text-danger" role="alert">
             {errorMessage(deleteProject.error)}
