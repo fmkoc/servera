@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **Run the database tests locally** with `scripts/test-db.sh`. Each test applies the migrations
+  to a fresh Postgres database, without starting the development stack.
 - **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
   HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 - **Actual Budget template.** Personal budgeting with envelope budgets, synced across your
