@@ -50,35 +50,41 @@ export function DeleteServiceDialog({
   }
   const isDatabase = service?.kind === 'database'
 
-  return (
+  // After a failed final backup the dialog becomes another question: delete anyway, knowing what
+  // is lost. The name was typed already, so it is not asked again.
+  return backupFailed ? (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={change}
+      icon={<TriangleAlert />}
+      title={`${service?.name} couldn't be backed up`}
+      description={
+        <>
+          Nothing was deleted, and earlier backups are kept.
+          <span className="mt-2 block font-medium text-danger">Deleting it now loses every change since its last backup.</span>
+        </>
+      }
+      confirmLabel="Delete Without Backup"
+      danger
+      loading={del.isPending}
+      onConfirm={() => service && del.mutate({ s: service, skipFinalBackup: true })}
+    >
+      <ErrorDetails text={backupFailed} />
+    </ConfirmDialog>
+  ) : (
     <ConfirmDialog
       open={open}
       onOpenChange={change}
       title={`Delete ${service?.name}?`}
-      description={
-        backupFailed
-          ? `${service?.name} couldn't be backed up first, so nothing was deleted. You can delete it without that final backup; earlier backups are kept.`
-          : isDatabase
-            ? 'A final backup is taken first. Large databases take a while.'
-            : 'Running deployments stop in every environment.'
-      }
-      confirmLabel={backupFailed ? 'Delete Without Backup' : 'Delete Service'}
+      description={isDatabase ? 'A final backup is taken first. Large databases take a while.' : 'Running deployments stop in every environment.'}
+      confirmLabel="Delete Service"
       confirmText={service?.name}
       danger
       loading={del.isPending}
-      onConfirm={() => service && del.mutate({ s: service, skipFinalBackup: backupFailed !== null })}
+      onConfirm={() => service && del.mutate({ s: service, skipFinalBackup: false })}
     >
-      {backupFailed && (
-        <>
-          <p className="flex items-center justify-center gap-1.5 text-[12.5px] font-medium text-danger" role="alert">
-            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-            No final backup: changes since the last backup are lost.
-          </p>
-          <ErrorDetails text={backupFailed} />
-        </>
-      )}
-      {del.error && !backupFailed && (
-        <p className="text-[12.5px] text-danger" role="alert">
+      {del.error && (
+        <p className="text-center text-[12.5px] text-danger" role="alert">
           {errorMessage(del.error)}
         </p>
       )}

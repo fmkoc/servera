@@ -79,29 +79,29 @@ export function DangerSection({ project, environmentId }: { project: Project; en
             deleteProject.reset()
           }
         }}
-        title={`Delete ${project.name}?`}
+        // After a failed final backup the dialog becomes another question, and the name typed
+        // already is not asked again.
+        icon={backupFailed ? <TriangleAlert /> : undefined}
+        title={backupFailed ? 'A database couldn\'t be backed up' : `Delete ${project.name}?`}
         description={
-          backupFailed
-            ? "A database couldn't be backed up first, so nothing was deleted. You can delete the project without that final backup; earlier backups are kept."
-            : 'Running databases are backed up first. This cannot be undone from the dashboard.'
+          backupFailed ? (
+            <>
+              Nothing was deleted, and earlier backups are kept.
+              <span className="mt-2 block font-medium text-danger">Deleting the project now loses every change since that database's last backup.</span>
+            </>
+          ) : (
+            'Running databases are backed up first. This cannot be undone from the dashboard.'
+          )
         }
         confirmLabel={backupFailed ? 'Delete Without Backup' : 'Delete Project'}
-        confirmText={project.name}
+        confirmText={backupFailed ? undefined : project.name}
         danger
         loading={deleteProject.isPending}
         onConfirm={() => deleteProject.mutate(backupFailed !== null)}
       >
-        {backupFailed && (
-          <>
-            <p className="flex items-center justify-center gap-1.5 text-[12.5px] font-medium text-danger" role="alert">
-              <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-              No final backup: changes since the last backup are lost.
-            </p>
-            <ErrorDetails text={backupFailed} />
-          </>
-        )}
+        {backupFailed && <ErrorDetails text={backupFailed} />}
         {deleteProject.error && !backupFailed && (
-          <p className="text-[12.5px] text-danger" role="alert">
+          <p className="text-center text-[12.5px] text-danger" role="alert">
             {errorMessage(deleteProject.error)}
           </p>
         )}
