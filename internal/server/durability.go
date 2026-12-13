@@ -544,6 +544,7 @@ func (s *Server) pointInTimeRestore(ctx context.Context, src Service, envID uuid
 	if err != nil {
 		return Service{}, err
 	}
+	s.announceService(ctx)
 	// Variables only in this environment: references to the source's slug are rewritten.
 	for k, v := range values {
 		values[k] = strings.ReplaceAll(v, "${{"+src.Slug+".", "${{"+nsv.Slug+".")

@@ -37,7 +37,7 @@ const (
 )
 
 type SourceConfig struct {
-	Type string `json:"type"` // repo | image
+	Type string `json:"type" enum:"repo,image,"` // repo | image; empty: no source yet
 	// Repo source.
 	Repo       string   `json:"repo,omitempty"`       // https clone URL or owner/name for GitHub
 	Branch     string   `json:"branch,omitempty"`     // default: repository default branch
@@ -56,7 +56,7 @@ const (
 )
 
 type BuildConfig struct {
-	Builder        string `json:"builder,omitempty"` // railpack (default) | dockerfile
+	Builder        string `json:"builder,omitempty" enum:"railpack,dockerfile,"` // railpack (default) | dockerfile
 	DockerfilePath string `json:"dockerfilePath,omitempty"`
 	BuildCommand   string `json:"buildCommand,omitempty"`
 }
@@ -72,11 +72,11 @@ type DeployConfig struct {
 	StartCommand       string    `json:"startCommand,omitempty"`
 	PreDeployCommand   string    `json:"preDeployCommand,omitempty"`
 	HealthcheckPath    string    `json:"healthcheckPath,omitempty"`
-	HealthcheckTimeout int       `json:"healthcheckTimeout,omitempty"` // seconds, default 300
-	RestartPolicy      string    `json:"restartPolicy,omitempty"`      // default on-failure
-	MaxRestarts        int       `json:"maxRestarts,omitempty"`        // for on-failure, default 10
-	Replicas           int       `json:"replicas,omitempty"`           // default 1
-	CronSchedule       string    `json:"cronSchedule,omitempty"`       // run as a cron job instead of a long-running service
+	HealthcheckTimeout int       `json:"healthcheckTimeout,omitempty"`                            // seconds, default 300
+	RestartPolicy      string    `json:"restartPolicy,omitempty" enum:"always,on-failure,never,"` // default on-failure
+	MaxRestarts        int       `json:"maxRestarts,omitempty"`                                   // for on-failure, default 10
+	Replicas           int       `json:"replicas,omitempty"`                                      // default 1
+	CronSchedule       string    `json:"cronSchedule,omitempty"`                                  // run as a cron job instead of a long-running service
 	Resources          Resources `json:"resources"`
 	DrainSeconds       int       `json:"drainSeconds,omitempty"` // grace period for the old deployment, default 10
 }

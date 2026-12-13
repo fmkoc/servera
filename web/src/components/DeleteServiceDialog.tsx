@@ -37,7 +37,7 @@ export function DeleteServiceDialog({
       change(false)
       toast.success(`${s.name} deleted`)
       onDeleted?.()
-      void qc.invalidateQueries({ queryKey: ['canvas', projectId] })
+      void qc.invalidateQueries({ queryKey: keys.projectCanvases(projectId) })
       void qc.invalidateQueries({ queryKey: keys.projects })
     },
   })

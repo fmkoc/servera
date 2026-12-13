@@ -35,6 +35,7 @@ Useful scripts:
 | `npm run build`     | Type-check (`tsc -b`) and build into `web/dist`      |
 | `npm run lint`      | ESLint (typescript-eslint, React hooks rules)        |
 | `npm run typecheck` | Type-check only                                      |
+| `npm run openapi`   | Write `src/lib/openapi.gen.ts` from the API document |
 | `npm run preview`   | Serve the built `dist/` locally                      |
 
 ## Production build
@@ -72,7 +73,8 @@ src/
     welcome/    the steps after the first run
   lib/
     api.ts      the only module that calls the API (typed functions + SSE URLs)
-    types.ts    JSON shapes of the API
+    types.ts    JSON shapes of the API: generated ones re-exported, the rest by hand
+    openapi.gen.ts  generated from docs/api/openapi.json by `make openapi`; not edited
     queries.ts  every query key, and the queries and mutations that more than one
                 feature area uses
     format.ts   dates, times, durations and sizes
@@ -82,7 +84,9 @@ src/
 ## Data and feedback
 
 - **Query keys come from `keys`** in `lib/queries.ts`, also for queries that live next to their
-  screen, so that every invalidation names the same key as the query it refreshes.
+  screen, so that every invalidation names the same key as the query it refreshes. ESLint reports
+  a key written in place (`eslint/noInlineQueryKey.js`), except in the files `eslint.config.js`
+  lists as not moved yet.
 - **A query or mutation lives next to the one screen that uses it.** Once a second feature area
   uses it, it moves to `lib/queries.ts`; cache updates go with it, and each screen adds its own
   effects with `mutate(input, { onSuccess })`.

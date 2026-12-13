@@ -2,7 +2,8 @@
 # Multi-node end-to-end test. Needs the dev stack plus node 2 (scripts/dev-node.sh up).
 #
 #   1. an HTTP service on node 2 is reachable through node 1's edge (mesh routing)
-#   2. a client on node 2 reaches Postgres on node 1 by its private name (proxy over the mesh)
+#   2. a client on node 2 reaches Postgres on node 1 by its private name (proxy over the mesh),
+#      and a new service's name resolves on both nodes from its creation, before anything runs
 #   3. a container of another project cannot reach that Postgres (isolation across nodes)
 #   4. Postgres moves to node 2 with its volume; its data survives (checksummed transfer)
 #   5. draining node 2 moves its stateless services back to node 1
@@ -100,6 +101,23 @@ CCT=$(container_of "$CLI" node2)
 for _ in $(seq 1 30); do dexec node2 exec "$CCT" sh -c 'psql "$DATABASE_URL" -tAc "select 1"' >/dev/null 2>&1 && break; sleep 1; done
 V=$(dexec node2 exec "$CCT" sh -c 'psql "$DATABASE_URL" -tAc "select v from moved"')
 [ "$V" = "survives the move" ] && ok "node 2 → postgres.servera.internal (node 1): '$V'" || fail "cross-node query failed: '$V'"
+
+step "2b. A new service's name resolves on both nodes as soon as it is created"
+# ADR 0028: every node where the environment has a network holds a service's address from the
+# moment the service exists. Nothing deploys these, so no node ever reports a container for them:
+# only the push on creation puts their names there at once. Without it they came with the next
+# full push, whatever caused it (the periodic one every 15 s, or another node's status changing):
+# three creations a few seconds apart all within 1.5 s would be a coincidence.
+look='for i in $(seq 1 15); do getent hosts "$1" >/dev/null && exit 0; sleep 0.1; done; exit 1'
+for i in 1 2 3; do
+  api POST "/projects/$PID/services" "{\"name\":\"later$i\",\"source\":{\"type\":\"image\",\"image\":\"traefik/whoami:latest\"}}" >/dev/null
+  docker exec "$CT" sh -c "$look" - "later$i.railway.internal" & on1=$!
+  dexec node2 exec "$CCT" sh -c "$look" - "later$i.railway.internal" & on2=$!
+  wait $on1 || fail "later$i.railway.internal did not resolve on node 1 within 1.5 s of its creation"
+  wait $on2 || fail "later$i.railway.internal did not resolve on node 2 within 1.5 s of its creation"
+  sleep 4
+done
+ok "three new services' names resolve on node 1 and node 2 within 1.5 s, with nothing deployed"
 
 step "3. Another project cannot reach that Postgres"
 NAME2="intruder $(date +%H%M%S)"

@@ -37,7 +37,8 @@ Services of an environment keep finding each other by their private names
 nodes, traffic goes through the WireGuard mesh. On every node, each service's address holder owns its
 names and forwards to its replicas wherever they run ([ADR 0028](../adr/0028-stable-service-addresses.md)),
 so moving a service to another node changes nothing for its clients: same name, same address. TCP
-and UDP both work across nodes.
+and UDP both work across nodes. A new service's name resolves on every node of its environment as
+soon as the service is created, before its first container starts, wherever that container runs.
 
 Projects stay isolated across nodes too: a node accepts mesh traffic into an environment's network only
 from the same environment on other nodes.

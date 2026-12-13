@@ -46,6 +46,11 @@ test: web/dist/index.html ## Run unit tests
 lint: web/dist/index.html ## Run go vet
 	go vet ./...
 
+.PHONY: openapi
+openapi: web/dist/index.html ## Rebuild docs/api/openapi.json and the dashboard's types from the declared routes
+	UPDATE_OPENAPI=1 go test -count=1 -run '^TestOpenAPI$$' ./internal/server/
+	cd web && npm run openapi
+
 .PHONY: build-cli
 build-cli: ## Build the servera CLI into bin/servera
 	CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=$(VERSION)" -o bin/servera ./cmd/servera

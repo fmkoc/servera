@@ -356,6 +356,10 @@ func (s *Server) createPlanned(ctx context.Context, p Project, pv *composePrevie
 		}
 		created[cs.Name] = sv
 	}
+	// Every service of the stack exists: each node where the environment has a network gets their
+	// addresses now, before any is queued to deploy (see announceService). An app and its database
+	// placed on different nodes then find each other by name at their first start.
+	s.announceService(ctx)
 
 	envs, err := s.store.ListEnvironments(ctx, p.ID)
 	if err != nil {

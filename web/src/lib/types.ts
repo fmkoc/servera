@@ -1,5 +1,9 @@
-// JSON shapes returned by the Servera control plane (/api/v1). Kept in sync with
-// internal/server/store.go, internal/model/config.go and internal/protocol/protocol.go.
+// JSON shapes returned by the Servera control plane (/api/v1). Those of the routes the OpenAPI
+// document describes are generated from it (openapi.gen.ts); the others are kept in sync by hand
+// with internal/server/store.go, internal/model/config.go and internal/protocol/protocol.go.
+import type { components } from './openapi.gen'
+
+type Schemas = components['schemas']
 
 export type UUID = string
 export type ISODate = string
@@ -157,167 +161,30 @@ export interface ProjectDetail {
   environments: Environment[]
 }
 
-export type ServiceKind = 'app' | 'database'
-
-export interface Service {
-  id: UUID
-  projectId: UUID
-  name: string
-  slug: string
-  kind: ServiceKind | string
-  template: string
-  icon: string
-  canvasX: number
-  canvasY: number
-  createdAt: ISODate
-  /** The database this service is the standby of (ADR 0032). */
-  standbyOf?: UUID
-}
+export type Service = Schemas['Service']
 
 // ---- service config (model.ServiceConfig) ----
 
-export type SourceType = 'repo' | 'image'
-export type Builder = 'railpack' | 'dockerfile'
-export type RestartPolicy = 'always' | 'on-failure' | 'never'
-
-export interface SourceConfig {
-  type: SourceType | ''
-  repo?: string
-  branch?: string
-  rootDir?: string
-  watchPaths?: string[]
-  autoDeploy: boolean
-  /** A push deploys once the commit's GitHub checks pass, and is skipped when one fails. */
-  waitForCI?: boolean
-  image?: string
-}
-
-export interface BuildConfig {
-  builder?: Builder | ''
-  dockerfilePath?: string
-  buildCommand?: string
-}
-
-export interface Resources {
-  cpus?: number
-  memoryMB?: number
-}
-
-export interface DeployConfig {
-  startCommand?: string
-  preDeployCommand?: string
-  healthcheckPath?: string
-  healthcheckTimeout?: number
-  restartPolicy?: RestartPolicy | ''
-  maxRestarts?: number
-  replicas?: number
-  cronSchedule?: string
-  resources: Resources
-  drainSeconds?: number
-}
-
-export interface NetworkingConfig {
-  port?: number
-  /** Extra private hostnames the service answers to, besides its slug (such as its Railway name). */
-  aliases?: string[]
-}
-
-export interface BackupConfig {
-  schedule?: string
-  retentionDays?: number
-  drillIntervalDays?: number
-  /** An app's volume: pause the app while it is copied (ADR 0035). */
-  pause?: boolean
-  /** Postgres point-in-time recovery (ADR 0047); unset is on. */
-  pitr?: boolean
-  /** How far back point-in-time recovery reaches, 1-30 days; unset is 7. */
-  pitrDays?: number
-}
-
-export interface DatabaseConfig {
-  extensions?: string[]
-}
-
-export interface ServiceConfig {
-  source: SourceConfig
-  build: BuildConfig
-  deploy: DeployConfig
-  networking: NetworkingConfig
-  backup: BackupConfig
-  database?: DatabaseConfig
-}
+export type SourceConfig = Schemas['SourceConfig']
+export type BuildConfig = Schemas['BuildConfig']
+export type Resources = Schemas['Resources']
+export type DeployConfig = Schemas['DeployConfig']
+export type SourceType = Exclude<SourceConfig['type'], ''>
+export type Builder = Exclude<NonNullable<BuildConfig['builder']>, ''>
+export type RestartPolicy = Exclude<NonNullable<DeployConfig['restartPolicy']>, ''>
+export type NetworkingConfig = Schemas['NetworkingConfig']
+export type BackupConfig = Schemas['BackupConfig']
+export type DatabaseConfig = Schemas['DatabaseConfig']
+export type ServiceConfig = Schemas['ServiceConfig']
 
 // ---- deployments ----
 
-export type DeploymentStatus =
-  | 'waiting'
-  | 'queued'
-  | 'building'
-  | 'deploying'
-  | 'active'
-  | 'failed'
-  | 'crashed'
-  | 'removed'
-  | 'cancelled'
-  | 'skipped'
+export type DeploymentStatus = Schemas['DeploymentStatus']
+export type DeploymentSource = Schemas['DeploymentSource']
+export type Deployment = Schemas['Deployment']
 
-export interface DeploymentSource {
-  repo?: string
-  branch?: string
-  commit?: string
-  message?: string
-  /** The commit's author, and their GitHub login when known (for the avatar). */
-  authorName?: string
-  authorLogin?: string
-  image?: string
-  /** The registry digest the image ran by (ADR 0029). */
-  digest?: string
-}
-
-export interface Deployment {
-  id: UUID
-  serviceId: UUID
-  environmentId: UUID
-  nodeId: UUID | null
-  /** The node of each replica when they are spread across servers (ADR 0031); absent: all on nodeId. */
-  replicaNodes?: UUID[]
-  status: DeploymentStatus
-  statusDetail: string
-  trigger: string
-  triggeredBy: UUID | null
-  config: ServiceConfig
-  source: DeploymentSource
-  image: string
-  createdAt: ISODate
-  updatedAt: ISODate
-  buildStartedAt: ISODate | null
-  buildFinishedAt: ISODate | null
-  /** When its deploy step began. */
-  startedAt: ISODate | null
-  finishedAt: ISODate | null
-  /** When it passed its healthcheck and took traffic (not recorded before migration 18). */
-  liveAt: ISODate | null
-}
-
-export type WorkloadState = 'starting' | 'healthy' | 'exited' | 'failed'
-
-export interface WorkloadStatus {
-  name: string
-  deploymentId: string
-  state: WorkloadState | string
-  detail?: string
-  exitCode?: number
-  restarts: number
-  oomKilled?: boolean
-  startedAt: ISODate
-  cpuPercent: number
-  memoryBytes: number
-}
-
-export interface DeploymentDetail {
-  deployment: Deployment
-  replicas: WorkloadStatus[] | null
-}
+export type WorkloadStatus = Schemas['WorkloadStatus']
+export type DeploymentDetail = Schemas['DeploymentDetail']
 
 // ---- variables, volumes, domains, backups ----
 

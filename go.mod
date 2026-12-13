@@ -27,6 +27,8 @@ require (
 	github.com/railwayapp/railpack v0.45.0
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/spf13/cobra v1.10.2
+	github.com/swaggest/jsonschema-go v0.3.78
+	github.com/swaggest/openapi-go v0.2.61
 	github.com/tonistiigi/fsutil v0.0.0-20261103125000-e075fd9305eb
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto v0.60.0
@@ -122,6 +124,7 @@ require (
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/stretchr/objx v0.8.0 // indirect
+	github.com/swaggest/refl v1.4.0 // indirect
 	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f // indirect
 	github.com/tidwall/pretty v1.3.0 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect

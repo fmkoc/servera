@@ -247,6 +247,7 @@ func (s *Server) mysqlPointInTimeRestore(ctx context.Context, src Service, envID
 	if err != nil {
 		return Service{}, err
 	}
+	s.announceService(ctx)
 	values := map[string]string{}
 	for _, v := range vars {
 		values[v.Key] = strings.ReplaceAll(v.Value, "${{"+src.Slug+".", "${{"+nsv.Slug+".")

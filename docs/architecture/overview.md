@@ -109,7 +109,8 @@ and ends as `skipped` when one fails or a newer push replaces it (guides/github.
   node, or on another through the mesh). Deploys, restarts, rebuilds and moves change only where it
   forwards, so a name never stops resolving and never changes address, whatever a client caches.
   While nothing runs (the moment a database restarts) a connection is refused at once and the
-  client's retry reaches the same address. `scripts/client-matrix-test.sh` checks this with
+  client's retry reaches the same address. Creating a service pushes every node its desired state,
+  so the holders exist, and the name resolves, before the first container starts on any node. `scripts/client-matrix-test.sh` checks this with
   long-running clients in Node, Bun, Python, Go and Java, and nginx.
 - The edge proxy and the agent join every environment network on their node to route and
   health-check. The proxy's admin API listens on a **unix socket**, never on a network, so
