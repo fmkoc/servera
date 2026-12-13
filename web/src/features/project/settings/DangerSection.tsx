@@ -6,6 +6,7 @@ import { DeleteServiceDialog } from '@/components/DeleteServiceDialog'
 import { ServiceIcon } from '@/components/ServiceIcon'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ErrorDetails } from '@/components/ui/ErrorDetails'
 import { api, errorMessage, finalBackupFailure } from '@/lib/api'
 import { keys, useCanvas } from '@/lib/queries'
 import type { CanvasService, Project } from '@/lib/types'
@@ -80,7 +81,7 @@ export function DangerSection({ project, environmentId }: { project: Project; en
         title={`Delete ${project.name}?`}
         description={
           backupFailed
-            ? 'A database could not be backed up first, so nothing was deleted. You can delete the project without that final backup; earlier backups are kept.'
+            ? "A database couldn't be backed up first, so nothing was deleted. You can delete the project without that final backup; earlier backups are kept."
             : 'Running databases are backed up first. This cannot be undone from the dashboard.'
         }
         confirmLabel={backupFailed ? 'Delete Without Backup' : 'Delete Project'}
@@ -89,11 +90,7 @@ export function DangerSection({ project, environmentId }: { project: Project; en
         loading={deleteProject.isPending}
         onConfirm={() => deleteProject.mutate(backupFailed !== null)}
       >
-        {backupFailed && (
-          <p className="rounded-[10px] bg-danger-soft/40 p-3 text-left text-[12.5px] [overflow-wrap:anywhere] text-danger" role="alert">
-            {backupFailed}
-          </p>
-        )}
+        {backupFailed && <ErrorDetails text={backupFailed} />}
         {deleteProject.error && !backupFailed && (
           <p className="text-[12.5px] text-danger" role="alert">
             {errorMessage(deleteProject.error)}

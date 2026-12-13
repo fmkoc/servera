@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ErrorDetails } from '@/components/ui/ErrorDetails'
 import { api, errorMessage, finalBackupFailure } from '@/lib/api'
 import { keys } from '@/lib/queries'
 import type { Service } from '@/lib/types'
@@ -55,7 +56,7 @@ export function DeleteServiceDialog({
       title={`Delete ${service?.name}?`}
       description={
         backupFailed
-          ? 'It could not be backed up first, so nothing was deleted. You can delete it without that final backup; earlier backups are kept.'
+          ? `${service?.name} couldn't be backed up first, so nothing was deleted. You can delete it without that final backup; earlier backups are kept.`
           : isDatabase
             ? 'A final backup is taken first. Large databases take a while.'
             : 'Running deployments stop in every environment.'
@@ -66,11 +67,7 @@ export function DeleteServiceDialog({
       loading={del.isPending}
       onConfirm={() => service && del.mutate({ s: service, skipFinalBackup: backupFailed !== null })}
     >
-      {backupFailed && (
-        <p className="rounded-[10px] bg-danger-soft/40 p-3 text-left text-[12.5px] [overflow-wrap:anywhere] text-danger" role="alert">
-          {backupFailed}
-        </p>
-      )}
+      {backupFailed && <ErrorDetails text={backupFailed} />}
       {del.error && !backupFailed && (
         <p className="text-[12.5px] text-danger" role="alert">
           {errorMessage(del.error)}
