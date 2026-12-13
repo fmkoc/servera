@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Servera API",
-    "description": "The routes described so far (ADR 0046). Each operation's x-servera-access is public or the least project role that may call it.",
+    "description": "The routes described so far (ADR 0046). Each operation's x-servera-access identifies public, signed-in or role-based access.",
     "version": "v1"
   },
   "servers": [
@@ -193,6 +193,49 @@
           }
         },
         "x-servera-access": "public"
+      }
+    },
+    "/projects/{projectID}/move": {
+      "post": {
+        "description": "Requires an admin role in both workspaces. Restricted tokens cannot move projects.",
+        "operationId": "moveProject",
+        "parameters": [
+          {
+            "name": "projectID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
       }
     },
     "/projects/{projectID}/services": {
@@ -4001,6 +4044,521 @@
         },
         "x-servera-access": "admin"
       }
+    },
+    "/workspaces": {
+      "post": {
+        "description": "Only an instance admin can create a workspace. Restricted tokens cannot create workspaces. The creator becomes the workspace owner.",
+        "operationId": "createWorkspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "signed-in"
+      }
+    },
+    "/workspaces/{workspaceID}": {
+      "delete": {
+        "description": "The workspace must be empty and the caller must belong to another workspace.",
+        "operationId": "deleteWorkspace",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "owner"
+      },
+      "patch": {
+        "description": "",
+        "operationId": "renameWorkspace",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameWorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
+      }
+    },
+    "/workspaces/{workspaceID}/github": {
+      "put": {
+        "description": "Replaces the accounts and Git connections the workspace may use.",
+        "operationId": "setWorkspaceGitHub",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkspaceGitHubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "instance-admin"
+      }
+    },
+    "/workspaces/{workspaceID}/invites": {
+      "post": {
+        "description": "Only an owner can invite another owner.",
+        "operationId": "createInvite",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateInviteResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "admin"
+      }
+    },
+    "/workspaces/{workspaceID}/invites/{inviteID}": {
+      "delete": {
+        "description": "",
+        "operationId": "revokeInvite",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "inviteID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
+      }
+    },
+    "/workspaces/{workspaceID}/logo": {
+      "get": {
+        "description": "",
+        "operationId": "workspaceLogo",
+        "parameters": [
+          {
+            "name": "v",
+            "in": "query",
+            "description": "Version used to cache the logo URL.",
+            "schema": {
+              "description": "Version used to cache the logo URL.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "viewer"
+      },
+      "put": {
+        "description": "Uploads a square PNG or JPEG, 16 to 1024 pixels per side and at most 256 KiB.",
+        "operationId": "setWorkspaceLogo",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
+      },
+      "delete": {
+        "description": "",
+        "operationId": "deleteWorkspaceLogo",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
+      }
+    },
+    "/workspaces/{workspaceID}/members": {
+      "get": {
+        "description": "Only workspace admins and owners receive pending invitations.",
+        "operationId": "listMembers",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceMembersResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "viewer"
+      }
+    },
+    "/workspaces/{workspaceID}/members/{userID}": {
+      "delete": {
+        "description": "Anyone can leave. Removing another member requires an admin, or an owner when the other member is an owner. The workspace must keep at least one owner.",
+        "operationId": "removeMember",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "viewer"
+      },
+      "patch": {
+        "description": "Only an owner can grant or remove the owner role. The workspace must keep at least one owner.",
+        "operationId": "setMemberRole",
+        "parameters": [
+          {
+            "name": "workspaceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMemberRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
+      }
     }
   },
   "components": {
@@ -4318,6 +4876,50 @@
         },
         "type": "object"
       },
+      "CreateInviteRequest": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "type": "object"
+      },
+      "CreateInviteResponse": {
+        "properties": {
+          "emailError": {
+            "type": "string"
+          },
+          "emailed": {
+            "type": "boolean"
+          },
+          "invite": {
+            "$ref": "#/components/schemas/Invite"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite",
+          "token",
+          "emailed"
+        ],
+        "type": "object"
+      },
       "CreateMonitorRequest": {
         "properties": {
           "comparison": {
@@ -4414,6 +5016,24 @@
         },
         "required": [
           "mountPath"
+        ],
+        "type": "object"
+      },
+      "CreateWorkspaceRequest": {
+        "properties": {
+          "github": {
+            "description": "GitHub logins, Git connection identifiers, @token, or *; defaults to no accounts.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -5532,6 +6152,50 @@
         ],
         "type": "object"
       },
+      "Invite": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invitedBy": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "workspaceId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "email",
+          "role",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "ListMonitorsResponse": {
         "properties": {
           "metrics": {
@@ -5574,6 +6238,41 @@
           "seconds",
           "state",
           "query"
+        ],
+        "type": "object"
+      },
+      "Member": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "name",
+          "email",
+          "role",
+          "joinedAt"
         ],
         "type": "object"
       },
@@ -5787,6 +6486,18 @@
           "lastCheckedAt",
           "stateChangedAt",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "MoveProjectRequest": {
+        "properties": {
+          "workspaceId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
         ],
         "type": "object"
       },
@@ -7039,6 +7750,17 @@
         ],
         "type": "object"
       },
+      "RenameWorkspaceRequest": {
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ResetBucketCredentialsResponse": {
         "properties": {
           "accessKeyId": {
@@ -7473,6 +8195,23 @@
         ],
         "type": "object"
       },
+      "SetMemberRoleRequest": {
+        "properties": {
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
       "SetTakeoverRequest": {
         "properties": {
           "automatic": {
@@ -7482,6 +8221,18 @@
         "required": [
           "automatic"
         ],
+        "type": "object"
+      },
+      "SetWorkspaceGitHubRequest": {
+        "properties": {
+          "accounts": {
+            "description": "GitHub logins, Git connection identifiers, @token, or *; defaults to no accounts.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "SourceConfig": {
@@ -7978,6 +8729,59 @@
           "startedAt",
           "cpuPercent",
           "memoryBytes"
+        ],
+        "type": "object"
+      },
+      "Workspace": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "type": "object"
+      },
+      "WorkspaceMembersResponse": {
+        "properties": {
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/Invite"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "invites"
         ],
         "type": "object"
       }

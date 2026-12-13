@@ -135,18 +135,12 @@ func (s *Server) githubWorkspace(r *http.Request) (uuid.UUID, error) {
 
 // setWorkspaceGitHub sets the accounts a workspace may use: the installation's administrator only.
 func (s *Server) setWorkspaceGitHub(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuidParam(r, "workspaceID")
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Accounts []string `json:"accounts"`
-	}
+	var in setWorkspaceGitHubRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

@@ -19,6 +19,8 @@ How to write an entry:
   to a fresh Postgres database, without starting the development stack.
 - **Download the API reference** from `/api/v1/openapi.json` on your installation. It matches
   the version you run and covers services, deployments and database operations.
+- **Workspace management in the API reference.** Look up how to manage members, invitations, logos
+  and Git access, and move projects between workspaces in `/api/v1/openapi.json`.
 - **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
   HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 - **Actual Budget template.** Personal budgeting with envelope budgets, synced across your

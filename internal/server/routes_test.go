@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -106,7 +107,6 @@ var routesNotDescribedYet = []string{
 	"POST /projects/{projectID}/migration/finish",
 	"POST /projects/{projectID}/migration/move-back",
 	"DELETE /projects/{projectID}/migration/token",
-	"POST /projects/{projectID}/move",
 	"GET /projects/{projectID}/observability",
 	"GET /projects/{projectID}/observability/http-logs",
 	"GET /projects/{projectID}/observability/usage",
@@ -158,18 +158,6 @@ var routesNotDescribedYet = []string{
 	"PATCH /webhooks/{webhookID}",
 	"GET /webhooks/{webhookID}/deliveries",
 	"POST /webhooks/{webhookID}/test",
-	"POST /workspaces",
-	"DELETE /workspaces/{workspaceID}",
-	"PATCH /workspaces/{workspaceID}",
-	"PUT /workspaces/{workspaceID}/github",
-	"POST /workspaces/{workspaceID}/invites",
-	"DELETE /workspaces/{workspaceID}/invites/{inviteID}",
-	"DELETE /workspaces/{workspaceID}/logo",
-	"GET /workspaces/{workspaceID}/logo",
-	"PUT /workspaces/{workspaceID}/logo",
-	"GET /workspaces/{workspaceID}/members",
-	"DELETE /workspaces/{workspaceID}/members/{userID}",
-	"PATCH /workspaces/{workspaceID}/members/{userID}",
 }
 
 // TestRoutesDescribed walks the router: every route under /api/v1 is declared and mounted from
@@ -184,7 +172,16 @@ func TestRoutesDescribed(t *testing.T) {
 	}
 	declared := map[string]bool{}
 	for _, rt := range declaredRoutes {
-		declared[rt.Method+" "+rt.Path] = true
+		key := rt.Method + " " + rt.Path
+		if declared[key] {
+			t.Errorf("duplicate route %s", key)
+		}
+		switch rt.Access {
+		case accessPublic, accessSignedIn, accessInstanceAdmin, accessViewer, accessMember, accessAdmin, accessOwner:
+		default:
+			t.Errorf("unknown access %q for %s", rt.Access, key)
+		}
+		declared[key] = true
 	}
 	mounted := map[string]bool{}
 	err := chi.Walk((&Server{}).routes().(chi.Routes), func(method, pattern string, h http.Handler, _ ...func(http.Handler) http.Handler) error {
@@ -238,7 +235,7 @@ func TestDeclaredRoutesMatch(t *testing.T) {
 	}
 }
 
-// Every declared project route must still pass through requireAuth.
+// Every non-public declared route must still pass through requireAuth.
 func TestDeclaredRoutesRequireAuth(t *testing.T) {
 	mux := (&Server{}).routes()
 	for _, rt := range declaredRoutes {
@@ -260,7 +257,7 @@ func TestDeclaredRoutesRequireAuth(t *testing.T) {
 func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 	loaders := map[string]bool{
 		"serviceCtx": true, "projectFromURL": true, "deploymentFromURL": true,
-		"dbTarget": true, "standbyTarget": true,
+		"dbTarget": true, "standbyTarget": true, "actorRole": true, "workspaceFromURL": true,
 	}
 	bodies := map[string]*ast.BlockStmt{}
 	files, _ := filepath.Glob("*.go")
@@ -284,7 +281,7 @@ func TestDeclaredHandlersTakeTheirRole(t *testing.T) {
 		}
 	}
 	for _, rt := range declaredRoutes {
-		if rt.Access == accessPublic {
+		if rt.Access == accessPublic || rt.Access == accessSignedIn || rt.Access == accessInstanceAdmin {
 			continue
 		}
 		name := handlerName(rt.Handler)
@@ -323,4 +320,27 @@ func isServer(recv ast.Expr) bool {
 func isIdent(e ast.Expr, name string) bool {
 	id, ok := e.(*ast.Ident)
 	return ok && id.Name == name
+}
+
+// A restricted token with the admin project role cannot set a workspace's Git access.
+func TestWorkspaceGitHubRejectsRestrictedTokens(t *testing.T) {
+	const path = "/workspaces/{workspaceID}/github"
+	for _, rt := range declaredRoutes {
+		if rt.Method != http.MethodPut || rt.Path != path {
+			continue
+		}
+		rt.Handler = func(*Server, http.ResponseWriter, *http.Request) {
+			t.Error("a restricted token reached the handler")
+		}
+		req := httptest.NewRequest(http.MethodPut, path, nil)
+		caller := &Principal{Kind: "token", Scope: &TokenScope{Role: "admin"}}
+		req = req.WithContext(context.WithValue(req.Context(), userKey, caller))
+		rec := httptest.NewRecorder()
+		declaredHandler{&Server{}, rt}.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("PUT %s returned %d, want 403", path, rec.Code)
+		}
+		return
+	}
+	t.Fatalf("PUT %s is missing from declaredRoutes", path)
 }

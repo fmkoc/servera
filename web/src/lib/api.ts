@@ -6,8 +6,6 @@ import type {
   AccountSecurity,
   GitConnection,
   Invitation,
-  Invite,
-  Member,
   Role,
   Workspace,
   PreviewSettings,
@@ -243,19 +241,23 @@ export const api = {
   projects: () => request<ProjectListItem[]>('GET', '/projects'),
   createProject: (input: { name: string; description?: string; workspaceId?: UUID }) =>
     request<{ project: Project; environment: Environment }>('POST', '/projects', { body: input }),
-  moveProject: (id: UUID, workspaceId: UUID) => request<void>('POST', `/projects/${id}/move`, { body: { workspaceId } }),
+  moveProject: (id: UUID, workspaceId: UUID) =>
+    request<void>('POST', `/projects/${id}/move`, { body: { workspaceId } satisfies Schemas['MoveProjectRequest'] }),
   // workspaces (ADR 0042)
-  createWorkspace: (name: string, github: string[] = []) => request<Workspace>('POST', '/workspaces', { body: { name, github } }),
-  renameWorkspace: (id: UUID, name: string) => request<void>('PATCH', `/workspaces/${id}`, { body: { name } }),
+  createWorkspace: (name: string, github: string[] = []) =>
+    request<Workspace>('POST', '/workspaces', { body: { name, github } satisfies Schemas['CreateWorkspaceRequest'] }),
+  renameWorkspace: (id: UUID, name: string) =>
+    request<void>('PATCH', `/workspaces/${id}`, { body: { name } satisfies Schemas['RenameWorkspaceRequest'] }),
   deleteWorkspace: (id: UUID) => request<void>('DELETE', `/workspaces/${id}`),
   setWorkspaceLogo: (id: UUID, png: Blob) => request<void>('PUT', `/workspaces/${id}/logo`, { blob: png }),
   deleteWorkspaceLogo: (id: UUID) => request<void>('DELETE', `/workspaces/${id}/logo`),
   // members and invitations (ADR 0043)
-  members: (id: UUID) => request<{ members: Member[]; invites: Invite[] }>('GET', `/workspaces/${id}/members`),
-  setMemberRole: (id: UUID, userId: UUID, role: Role) => request<void>('PATCH', `/workspaces/${id}/members/${userId}`, { body: { role } }),
+  members: (id: UUID) => request<Schemas['WorkspaceMembersResponse']>('GET', `/workspaces/${id}/members`),
+  setMemberRole: (id: UUID, userId: UUID, role: Role) =>
+    request<void>('PATCH', `/workspaces/${id}/members/${userId}`, { body: { role } satisfies Schemas['SetMemberRoleRequest'] }),
   removeMember: (id: UUID, userId: UUID) => request<void>('DELETE', `/workspaces/${id}/members/${userId}`),
   createInvite: (id: UUID, email: string, role: Role) =>
-    request<{ invite: Invite; token: string; emailed: boolean; emailError?: string }>('POST', `/workspaces/${id}/invites`, { body: { email, role } }),
+    request<Schemas['CreateInviteResponse']>('POST', `/workspaces/${id}/invites`, { body: { email, role } satisfies Schemas['CreateInviteRequest'] }),
   revokeInvite: (id: UUID, inviteId: UUID) => request<void>('DELETE', `/workspaces/${id}/invites/${inviteId}`),
   invitation: (token: string) => request<Invitation>('GET', `/invites/${encodeURIComponent(token)}`),
   acceptInvitation: (token: string, input?: { name: string; password: string }) =>
@@ -526,7 +528,8 @@ export const api = {
   createGitConnection: (input: { kind: 'gitlab' | 'gitea'; baseUrl: string; token: string; workspaces: UUID[] }) =>
     request<GitConnection>('POST', '/git/connections', { body: input }),
   deleteGitConnection: (id: UUID) => request<void>('DELETE', `/git/connections/${id}`),
-  setWorkspaceGitHub: (id: UUID, accounts: string[]) => request<void>('PUT', `/workspaces/${id}/github`, { body: { accounts } }),
+  setWorkspaceGitHub: (id: UUID, accounts: string[]) =>
+    request<void>('PUT', `/workspaces/${id}/github`, { body: { accounts } satisfies Schemas['SetWorkspaceGitHubRequest'] }),
   stacks: () => request<Stack[]>('GET', '/stacks'),
   createStack: (projectId: UUID, key: string) => request<Service[]>('POST', `/projects/${projectId}/stacks/${key}`),
   composePreview: (input: ComposeRequest) => request<ComposePreview>('POST', '/compose/preview', { body: input }),

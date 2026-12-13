@@ -19,36 +19,15 @@ export interface User {
   admin: boolean
 }
 
-export interface Workspace {
-  id: UUID
-  name: string
-  slug: string
-  role?: string
-  /** Its logo's address, when it has one (ADR 0042). */
-  logo?: string
-}
+export type Workspace = Schemas['Workspace']
 
-export type Role = 'owner' | 'admin' | 'member' | 'viewer'
+export type Role = Member['role']
 
 /** A member of a workspace (ADR 0043). */
-export interface Member {
-  userId: UUID
-  name: string
-  email: string
-  role: Role
-  joinedAt: ISODate
-}
+export type Member = Schemas['Member']
 
 /** A pending invitation to a workspace. */
-export interface Invite {
-  id: UUID
-  workspaceId: UUID
-  email: string
-  role: Role
-  invitedBy?: string
-  createdAt: ISODate
-  expiresAt: ISODate
-}
+export type Invite = Schemas['Invite']
 
 /** What the invitation page shows before anyone signs in. */
 export interface Invitation {
