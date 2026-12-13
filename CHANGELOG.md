@@ -15,6 +15,8 @@ How to write an entry:
 
 ### Added
 
+- **Download the API reference** from `/api/v1/openapi.json` on your installation. It matches
+  the version you run and covers services, deployments and database operations.
 - **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
   HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 - **Actual Budget template.** Personal budgeting with envelope budgets, synced across your
