@@ -7,7 +7,7 @@ import { Markdown } from '@/components/ui/Markdown'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { relativeTime } from '@/lib/format'
+import { formatDate, relativeTime } from '@/lib/format'
 import { useFlash } from '@/lib/motion'
 import { UpgradePanel } from './UpgradePanel'
 import { keys, useNodes, versionQuery } from '@/lib/queries'
@@ -25,7 +25,7 @@ export function UpdatesSection() {
   const [checked, flashChecked] = useFlash()
   const check = useMutation({
     mutationFn: api.checkVersion,
-    meta: { silent: true },
+    meta: { silent: true }, // Update check errors are shown in this card.
     onSuccess: (fresh) => {
       qc.setQueryData(keys.version, fresh)
       flashChecked()
@@ -44,7 +44,7 @@ export function UpdatesSection() {
       ? 'Update checks are off for this installation (SERVERA_UPDATE_CHECK=off).'
       : 'A development build: there is no release to compare it with.'
   } else if (v.updateAvailable && latest) {
-    status = `Servera ${latest.version} is available, released ${new Date(latest.publishedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}.`
+    status = `Servera ${latest.version} is available, released ${formatDate(latest.publishedAt, { dateStyle: 'medium' })}.`
   } else if (v.checkedAt) {
     status = `Up to date. Checked ${relativeTime(v.checkedAt)}.`
   } else {

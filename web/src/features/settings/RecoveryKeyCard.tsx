@@ -7,6 +7,7 @@ import { DoneButton } from '@/components/ui/DoneButton'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { api, errorMessage } from '@/lib/api'
 import { useFlash } from '@/lib/motion'
+import { keys } from '@/lib/queries'
 
 function download(text: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
@@ -22,7 +23,7 @@ export function RecoveryKeyCard() {
   const [revealed, setRevealed] = useState(false)
   const [downloaded, flashDownloaded] = useFlash()
   const key = useQuery({
-    queryKey: ['settings', 'recovery-key'],
+    queryKey: keys.recoveryKey,
     queryFn: api.recoveryKey,
     enabled: revealed,
     staleTime: Infinity,

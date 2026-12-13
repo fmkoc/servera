@@ -13,6 +13,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useFlash, useFresh, withViewTransition } from '@/lib/motion'
 import { relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { NotificationSettings } from '@/lib/types'
 
 const KINDS = [
@@ -40,9 +41,8 @@ const PLATFORM_LABELS: Record<string, string> = {
 /** Installation-wide notification channels, SMTP and active platform alerts (owners). */
 export function NotificationsSection() {
   const qc = useQueryClient()
-  const key = ['settings', 'notifications']
-  const data = useQuery({ queryKey: key, queryFn: api.notifications, refetchInterval: 60_000 })
-  const refresh = () => void qc.invalidateQueries({ queryKey: key })
+  const data = useQuery({ queryKey: keys.notifications, queryFn: api.notifications, refetchInterval: 60_000 })
+  const refresh = () => void qc.invalidateQueries({ queryKey: keys.notifications })
   const [kind, setKind] = useState<string>('slack')
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -53,6 +53,7 @@ export function NotificationsSection() {
   const [secret, setSecret] = useState<string | null>(null)
 
   const create = useMutation({
+    meta: { silent: true }, // The channel form shows creation errors.
     mutationFn: () =>
       api.createNotificationChannel({
         kind,
@@ -80,7 +81,7 @@ export function NotificationsSection() {
     // The row leaves in place (a view transition) before the list is fetched again.
     onSuccess: (_r, id) => {
       withViewTransition(() =>
-        qc.setQueryData<NotificationSettings>(key, (d) => (d ? { ...d, channels: d.channels.filter((c) => c.id !== id) } : d)),
+        qc.setQueryData<NotificationSettings>(keys.notifications, (d) => (d ? { ...d, channels: d.channels.filter((c) => c.id !== id) } : d)),
       )
       refresh()
     },
@@ -263,6 +264,7 @@ function SmtpForm({ smtp, onSaved }: { smtp: NotificationSettings['smtp']; onSav
   })
   const [saved, flash] = useFlash()
   const save = useMutation({
+    meta: { silent: true }, // The email server form shows save errors.
     mutationFn: () => api.putSMTP({ ...form, port: Number(form.port) }),
     onSuccess: () => {
       flash()

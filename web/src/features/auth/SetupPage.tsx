@@ -27,7 +27,7 @@ export function SetupPage() {
   const [touched, setTouched] = useState(false)
   const setup = useMutation({
     mutationFn: api.setup,
-    meta: { silent: true },
+    meta: { silent: true }, // The setup form shows the failure.
     onSuccess: async () => {
       qc.clear()
       qc.setQueryData(keys.setup, { needsSetup: false })

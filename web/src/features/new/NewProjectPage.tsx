@@ -26,6 +26,7 @@ import { ServiceIcon } from '@/components/ServiceIcon'
 import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
+import { copyText } from '@/lib/clipboard'
 import { paletteFilter } from '@/lib/paletteFilter'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
@@ -240,7 +241,7 @@ function RootView({
               forceMount
               icon={<Bot className="size-4" />}
               onSelect={() => {
-                void navigator.clipboard.writeText(agentPrompt(window.location.origin, q)).then(() => {
+                void copyText(agentPrompt(window.location.origin, q), () => {
                   setCopied(true)
                   toast.success('Prompt copied: paste it into your AI agent', {
                     action: { label: 'Set up an agent', onClick: () => (window.location.href = '/agents') },

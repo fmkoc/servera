@@ -25,28 +25,6 @@ export const levelColor: Record<LogLevel, string> = {
 
 export const levelLabel: Record<LogLevel, string> = { error: 'Error', warn: 'Warning', info: 'Info', debug: 'Debug' }
 
-/** "GMT+1" for the browser's zone. */
-export function zoneLabel(d = new Date()) {
-  const off = -d.getTimezoneOffset()
-  const h = Math.trunc(off / 60)
-  const m = Math.abs(off % 60)
-  return `GMT${off >= 0 ? '+' : '-'}${Math.abs(h)}${m ? `:${String(m).padStart(2, '0')}` : ''}`
-}
-
-const pad = (n: number, w = 2) => String(n).padStart(w, '0')
-
-/** 2026-12-08 09:41:24, in local time. */
-export function stamp(iso: string, ms = false) {
-  const d = new Date(iso)
-  const s = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-  return ms ? `${s}.${pad(d.getMilliseconds(), 3)}` : s
-}
-
-/** A value for a datetime-local input. */
-export function toLocalInput(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 export function asJSON(l: LogRecord, meta?: { projectId: string; environmentId: string }) {
   return {
     timestamp: l.ts,

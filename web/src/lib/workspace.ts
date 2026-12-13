@@ -1,8 +1,6 @@
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { api } from './api'
-import { meQuery } from './queries'
-import { useProject } from './queries'
+import { githubReposQuery, meQuery, useProject } from './queries'
 import type { UUID, Workspace } from './types'
 
 /**
@@ -56,18 +54,6 @@ export function useIsProjectAdmin(projectId: UUID): boolean {
   const { workspaces } = useWorkspace()
   const role = workspaces.find((w) => w.id === project.data?.project.workspaceId)?.role
   return role === 'owner' || role === 'admin'
-}
-
-/** The repositories of the GitHub accounts the current workspace may use (ADR 0042). */
-export function githubReposQuery(workspace: UUID | undefined) {
-  return queryOptions({
-    queryKey: ['github', 'repos', workspace ?? ''],
-    queryFn: () => api.githubRepos(workspace as UUID),
-    enabled: !!workspace,
-    staleTime: 60_000,
-    retry: false,
-    meta: { silent: true },
-  })
 }
 
 export function useGitHubRepos() {

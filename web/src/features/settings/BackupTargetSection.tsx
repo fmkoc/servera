@@ -100,7 +100,7 @@ function TargetForm({ current }: { current: BackupTarget | null }) {
   const [saved, flashSaved] = useFlash(2400)
   const save = useMutation({
     mutationFn: api.putBackupTarget,
-    meta: { silent: true },
+    meta: { silent: true }, // The backup target form shows save errors.
     onSuccess: (state) => {
       withViewTransition(() => qc.setQueryData(keys.backupTarget, state))
       flashSaved()

@@ -93,6 +93,9 @@ pull request.
   them from the named sets there (`inProgressStatuses()`, `runningStatuses()`, …): a query passes its
   set as `status = ANY($n)`, or writes it in with `sqlIn` where a generic plan would differ. A new
   status gets a row in the table in `internal/server/deploymentstatus_test.go`, which decides its sets.
+- **Dashboard query keys** come from `keys` in `web/src/lib/queries.ts`. ESLint checks the
+  entire dashboard. See [Data and feedback](web/README.md#data-and-feedback) for shared queries,
+  mutation errors, date formatting and copying.
 - **UI** follows [the experience design](docs/design/experience.md): check every state (empty,
   loading, error, long content, both themes) before calling a screen done.
 

@@ -35,6 +35,9 @@ How to write an entry:
   stays open, you can read the error without closing it.
 - Log dates, certificate expiry dates and database support dates use the same day-first
   format as the rest of the dashboard.
+- Failed actions in Settings, Compose import, Observability and volume panels show one error.
+  Log ranges and chart tooltips use day-first dates and a 24-hour clock. Release dates are
+  day-first too. Copy controls report when the browser blocks clipboard access.
 - **Turning automatic takeover off, removing a standby or promoting it is no longer refused with
   "a takeover of this database is under way"** when no takeover runs. Servera reads each
   database's takeover state every two seconds; a change that arrived during that read was refused.

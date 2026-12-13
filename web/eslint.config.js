@@ -26,25 +26,4 @@ export default tseslint.config(
       'servera/no-arbitrary-size': 'error',
     },
   },
-  {
-    // Files whose query keys have not moved to `keys` yet (#66). Each area's pull request takes its
-    // files off this list; the rule then holds for them, and for every new file.
-    files: [
-      'src/features/auth/CliLoginPage.tsx',
-      'src/features/auth/InvitePage.tsx',
-      'src/features/compose/ComposeImportPage.tsx',
-      'src/features/logs/LogsPage.tsx',
-      'src/features/observability/ObservabilityPage.tsx',
-      'src/features/observability/blocks.tsx',
-      'src/features/settings/AccountSection.tsx',
-      'src/features/settings/ControlPlaneBackupsCard.tsx',
-      'src/features/settings/MembersSection.tsx',
-      'src/features/settings/NotificationsSection.tsx',
-      'src/features/settings/RecoveryKeyCard.tsx',
-      'src/features/settings/UpgradePanel.tsx',
-      'src/features/volume/VolumePanel.tsx',
-      'src/lib/workspace.ts',
-    ],
-    rules: { 'servera/no-inline-query-key': 'off' },
-  },
 )

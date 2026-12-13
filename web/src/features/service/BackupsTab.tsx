@@ -13,7 +13,7 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
 import { describeSchedule, lossIfServerLost } from '@/lib/backupSchedule'
 import { absoluteTime, bytes, relativeTime } from '@/lib/format'
-import { finishedBackup, keys, useBackups, useRecovery, type BackupWatch } from '@/lib/queries'
+import { finishedBackup, keys, useBackups, useCreateBackup, useRecovery, useRestoreBackup, type BackupWatch } from '@/lib/queries'
 import { engineInfo } from '@/lib/serviceKind'
 import { backupStatusInfo } from '@/lib/status'
 import type { Backup } from '@/lib/types'
@@ -48,8 +48,8 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
   const recovery = useRecovery(service.id, envId)
   const qc = useQueryClient()
   const [restoreTarget, setRestoreTarget] = useState<Backup | null>(null)
-  const refresh = () => void qc.invalidateQueries({ queryKey: keys.backups(service.id, envId) })
   const announced = useRef(new Set<string>())
+  const refresh = () => void qc.invalidateQueries({ queryKey: keys.backups(service.id, envId) })
 
   useEffect(() => {
     if (!done || announced.current.has(done.id)) return
@@ -60,23 +60,19 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
     void qc.invalidateQueries({ queryKey: keys.recovery(service.id, envId) })
   }, [done, qc, service.id, envId])
 
-  const create = useMutation({
-    mutationFn: (kind: 'logical' | 'base') =>
-      kind === 'base' ? api.createBaseBackup(service.id, envId) : api.createBackup(service.id, envId),
-    onSuccess: (_res, kind) => {
+  const create = useCreateBackup(service.id, envId)
+  const restore = useRestoreBackup(service.id, envId)
+  const createBackup = (kind: 'logical' | 'base') => create.mutate(kind, {
+    onSuccess: () => {
       setRequested({ since: Date.now(), kind })
       toast.message(kind === 'base' ? 'Taking a restore point' : 'Backup started')
-      refresh()
     },
   })
-  const restore = useMutation({
-    mutationFn: (b: Backup) => api.restoreBackup(b.id),
+  const restoreBackup = (id: string) => restore.mutate(id, {
     onSuccess: () => {
       setRestoreTarget(null)
       toast.success('Backup restored')
-      refresh()
     },
-    onError: refresh,
   })
   const busy = (kind: 'logical' | 'base') =>
     (create.isPending && create.variables === kind) || (requested?.kind === kind && !done)
@@ -97,7 +93,7 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
           recoveryError={recovery.error}
           latestBase={latestBase}
           takingRestorePoint={busy('base')}
-          onTakeRestorePoint={() => create.mutate('base')}
+          onTakeRestorePoint={() => createBackup('base')}
         />
       )}
 
@@ -128,7 +124,7 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
               )}
             </p>
           </div>
-          <Button variant="primary" icon={<Archive className="size-3.5" />} loading={busy('logical')} onClick={() => create.mutate('logical')}>
+          <Button variant="primary" icon={<Archive className="size-3.5" />} loading={busy('logical')} onClick={() => createBackup('logical')}>
             Back Up Now
           </Button>
         </div>
@@ -189,7 +185,7 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
         }
         confirmLabel="Restore Backup"
         loading={restore.isPending}
-        onConfirm={() => restoreTarget && restore.mutate(restoreTarget)}
+        onConfirm={() => restoreTarget && restoreBackup(restoreTarget.id)}
       />
     </div>
   )

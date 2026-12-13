@@ -2,21 +2,35 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isApiError } from './api'
 import { withViewTransition } from './motion'
-import type { APIToken, Backup, Canvas, DBFilter, Service, ServiceConfig, UUID, VariablesPatch } from './types'
+import type { APIToken, Backup, Canvas, ComposeRequest, DBFilter, ObsMetric, Service, ServiceConfig, UUID, VariablesPatch } from './types'
 
 const serviceScopedKey = (id: UUID, envId: UUID) => ['service', id, envId] as const
 const databaseKey = (id: UUID, envId: UUID) => [...serviceScopedKey(id, envId), 'db'] as const
 const projectKey = (id: UUID) => ['project', id] as const
 const migrationKey = (projectId: UUID) => [...projectKey(projectId), 'migration'] as const
+const invitationKey = (token: string) => ['invitation', token] as const
+
+type LogOptions = Parameters<typeof api.logs>[2]
+type HTTPLogOptions = Parameters<typeof api.observabilityHTTPLogs>[2]
 
 // Invalidating a prefix reaches every key that starts with it, for example every canvas of a project.
 export const keys = {
   setup: ['setup'] as const,
   me: ['me'] as const,
+  invitation: invitationKey,
+  invitationMe: (token: string) => [...invitationKey(token), 'me'] as const,
+  cliLogin: (code: string) => ['cli-login', code] as const,
+  accountSecurity: ['account', 'security'] as const,
   version: ['system', 'version'] as const,
+  upgrade: ['system', 'upgrade'] as const,
+  controlPlaneBackups: ['settings', 'control-plane-backups'] as const,
+  notifications: ['settings', 'notifications'] as const,
+  recoveryKey: ['settings', 'recovery-key'] as const,
+  members: (workspaceId: UUID) => ['workspace', workspaceId, 'members'] as const,
   cloudflare: ['settings', 'cloudflare'] as const,
   github: ['settings', 'github'] as const,
   gitConnections: ['settings', 'git', 'connections'] as const,
+  githubRepos: (workspaceId: UUID | undefined) => ['github', 'repos', workspaceId ?? ''] as const,
   githubBranches: (repo: string, workspaceId: UUID) => ['github', 'branches', repo, workspaceId] as const,
   checklist: ['setup', 'checklist'] as const,
   templates: ['templates'] as const,
@@ -36,6 +50,18 @@ export const keys = {
   webhookDeliveries: (id: UUID | undefined) => ['webhook-deliveries', id] as const,
   imageUpdates: (projectId: UUID, envId: UUID) => ['image-updates', projectId, envId] as const,
   sharedVariables: (projectId: UUID, envId: UUID) => ['shared-variables', projectId, envId] as const,
+  composePreview: (projectId: UUID | undefined, request: ComposeRequest) => ['compose-preview', projectId, request] as const,
+  dashboard: (projectId: UUID, envId: UUID | undefined) => ['dashboard', projectId, envId] as const,
+  observability: (projectId: UUID, envId: UUID, metric: ObsMetric, since: string, services?: UUID[]) =>
+    ['observability', projectId, envId, metric, since, services?.join(',') ?? ''] as const,
+  environmentUsage: (projectId: UUID, envId: UUID, since: string) =>
+    ['observability-usage', projectId, envId, since] as const,
+  observabilityHTTPLogs: (projectId: UUID, envId: UUID, options: HTTPLogOptions) =>
+    ['observability-http-logs', projectId, envId, options] as const,
+  logAttributes: (projectId: UUID, envId: UUID | undefined) => ['log-attributes', projectId, envId] as const,
+  logHistogram: (projectId: UUID, envId: UUID | undefined, q: string, from: string, until?: string) =>
+    ['log-histogram', projectId, envId, q, from, until] as const,
+  logs: (projectId: UUID, envId: UUID, options: LogOptions) => ['logs', projectId, envId, options] as const,
   allReferences: ['references'] as const,
   references: (projectId: UUID, envId: UUID) => ['references', projectId, envId] as const,
   allServices: ['service'] as const,
@@ -92,6 +118,29 @@ export const stacksQuery = queryOptions({ queryKey: keys.stacks, queryFn: api.st
 export const githubQuery = queryOptions({ queryKey: keys.github, queryFn: api.github })
 export const gitConnectionsQuery = queryOptions({ queryKey: keys.gitConnections, queryFn: api.gitConnections })
 export const cloudflareQuery = queryOptions({ queryKey: keys.cloudflare, queryFn: api.cloudflare })
+
+/** The repositories of the GitHub accounts the workspace may use (ADR 0042). */
+export function githubReposQuery(workspaceId: UUID | undefined) {
+  return queryOptions({
+    queryKey: keys.githubRepos(workspaceId),
+    queryFn: () => api.githubRepos(workspaceId as UUID),
+    enabled: !!workspaceId,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export const observabilityQuery = (projectId: UUID, envId: UUID, metric: ObsMetric, since: string, services?: UUID[]) =>
+  queryOptions({
+    queryKey: keys.observability(projectId, envId, metric, since, services),
+    queryFn: () => api.observability(projectId, envId, metric, since, services),
+  })
+
+export const logsQuery = (projectId: UUID, envId: UUID, options: LogOptions) =>
+  queryOptions({
+    queryKey: keys.logs(projectId, envId, options),
+    queryFn: () => api.logs(projectId, envId, options),
+  })
 
 export const dbTablesQuery = (id: UUID, envId: UUID) =>
   queryOptions({ queryKey: keys.dbTables(id, envId), queryFn: () => api.dbTables(id, envId) })
@@ -221,6 +270,23 @@ export const useBackupTarget = () =>
   useQuery({ queryKey: keys.backupTarget, queryFn: api.backupTarget, retry: false })
 
 // ---- mutations ----
+
+export function useCreateBackup(serviceId: UUID, envId: UUID) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (kind?: 'logical' | 'base') =>
+      kind === 'base' ? api.createBaseBackup(serviceId, envId) : api.createBackup(serviceId, envId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.backups(serviceId, envId) }),
+  })
+}
+
+export function useRestoreBackup(serviceId: UUID, envId: UUID) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.restoreBackup,
+    onSettled: () => void qc.invalidateQueries({ queryKey: keys.backups(serviceId, envId) }),
+  })
+}
 
 /** Invalidates everything scoped to one service in one environment, plus the canvas. */
 function useInvalidateService() {

@@ -11,29 +11,26 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useFlash, useFresh } from '@/lib/motion'
 import { absoluteTime, bytes, relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { ControlPlaneBackup } from '@/lib/types'
-
-const queryKey = ['settings', 'control-plane-backups'] as const
 
 /** Backups of Servera's own database: daily automatic, plus "Back up now". */
 export function ControlPlaneBackupsCard() {
-  const list = useQuery({ queryKey, queryFn: api.controlPlaneBackups })
+  const list = useQuery({ queryKey: keys.controlPlaneBackups, queryFn: api.controlPlaneBackups })
   const qc = useQueryClient()
   const [done, flashDone] = useFlash()
   const [all, setAll] = useState(false)
   const [fresh, markFresh] = useFresh(2400)
   const create = useMutation({
     mutationFn: api.createControlPlaneBackup,
-    meta: { silent: true },
     onSuccess: (b) => {
       if (b.error) toast.error(b.error)
       else {
         flashDone()
         markFresh(b.location)
       }
-      void qc.invalidateQueries({ queryKey })
+      void qc.invalidateQueries({ queryKey: keys.controlPlaneBackups })
     },
-    onError: (err) => toast.error(errorMessage(err)),
   })
 
   return (

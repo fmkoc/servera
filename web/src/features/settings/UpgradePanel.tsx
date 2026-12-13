@@ -11,7 +11,6 @@ import { keys } from '@/lib/queries'
 import type { UpgradeInfo, VersionInfo } from '@/lib/types'
 
 const card = 'rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)]'
-const upgradeKey = ['system', 'upgrade'] as const
 
 /**
  * One-click upgrades (ADR 0022). The button starts the upgrader on the server, which backs up,
@@ -25,7 +24,7 @@ export function UpgradePanel({ v }: { v: VersionInfo }) {
   const [confirm, setConfirm] = useState<'upgrade' | 'nodes' | null>(null)
   const [password, setPassword] = useState('')
   const info = useQuery({
-    queryKey: upgradeKey,
+    queryKey: keys.upgrade,
     queryFn: api.upgradeInfo,
     // While an upgrade runs, ask often; Servera restarting answers with errors, which are retried.
     refetchInterval: (q) => {
@@ -47,21 +46,21 @@ export function UpgradePanel({ v }: { v: VersionInfo }) {
 
   const start = useMutation({
     mutationFn: () => api.startUpgrade(v.latest!.version, password),
-    meta: { silent: true },
+    meta: { silent: true }, // Upgrade failures are shown in this panel.
     onSuccess: () => {
       setConfirm(null)
       setPassword('')
       setStarted(true)
-      void qc.invalidateQueries({ queryKey: upgradeKey })
+      void qc.invalidateQueries({ queryKey: keys.upgrade })
     },
   })
   const nodes = useMutation({
     mutationFn: () => api.upgradeNodes(password),
-    meta: { silent: true },
+    meta: { silent: true }, // Upgrade failures are shown in this panel.
     onSuccess: () => {
       setConfirm(null)
       setPassword('')
-      void qc.invalidateQueries({ queryKey: upgradeKey })
+      void qc.invalidateQueries({ queryKey: keys.upgrade })
     },
   })
 

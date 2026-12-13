@@ -27,15 +27,29 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   return formatDate(iso, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-export function absoluteTime(iso: string | null | undefined): string {
-  if (!iso) return ''
-  return formatDateTime(iso, { dateStyle: 'medium', timeStyle: 'medium' })
+export function absoluteTime(date: Date | string | null | undefined): string {
+  if (!date) return ''
+  return formatDateTime(date, { dateStyle: 'medium', timeStyle: 'medium' })
 }
 
 export function clockTime(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   return formatDateTime(d, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
+/** A GMT offset for the local time zone. */
+export function zoneLabel(d = new Date()): string {
+  const offset = -d.getTimezoneOffset()
+  const hours = Math.abs(Math.trunc(offset / 60))
+  const minutes = Math.abs(offset % 60)
+  return `GMT${offset >= 0 ? '+' : '-'}${hours}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`
+}
+
+/** The local wall time in the format required by a datetime-local field. */
+export function toLocalInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export function duration(ms: number): string {

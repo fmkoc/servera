@@ -3,12 +3,14 @@ import { ChevronDown, ChevronRight, ChevronUp, Copy, Ellipsis, Expand, Link2, Mi
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/Menu'
+import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
+import { absoluteTime } from '@/lib/format'
 import type { LogRecord } from '@/lib/types'
-import { asJSON, levelColor, levelLabel, stamp } from './logFormat'
+import { asJSON, levelColor, levelLabel } from './logFormat'
 
 const copy = (text: string, what: string) =>
-  void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error('Could not copy'))
+  void copyText(text, () => toast.success(`${what} copied`))
 
 const iconBtn =
   'inline-flex size-9 items-center justify-center rounded-control text-fg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40 [&>svg]:size-4'
@@ -91,7 +93,7 @@ export function LogDetail({
       <div className="px-5 pt-5">
         <p className="text-body text-fg-muted">{log.service}</p>
         <div className="mt-1 flex items-center gap-2.5">
-          <h2 className="font-mono text-title font-semibold tabular-nums">{stamp(log.ts)}</h2>
+          <h2 className="font-mono text-title font-semibold tabular-nums">{absoluteTime(log.ts)}</h2>
           <span
             className="rounded-xs px-2 py-0.5 text-caption font-semibold"
             style={{ color: levelColor[log.level], background: `color-mix(in srgb, ${levelColor[log.level]} 16%, transparent)` }}

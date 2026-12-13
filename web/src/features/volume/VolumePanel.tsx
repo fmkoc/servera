@@ -12,7 +12,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, relativeTime } from '@/lib/format'
 import { isTypingTarget, overlayOpen } from '@/lib/platform'
-import { keys, useIsAdmin, useNodes } from '@/lib/queries'
+import { keys, observabilityQuery, useIsAdmin, useNodes } from '@/lib/queries'
 import type { CanvasService, Environment, Volume } from '@/lib/types'
 import { TimeChart } from '../observability/TimeChart'
 import { Setting, SettingsSection } from '../service/settings/primitives'
@@ -150,8 +150,7 @@ function VolumeMetrics({
 }) {
   const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[2])
   const series = useQuery({
-    queryKey: ['volume-usage', projectId, environment.id, node.service.id, range.since],
-    queryFn: () => api.observability(projectId, environment.id, 'disk', range.since, [node.service.id]),
+    ...observabilityQuery(projectId, environment.id, 'disk', range.since, [node.service.id]),
     refetchInterval: 60_000,
   })
   const line = series.data?.series.find((s) => s.id === volume.id)
@@ -267,15 +266,13 @@ function VolumeSettings({
   const running = node.deployment?.status === 'active'
   const del = useMutation({
     mutationFn: () => api.deleteVolume(service.id, environment.id, volume.id),
-    meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)
       toast.success(`${volume.name} deleted`)
       void qc.invalidateQueries({ queryKey: keys.volumes(service.id, environment.id) })
-      void qc.invalidateQueries({ queryKey: ['canvas'] })
+      void qc.invalidateQueries({ queryKey: keys.allCanvases })
       onDeleted()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <div className="px-8 pt-8 pb-6">

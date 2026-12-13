@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
+import { absoluteTime, formatDateTime } from '@/lib/format'
 import { seriesColor } from './catalog'
 
 
@@ -23,8 +24,11 @@ function niceScale(max: number, integer: boolean): { top: number; ticks: number[
 }
 
 function timeLabel(d: Date, spanMs: number) {
-  if (spanMs > 36 * 3600_000) return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return formatDateTime(d, {
+    ...(spanMs > 36 * 3600_000 ? { day: 'numeric', month: 'short' } : {}),
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 /**
@@ -176,7 +180,7 @@ export function TimeChart({
             className="pointer-events-none absolute top-2 z-10 min-w-48 rounded-control bg-material px-3 py-2.5 text-caption shadow-pop backdrop-blur-xl"
             style={tipOnLeft ? { right: width - tipLeft + 12 } : { left: tipLeft + 12 }}
           >
-            <p className="mb-1.5 text-fg-muted tabular-nums">{dates[hover].toLocaleString()}</p>
+            <p className="mb-1.5 text-fg-muted tabular-nums">{absoluteTime(dates[hover])}</p>
             <ul className="flex flex-col gap-1">
               {series.map((s) => (
                 <li key={s.id} className="flex items-center gap-2">

@@ -10,12 +10,13 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
+import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { keys } from '@/lib/queries'
 import type { AccountSecurity } from '@/lib/types'
 
-const SECURITY = ['account', 'security'] as const
+const accountSecurityQuery = { queryKey: keys.accountSecurity, queryFn: api.accountSecurity }
 
 /** Your account (ADR 0034): two-step sign-in, the password, and where you are signed in. */
 export function AccountSection() {
@@ -48,13 +49,13 @@ function Heading({ id, title, children }: { id: string; title: string; children?
 /** Turns two-step sign-in on or off; also the welcome flow's first step. */
 export function TwoStepCard() {
   const qc = useQueryClient()
-  const sec = useQuery({ queryKey: SECURITY, queryFn: api.accountSecurity })
+  const sec = useQuery(accountSecurityQuery)
   const [codes, setCodes] = useState<string[]>()
   const [confirm, setConfirm] = useState<'disable' | 'codes'>()
   const refresh = () => {
-    void qc.invalidateQueries({ queryKey: SECURITY })
+    void qc.invalidateQueries({ queryKey: keys.accountSecurity })
     void qc.invalidateQueries({ queryKey: keys.me })
-    void qc.invalidateQueries({ queryKey: ['setup', 'checklist'] })
+    void qc.invalidateQueries({ queryKey: keys.checklist })
   }
 
   return (
@@ -110,11 +111,11 @@ export function TwoStepCard() {
 }
 
 function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
-  const setup = useMutation({ mutationFn: api.twoStepSetup, meta: { silent: true } })
+  const setup = useMutation({ mutationFn: api.twoStepSetup, meta: { silent: true } }) // The setup form shows the failure.
   const [code, setCode] = useState('')
   const enable = useMutation({
     mutationFn: () => api.twoStepEnable(code),
-    meta: { silent: true },
+    meta: { silent: true }, // The verification form shows the failure.
     onSuccess: (r) => onEnabled(r.recoveryCodes),
   })
   const s = setup.data
@@ -203,10 +204,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           variant="outline"
           className="bg-transparent"
           icon={copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          onClick={() => {
-            void navigator.clipboard.writeText(text)
-            setCopied(true)
-          }}
+          onClick={() => void copyText(text, () => setCopied(true))}
         >
           {copied ? 'Copied' : 'Copy'}
         </Button>
@@ -253,7 +251,7 @@ function ConfirmIdentity({
       await api.twoStepDisable({ password, code })
       return undefined
     },
-    meta: { silent: true },
+    meta: { silent: true }, // The confirmation form shows failures inline.
     onSuccess: (c) => {
       setPassword('')
       setCode('')
@@ -317,13 +315,13 @@ function PasswordCard() {
   const short = next.length > 0 && next.length < 12
   const change = useMutation({
     mutationFn: () => api.changePassword({ current, new: next }),
-    meta: { silent: true },
+    meta: { silent: true }, // The password form shows change errors.
     onSuccess: () => {
       setCurrent('')
       setNext('')
       setAgain('')
       toast.success('Password changed. Your other sessions were signed out.')
-      void qc.invalidateQueries({ queryKey: SECURITY })
+      void qc.invalidateQueries({ queryKey: keys.accountSecurity })
     },
   })
   return (
@@ -382,17 +380,15 @@ function deviceName(ua: string): string {
 
 function SessionsCard() {
   const qc = useQueryClient()
-  const sec = useQuery({ queryKey: SECURITY, queryFn: api.accountSecurity })
+  const sec = useQuery(accountSecurityQuery)
   const [confirmOthers, setConfirmOthers] = useState(false)
   const end = useMutation({
     mutationFn: api.endSession,
-    meta: { silent: true },
     onSuccess: (_r, id) => {
       toast.success(id === 'others' ? 'Signed out everywhere else' : 'Session signed out')
       setConfirmOthers(false)
-      void qc.invalidateQueries({ queryKey: SECURITY })
+      void qc.invalidateQueries({ queryKey: keys.accountSecurity })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const list = (sec.data as AccountSecurity | undefined)?.sessions ?? []
   const others = list.filter((s) => !s.current).length

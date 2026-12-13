@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DoneButton } from '@/components/ui/DoneButton'
 import { Field, Input } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { useFlash } from '@/lib/motion'
 import { keys, useProjects } from '@/lib/queries'
 import type { Workspace } from '@/lib/types'
@@ -83,12 +83,10 @@ function LogoCard({ workspace }: { workspace: Workspace }) {
   const upload = useMutation({
     mutationFn: async (file: File) => api.setWorkspaceLogo(workspace.id, await squareLogo(file)),
     onSuccess: () => refreshMe(qc),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: () => api.deleteWorkspaceLogo(workspace.id),
     onSuccess: () => refreshMe(qc),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <div className={`${card} flex items-center gap-5`}>
@@ -142,7 +140,6 @@ function NameCard({ workspace }: { workspace: Workspace }) {
       await refreshMe(qc)
       flashSaved()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const dirty = name.trim() !== workspace.name && name.trim() !== ''
   return (
@@ -181,7 +178,6 @@ function DeleteCard({ workspace }: { workspace: Workspace }) {
       toast.success(`${workspace.name} deleted`)
       void navigate({ to: '/' })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   // Why it cannot be deleted yet, if it cannot.
   const blocked = last

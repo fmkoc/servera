@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyField } from '@/components/ui/CopyField'
 import { Input, Select } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { keys, meQuery } from '@/lib/queries'
@@ -49,7 +49,7 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
   const canManage = workspace.role === 'owner' || workspace.role === 'admin'
   const isOwner = workspace.role === 'owner'
   const qc = useQueryClient()
-  const key = ['workspace', workspace.id, 'members']
+  const key = keys.members(workspace.id)
   const data = useQuery({
     queryKey: key,
     queryFn: () => api.members(workspace.id),
@@ -61,7 +61,6 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
   const setRole = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: Role }) => api.setMemberRole(workspace.id, userId, role),
     onSuccess: () => reload(),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: (userId: string) => api.removeMember(workspace.id, userId),
@@ -77,12 +76,10 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
       }
       await reload()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const revoke = useMutation({
     mutationFn: (id: string) => api.revokeInvite(workspace.id, id),
     onSuccess: () => reload(),
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const members = data.data?.members ?? []
@@ -177,7 +174,6 @@ function InviteForm({ workspace, isOwner, onInvited }: { workspace: Workspace; i
       setEmail('')
       onInvited()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const choices = ROLES.filter((r) => isOwner || r.role !== 'owner')
   return (

@@ -24,6 +24,9 @@ new lines live, with **Open in Logs** for the full search), the dashboard's Logs
 
 ## Range
 
+Timestamps in the dashboard use the browser's time zone, with day-first dates and a 24-hour
+clock. Exported timestamps keep their ISO 8601 format.
+
 Quick ranges (5 minutes to 30 days) move with the clock; **From** and **Until** fix a window in
 your time zone.
 

@@ -85,8 +85,7 @@ src/
 
 - **Query keys come from `keys`** in `lib/queries.ts`, also for queries that live next to their
   screen, so that every invalidation names the same key as the query it refreshes. ESLint reports
-  a key written in place (`eslint/noInlineQueryKey.js`), except in the files `eslint.config.js`
-  lists as not moved yet.
+  a key written in place (`eslint/noInlineQueryKey.js`) throughout the dashboard.
 - **A query or mutation lives next to the one screen that uses it.** Once a second feature area
   uses it, it moves to `lib/queries.ts`; cache updates go with it, and each screen adds its own
   effects with `mutate(input, { onSuccess })`.
@@ -95,8 +94,8 @@ src/
   and says so in a short comment.
 - **Dates and times go through `lib/format.ts`**, which writes them in one locale, `en-GB`: English
   words, the day before the month and a 24-hour clock. A format it lacks is added there.
-- **Copying goes through `CopyButton`, `CopyField` or `CopyInline`**; a control of another shape
-  uses their `useCopy` from `lib/clipboard.ts`.
+- **Copying goes through `CopyButton`, `CopyField` or `CopyInline`.** Custom buttons can use
+  `useCopy`, and menus with their own feedback can use `copyText` from `lib/clipboard.ts`.
 
 ## Styling and theming
 
