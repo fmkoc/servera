@@ -146,6 +146,13 @@ const (
 	StatusSkipped   DeploymentStatus = "skipped"   // a waiting push whose CI failed, or that a newer push replaced
 )
 
+// Enum lists every status, for the API's document (ADR 0046). TestDeploymentStatusSets checks it
+// against its table of every status.
+func (DeploymentStatus) Enum() []any {
+	return []any{StatusWaiting, StatusQueued, StatusBuilding, StatusDeploying, StatusActive, StatusFailed,
+		StatusCrashed, StatusRemoved, StatusCancelled, StatusSkipped}
+}
+
 // The sets of statuses that queries ask for, named for what the callers mean. Each is a function
 // so that every caller gets its own slice. TestDeploymentStatusSets places every status.
 

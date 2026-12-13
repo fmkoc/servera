@@ -13,6 +13,21 @@ How to write an entry:
 
 ## Unreleased
 
+### Added
+
+- **Shlink template.** A URL shortener with visit stats and a REST API, in one step: Shlink on
+  Postgres, managed from its web client with a generated API key.
+
+### Fixed
+
+- **Images that start s6-overlay from their command now start.** An image whose entrypoint
+  script hands over to `/init` (serversideup's PHP images, Firefly III) ran under Docker's init and
+  stopped right after starting; it now runs as its own init, as Paperless-ngx's already did.
+- **A new service's private name works on every server as soon as the service is created.** On
+  an installation with several servers, apps on a server other than the one that runs a new
+  database could be told "no such host" for its name (`cache.railway.internal`) for several
+  seconds after it was created, and some resolvers keep that answer. The name now resolves on
+  every server of the environment before the service's first container starts.
 ### Fixed
 
 - **Deleting a MySQL or MariaDB database while it is restored to a point in time ends the

@@ -1,0 +1,1195 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Servera API",
+    "description": "The routes described so far (ADR 0046). Each operation's x-servera-access is the least project role that may call it.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/deployments/{deploymentID}": {
+      "get": {
+        "description": "",
+        "operationId": "getDeployment",
+        "parameters": [
+          {
+            "name": "deploymentID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "viewer"
+      }
+    },
+    "/deployments/{deploymentID}/cancel": {
+      "post": {
+        "description": "Stops a deployment on its way, or takes a running one offline. 409 when it is neither.",
+        "operationId": "cancelDeployment",
+        "parameters": [
+          {
+            "name": "deploymentID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "member"
+      }
+    },
+    "/deployments/{deploymentID}/redeploy": {
+      "post": {
+        "description": "",
+        "operationId": "redeploy",
+        "parameters": [
+          {
+            "name": "rollback",
+            "in": "query",
+            "description": "Restore the old deployment's settings too, instead of applying the current ones.",
+            "schema": {
+              "description": "Restore the old deployment's settings too, instead of applying the current ones.",
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "deploymentID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deployment"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "member"
+      }
+    },
+    "/deployments/{deploymentID}/restart": {
+      "post": {
+        "description": "Restarts a running deployment's containers without building. 409 when it is not running.",
+        "operationId": "restartDeployment",
+        "parameters": [
+          {
+            "name": "deploymentID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "member"
+      }
+    },
+    "/projects/{projectID}/services": {
+      "post": {
+        "description": "A database or a bucket is deployed at once in every environment; an app when deploy is true.",
+        "operationId": "createService",
+        "parameters": [
+          {
+            "name": "projectID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateServiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "member"
+      }
+    },
+    "/services/{serviceID}": {
+      "get": {
+        "description": "",
+        "operationId": "getService",
+        "parameters": [
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "viewer"
+      },
+      "delete": {
+        "description": "A running database is backed up first. When that backup fails, nothing is deleted: 409 with the code final_backup_failed.",
+        "operationId": "deleteService",
+        "parameters": [
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteServiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-servera-access": "admin"
+      },
+      "patch": {
+        "description": "",
+        "operationId": "updateService",
+        "parameters": [
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateServiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "member"
+      }
+    },
+    "/services/{serviceID}/config": {
+      "get": {
+        "description": "",
+        "operationId": "getConfig",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceConfig"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "viewer"
+      },
+      "put": {
+        "description": "Changing a database's image or start command needs the project's admin.",
+        "operationId": "putConfig",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutConfigRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceConfig"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "member"
+      }
+    },
+    "/services/{serviceID}/deployments": {
+      "get": {
+        "description": "",
+        "operationId": "listDeployments",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "A limit outside 1-100 gives the default.",
+            "schema": {
+              "default": 30,
+              "description": "A limit outside 1-100 gives the default.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Deployment"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "viewer"
+      },
+      "post": {
+        "description": "",
+        "operationId": "deploy",
+        "parameters": [
+          {
+            "name": "environment",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeployRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deployment"
+                }
+              }
+            }
+          }
+        },
+        "x-servera-access": "member"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "BackupConfig": {
+        "properties": {
+          "drillIntervalDays": {
+            "type": "integer"
+          },
+          "pause": {
+            "type": "boolean"
+          },
+          "pitr": {
+            "type": "boolean"
+          },
+          "pitrDays": {
+            "type": "integer"
+          },
+          "retentionDays": {
+            "type": "integer"
+          },
+          "schedule": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BuildConfig": {
+        "properties": {
+          "buildCommand": {
+            "type": "string"
+          },
+          "builder": {
+            "enum": [
+              "railpack",
+              "dockerfile",
+              ""
+            ],
+            "type": "string"
+          },
+          "dockerfilePath": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CreateServiceRequest": {
+        "properties": {
+          "canvasX": {
+            "format": "double",
+            "type": "number"
+          },
+          "canvasY": {
+            "format": "double",
+            "type": "number"
+          },
+          "deploy": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceConfig"
+          },
+          "template": {
+            "description": "A database or bucket template's key; empty for an app.",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "version": {
+            "description": "A database template's version, such as Postgres 16, 17 or 18.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DatabaseConfig": {
+        "properties": {
+          "extensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeleteServiceRequest": {
+        "properties": {
+          "confirmName": {
+            "description": "The service's name, typed to confirm.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmName"
+        ],
+        "type": "object"
+      },
+      "DeployConfig": {
+        "properties": {
+          "cronSchedule": {
+            "type": "string"
+          },
+          "drainSeconds": {
+            "type": "integer"
+          },
+          "healthcheckPath": {
+            "type": "string"
+          },
+          "healthcheckTimeout": {
+            "type": "integer"
+          },
+          "maxRestarts": {
+            "type": "integer"
+          },
+          "preDeployCommand": {
+            "type": "string"
+          },
+          "replicas": {
+            "type": "integer"
+          },
+          "resources": {
+            "$ref": "#/components/schemas/Resources"
+          },
+          "restartPolicy": {
+            "enum": [
+              "always",
+              "on-failure",
+              "never",
+              ""
+            ],
+            "type": "string"
+          },
+          "startCommand": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resources"
+        ],
+        "type": "object"
+      },
+      "DeployRequest": {
+        "properties": {
+          "commit": {
+            "description": "A commit of the service's repository to deploy, without pinning it. The body may be left out.",
+            "pattern": "^[0-9a-fA-F]{7,40}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Deployment": {
+        "properties": {
+          "buildFinishedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buildStartedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "config": {
+            "$ref": "#/components/schemas/ServiceConfig"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "environmentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "liveAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nodeId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replicaNodes": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DeploymentSource"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "statusDetail": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "triggeredBy": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "serviceId",
+          "environmentId",
+          "nodeId",
+          "status",
+          "statusDetail",
+          "trigger",
+          "triggeredBy",
+          "config",
+          "source",
+          "image",
+          "createdAt",
+          "updatedAt",
+          "buildStartedAt",
+          "buildFinishedAt",
+          "startedAt",
+          "finishedAt",
+          "liveAt"
+        ],
+        "type": "object"
+      },
+      "DeploymentDetail": {
+        "properties": {
+          "deployment": {
+            "$ref": "#/components/schemas/Deployment"
+          },
+          "replicas": {
+            "items": {
+              "$ref": "#/components/schemas/WorkloadStatus"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deployment",
+          "replicas"
+        ],
+        "type": "object"
+      },
+      "DeploymentSource": {
+        "properties": {
+          "authorLogin": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "reuseOf": {
+            "type": "string"
+          },
+          "upload": {
+            "type": "string"
+          },
+          "uploadSha256": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeploymentStatus": {
+        "enum": [
+          "waiting",
+          "queued",
+          "building",
+          "deploying",
+          "active",
+          "failed",
+          "crashed",
+          "removed",
+          "cancelled",
+          "skipped"
+        ],
+        "type": "string"
+      },
+      "NetworkingConfig": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "port": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PutConfigRequest": {
+        "properties": {
+          "backup": {
+            "$ref": "#/components/schemas/BackupConfig"
+          },
+          "build": {
+            "$ref": "#/components/schemas/BuildConfig"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseConfig"
+          },
+          "deploy": {
+            "$ref": "#/components/schemas/DeployConfig"
+          },
+          "networking": {
+            "$ref": "#/components/schemas/NetworkingConfig"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceConfig"
+          }
+        },
+        "required": [
+          "source",
+          "build",
+          "deploy",
+          "networking",
+          "backup"
+        ],
+        "type": "object"
+      },
+      "Resources": {
+        "properties": {
+          "cpus": {
+            "format": "double",
+            "type": "number"
+          },
+          "memoryMB": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Service": {
+        "properties": {
+          "canvasX": {
+            "format": "double",
+            "type": "number"
+          },
+          "canvasY": {
+            "format": "double",
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "standbyOf": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "name",
+          "slug",
+          "kind",
+          "template",
+          "icon",
+          "canvasX",
+          "canvasY",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ServiceConfig": {
+        "properties": {
+          "backup": {
+            "$ref": "#/components/schemas/BackupConfig"
+          },
+          "build": {
+            "$ref": "#/components/schemas/BuildConfig"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseConfig"
+          },
+          "deploy": {
+            "$ref": "#/components/schemas/DeployConfig"
+          },
+          "networking": {
+            "$ref": "#/components/schemas/NetworkingConfig"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceConfig"
+          }
+        },
+        "required": [
+          "source",
+          "build",
+          "deploy",
+          "networking",
+          "backup"
+        ],
+        "type": "object"
+      },
+      "SourceConfig": {
+        "properties": {
+          "autoDeploy": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "rootDir": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "repo",
+              "image",
+              ""
+            ],
+            "type": "string"
+          },
+          "waitForCI": {
+            "type": "boolean"
+          },
+          "watchPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "autoDeploy"
+        ],
+        "type": "object"
+      },
+      "UpdateServiceRequest": {
+        "properties": {
+          "canvasX": {
+            "type": "number"
+          },
+          "canvasY": {
+            "type": "number"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WorkloadStatus": {
+        "properties": {
+          "cpuPercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "deploymentId": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "exitCode": {
+            "type": "integer"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "memoryBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netRxBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "netTxBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "oomKilled": {
+            "type": "boolean"
+          },
+          "restarts": {
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "deploymentId",
+          "state",
+          "restarts",
+          "startedAt",
+          "cpuPercent",
+          "memoryBytes"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

@@ -189,7 +189,7 @@ func (s *Server) execWS(w http.ResponseWriter, r *http.Request) {
 
 // restartDeployment restarts the containers of a running deployment without rebuilding.
 func (s *Server) restartDeployment(w http.ResponseWriter, r *http.Request) {
-	d, sv, err := s.deploymentFromURL(r, "member")
+	d, sv, err := s.deploymentFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

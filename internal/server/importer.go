@@ -650,6 +650,11 @@ func (s *Server) applyImport(ctx context.Context, workspaceID uuid.UUID, plan *I
 			}
 		}
 	}
+	// Every imported service exists in the environments it belongs to: each node where an
+	// environment has a network gets their addresses now, before deployImported queues anything
+	// (see announceService), so services placed on different nodes find each other by name at
+	// their first start.
+	s.announceService(ctx)
 	res := &ImportResult{Project: p, Environment: main, Environments: envs, Plan: plan, services: map[string]Service{}}
 	for id, e := range services {
 		res.services[id] = e.sv

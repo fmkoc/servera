@@ -41,6 +41,17 @@ var deploymentStatusSets = map[string]func() []DeploymentStatus{
 }
 
 func TestDeploymentStatusSets(t *testing.T) {
+	var every []DeploymentStatus
+	for _, row := range deploymentStatusTable {
+		every = append(every, row.status)
+	}
+	var enum []DeploymentStatus
+	for _, v := range DeploymentStatus("").Enum() {
+		enum = append(enum, v.(DeploymentStatus))
+	}
+	if !slices.Equal(sortedStatuses(enum), sortedStatuses(every)) {
+		t.Errorf("Enum() = %v, the table has %v", enum, every)
+	}
 	for _, row := range deploymentStatusTable {
 		for _, name := range row.sets {
 			if _, ok := deploymentStatusSets[name]; !ok {
