@@ -1,0 +1,53 @@
+package server
+
+import "net/http"
+
+var projectToolRoutes = []route{
+	{Method: http.MethodGet, Path: "/projects/{projectID}/previews", Access: accessViewer,
+		Request: projectParams{}, Response: previewsOut{}, Handler: (*Server).getPreviews},
+	{Method: http.MethodPut, Path: "/projects/{projectID}/previews", Access: accessAdmin,
+		Description: "Updates preview settings and reconciles open pull requests. Turning previews off deletes their preview environments.",
+		Request:     putPreviewsRequest{}, Response: previewsOut{}, Handler: (*Server).putPreviews},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/previews/sync", Access: accessMember,
+		Request: projectParams{}, Response: previewsOut{}, Handler: (*Server).syncPreviews},
+
+	{Method: http.MethodPost, Path: "/projects/{projectID}/arrange", Access: accessMember,
+		Description: "Arranges the canvas and returns the previous service positions.",
+		Request:     projectEnvParams{}, Response: arrangeCanvasResponse{}, Handler: (*Server).arrangeCanvas},
+	{Method: http.MethodGet, Path: "/projects/{projectID}/image-updates", Access: accessViewer,
+		Request: projectEnvParams{}, Response: []ImageUpdate{}, Handler: (*Server).listImageUpdates},
+	{Method: http.MethodGet, Path: "/projects/{projectID}/references", Access: accessMember,
+		Description: "Lists the names of variables that can be referenced in this environment.",
+		Request:     projectEnvParams{}, Response: referencesResponse{}, Handler: (*Server).listReferences},
+
+	{Method: http.MethodPost, Path: "/projects/{projectID}/stacks/{key}", Access: accessMember,
+		Request: createStackRequest{}, Response: []Service{}, Status: http.StatusCreated, Handler: (*Server).createStack},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/compose", Access: accessMember,
+		Description: "Imports services from inline Compose content or an HTTPS URL.",
+		Request:     importComposeRequest{}, Response: []Service{}, Status: http.StatusCreated, Handler: (*Server).importCompose},
+
+	{Method: http.MethodGet, Path: "/projects/{projectID}/migration", Access: accessViewer,
+		Request: projectParams{}, Response: Migration{}, Handler: (*Server).getMigration},
+	{Method: http.MethodGet, Path: "/projects/{projectID}/migration/cutover", Access: accessAdmin,
+		Description: "Also requires an instance admin.",
+		Request:     projectEnvParams{}, Response: CutoverPlan{}, Handler: (*Server).getCutoverPlan},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/migration/cutover", Access: accessAdmin,
+		Description: "Also requires an instance admin. Include the reviewed hashes for domains whose Cloudflare records will be switched.",
+		Request:     cutoverRequest{}, Response: Migration{}, Status: http.StatusAccepted, Handler: (*Server).postCutover},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/migration/move-back", Access: accessAdmin,
+		Description: "Also requires an instance admin.",
+		Request:     moveBackRequest{}, Response: Migration{}, Status: http.StatusAccepted, Handler: (*Server).postMoveBack},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/migration/copy", Access: accessAdmin,
+		Description: "Copies one database or every database in the environment from Railway. Returns 409 once traffic has moved to Servera.",
+		Request:     migrationCopyRequest{}, Response: Migration{}, Status: http.StatusAccepted, Handler: (*Server).postMigrationCopy},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/migration/finish", Access: accessAdmin,
+		Request: migrationParams{}, Response: Migration{}, Handler: (*Server).finishMigration},
+	{Method: http.MethodDelete, Path: "/projects/{projectID}/migration/token", Access: accessAdmin,
+		Request: migrationParams{}, Status: http.StatusNoContent, Handler: (*Server).forgetMigrationToken},
+
+	{Method: http.MethodGet, Path: "/projects/{projectID}/webhooks", Access: accessViewer,
+		Request: projectParams{}, Response: listWebhooksResponse{}, Handler: (*Server).listWebhooks},
+	{Method: http.MethodPost, Path: "/projects/{projectID}/webhooks", Access: accessAdmin,
+		Description: "Returns the signing secret once.",
+		Request:     createWebhookRequest{}, Response: createWebhookResponse{}, Status: http.StatusCreated, Handler: (*Server).createWebhook},
+}

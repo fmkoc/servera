@@ -1,0 +1,41 @@
+package server
+
+import "net/http"
+
+var projectRoutes = []route{
+	{Method: http.MethodGet, Path: "/projects", Access: accessSignedIn,
+		Response: []projectListItem{}, Handler: (*Server).listProjects},
+	{Method: http.MethodPost, Path: "/projects", Access: accessMember,
+		Description: "Requires at least a member role in the destination workspace. Restricted tokens cannot create projects.",
+		Request:     createProjectRequest{}, Response: createProjectResponse{}, Status: http.StatusCreated, Handler: (*Server).createProject},
+	{Method: http.MethodGet, Path: "/projects/{projectID}", Access: accessViewer,
+		Request: projectParams{}, Response: projectDetail{}, Handler: (*Server).getProject},
+	{Method: http.MethodPatch, Path: "/projects/{projectID}", Access: accessAdmin,
+		Request: updateProjectRequest{}, Response: Project{}, Handler: (*Server).updateProject},
+	{Method: http.MethodDelete, Path: "/projects/{projectID}", Access: accessOwner,
+		Description: "Makes a final backup of each running database. A failed backup prevents deletion and returns 409 final_backup_failed unless skipFinalBackup is true.",
+		Request:     deleteProjectRequest{}, Status: http.StatusNoContent, Handler: (*Server).deleteProject},
+
+	{Method: http.MethodPut, Path: "/projects/{projectID}/favorite", Access: accessViewer,
+		Description: "Stars the project for the caller.",
+		Request:     projectParams{}, Status: http.StatusNoContent, Handler: (*Server).favoriteProject},
+	{Method: http.MethodDelete, Path: "/projects/{projectID}/favorite", Access: accessViewer,
+		Description: "Unstars the project for the caller.",
+		Request:     projectParams{}, Status: http.StatusNoContent, Handler: (*Server).unfavoriteProject},
+
+	{Method: http.MethodPost, Path: "/projects/{projectID}/environments", Access: accessAdmin,
+		Request: createEnvironmentRequest{}, Response: Environment{}, Status: http.StatusCreated, Handler: (*Server).createEnvironment},
+	{Method: http.MethodPatch, Path: "/projects/{projectID}/environments/{environmentID}", Access: accessAdmin,
+		Description: "Renames the environment and changes its slug to match.",
+		Request:     renameEnvironmentRequest{}, Response: Environment{}, Handler: (*Server).renameEnvironment},
+	{Method: http.MethodDelete, Path: "/projects/{projectID}/environments/{environmentID}", Access: accessAdmin,
+		Description: "Returns 409 if the environment is the project's last or if a running database's final backup fails. Preview environments skip final backups.",
+		Request:     deleteEnvironmentRequest{}, Status: http.StatusNoContent, Handler: (*Server).deleteEnvironment},
+
+	{Method: http.MethodGet, Path: "/projects/{projectID}/canvas", Access: accessViewer,
+		Request: projectEnvParams{}, Response: canvas{}, Handler: (*Server).canvas},
+	{Method: http.MethodGet, Path: "/projects/{projectID}/shared-variables", Access: accessMember,
+		Request: projectEnvParams{}, Response: sharedVariables{}, Handler: (*Server).getSharedVariables},
+	{Method: http.MethodPatch, Path: "/projects/{projectID}/shared-variables", Access: accessMember,
+		Request: patchSharedVariablesRequest{}, Status: http.StatusNoContent, Handler: (*Server).patchSharedVariables},
+}

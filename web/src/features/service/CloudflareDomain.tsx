@@ -34,7 +34,7 @@ const actionWords = { update: 'Change', create: 'Add', delete: 'Remove', keep: '
 function PlanView({ plan }: { plan: CloudflarePlan }) {
   return (
     <ul className="overflow-hidden rounded-control text-caption shadow-[inset_0_0_0_1px_var(--border)]">
-      {plan.changes.map((ch, i) => (
+      {(plan.changes ?? []).map((ch, i) => (
         <li key={i} className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3 border-t border-border px-3 py-2 first:border-t-0">
           <span className={cn('text-caption font-medium', ch.action === 'delete' ? 'text-warning' : ch.action === 'keep' ? 'text-fg-subtle' : 'text-fg')}>
             {actionWords[ch.action]}

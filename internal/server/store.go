@@ -72,7 +72,7 @@ type Workspace struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
 	Slug string    `json:"slug"`
-	Role string    `json:"role,omitempty"`
+	Role string    `json:"role,omitempty" enum:"owner,admin,member,viewer"`
 	// Logo is the address of its logo, versioned by when it changed; empty without one (ADR 0042).
 	Logo string `json:"logo,omitempty"`
 }

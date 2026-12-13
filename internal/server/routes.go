@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -18,15 +19,18 @@ import (
 // keeps the document in step; TestRoutesDescribed fails on a route under /api/v1 that is neither
 // declared nor on its allowlist.
 
-// access is who may call a declared route. A project role is checked by the handler, which loads
+// access is who may call a declared route. A project or workspace role is checked by the handler, which loads
 // the resource to find its project: it takes the role from routeAccess(r) and never writes it again.
 type access string
 
 const (
-	accessPublic access = "public"
-	accessViewer access = "viewer"
-	accessMember access = "member"
-	accessAdmin  access = "admin" // the project's admin
+	accessPublic        access = "public"
+	accessSignedIn      access = "signed-in"
+	accessInstanceAdmin access = "instance-admin"
+	accessOwner         access = "owner"
+	accessViewer        access = "viewer"
+	accessMember        access = "member"
+	accessAdmin         access = "admin" // the project's admin
 )
 
 type route struct {
@@ -35,15 +39,17 @@ type route struct {
 	Access access
 	// Description says what the path does not: a stricter check that depends on the request, an
 	// error a client branches on.
-	Description        string
-	Request            any    // a value of the request type: its path, query and body
-	Response           any    // a value of the response type; nil for an empty body
-	Status             int    // the status of a success; 0 means 200
-	OptionalBody       bool   // the handler also accepts an empty request
-	RequestContentType string // a binary upload instead of JSON
-	WaitStatus         int    // a second success when the caller asks for wait=true
-	WaitResponse       any
-	Handler            func(*Server, http.ResponseWriter, *http.Request)
+	Description  string
+	Request      any  // a value of the request type: its path, query and body
+	Response     any  // a value of the response type; nil for an empty body
+	Status       int  // the status of a success; 0 means 200
+	OptionalBody bool // the handler also accepts an empty request
+	// Non-JSON bodies list the accepted or returned media types, separated by commas.
+	RequestContentType  string
+	ResponseContentType string
+	WaitStatus          int // a second success when the caller asks for wait=true
+	WaitResponse        any
+	Handler             func(*Server, http.ResponseWriter, *http.Request)
 }
 
 func (rt route) status() int {
@@ -53,7 +59,9 @@ func (rt route) status() int {
 	return rt.Status
 }
 
-var declaredRoutes = []route{
+var declaredRoutes = slices.Concat(serviceRoutes, projectRoutes, projectToolRoutes, observabilityRoutes, workspaceRoutes)
+
+var serviceRoutes = []route{
 	{Method: http.MethodGet, Path: "/openapi.json", Access: accessPublic,
 		Description: "The OpenAPI 3.1 document for this version of Servera.",
 		Request:     struct{}{}, Response: openAPISpec{}, Handler: (*Server).getOpenAPI},
@@ -274,6 +282,10 @@ type (
 	projectParams struct {
 		ProjectID uuid.UUID `path:"projectID" json:"-"`
 	}
+	projectEnvParams struct {
+		projectParams
+		Environment uuid.UUID `query:"environment" required:"true" json:"-"`
+	}
 	serviceParams struct {
 		ServiceID uuid.UUID `path:"serviceID" json:"-"`
 	}
@@ -296,6 +308,10 @@ type declaredHandler struct {
 }
 
 func (h declaredHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.rt.Access == accessInstanceAdmin && !h.s.isInstanceAdmin(r) {
+		h.s.fail(w, errForbidden)
+		return
+	}
 	h.rt.Handler(h.s, w, r.WithContext(context.WithValue(r.Context(), routeAccessKey{}, h.rt.Access)))
 }
 
@@ -310,7 +326,7 @@ func (s *Server) mountDeclared(public, authenticated chi.Router) {
 	}
 }
 
-// routeAccess gives resource loaders the project role the declared route needs.
+// routeAccess gives resource loaders the role the declared route needs.
 // Outside a declared route it is empty, which no role satisfies.
 func routeAccess(r *http.Request) string {
 	a, _ := r.Context().Value(routeAccessKey{}).(access)

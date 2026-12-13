@@ -15,9 +15,8 @@ import {
   splitReferences,
   type Candidate,
   type Match,
-  type References,
 } from '@/lib/references'
-import type { SourceConfig } from '@/lib/types'
+import type { References, SourceConfig } from '@/lib/types'
 
 /** Where a value is written: the project and environment, and the service it belongs to (none for shared). */
 export interface ReferenceContext {

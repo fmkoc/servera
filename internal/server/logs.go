@@ -118,18 +118,25 @@ func (s *Server) pruneLogs(ctx context.Context) {
 
 // ---- queries ---------------------------------------------------------------------------------
 
+// logRecordAttributes holds the original JSON object for a structured log line.
+type logRecordAttributes json.RawMessage
+
+func (a logRecordAttributes) MarshalJSON() ([]byte, error) {
+	return json.RawMessage(a).MarshalJSON()
+}
+
 // LogRecord is one stored line as the API returns it.
 type LogRecord struct {
-	ID           int64           `json:"id"`
-	TS           time.Time       `json:"ts"`
-	ServiceID    uuid.UUID       `json:"serviceId"`
-	Service      string          `json:"service"`
-	DeploymentID *uuid.UUID      `json:"deploymentId"`
-	Replica      string          `json:"replica"`
-	Stream       string          `json:"stream"`
-	Level        string          `json:"level"`
-	Message      string          `json:"message"`
-	Attributes   json.RawMessage `json:"attributes,omitempty"`
+	ID           int64               `json:"id"`
+	TS           time.Time           `json:"ts"`
+	ServiceID    uuid.UUID           `json:"serviceId"`
+	Service      string              `json:"service"`
+	DeploymentID *uuid.UUID          `json:"deploymentId"`
+	Replica      string              `json:"replica"`
+	Stream       string              `json:"stream"`
+	Level        string              `json:"level" enum:"debug,info,warn,error"`
+	Message      string              `json:"message"`
+	Attributes   logRecordAttributes `json:"attributes,omitempty"`
 }
 
 const logCols = `id, ts, service_id, deployment_id, replica, stream, level, message, attributes`
@@ -139,7 +146,7 @@ func scanLog(r pgx.CollectableRow) (LogRecord, error) {
 	var attrs []byte
 	err := r.Scan(&l.ID, &l.TS, &l.ServiceID, &l.DeploymentID, &l.Replica, &l.Stream, &l.Level, &l.Message, &attrs)
 	if len(attrs) > 0 {
-		l.Attributes = attrs
+		l.Attributes = logRecordAttributes(attrs)
 	}
 	return l, err
 }
@@ -155,9 +162,9 @@ type logScope struct {
 	names   map[uuid.UUID]string
 }
 
-func (s *Server) logScope(r *http.Request) (logScope, error) {
+func (s *Server) logScope(r *http.Request, min string) (logScope, error) {
 	var sc logScope
-	p, envID, err := s.obsContext(r, "viewer")
+	p, envID, err := s.obsContext(r, min)
 	if err != nil {
 		return sc, err
 	}
@@ -241,12 +248,33 @@ func cursorOf(l LogRecord) string {
 	return l.TS.UTC().Format(time.RFC3339Nano) + "_" + strconv.FormatInt(l.ID, 10)
 }
 
+type logFilterParams struct {
+	observabilityScopeParams
+	Query string `query:"q" json:"-" description:"Search text and filters such as @level:error."`
+	From  string `query:"from" json:"-" default:"15m" description:"An RFC 3339 timestamp or a duration ago, like 30m. Inclusive."`
+	Until string `query:"until" json:"-" description:"An RFC 3339 timestamp or a duration ago, like 5m. Exclusive; defaults to now."`
+}
+
+type listLogsRequest struct {
+	logFilterParams
+	Limit  int    `query:"limit" json:"-" minimum:"1" maximum:"1000" default:"200" description:"A limit outside 1-1000 gives the default."`
+	Before string `query:"before" json:"-" description:"Return older lines using the oldest cursor from a previous page."`
+	After  string `query:"after" json:"-" description:"Return newer lines using the newest cursor from a previous page. Takes precedence over before."`
+}
+
+type logPage struct {
+	Entries []LogRecord `json:"entries" nullable:"false"`
+	HasMore bool        `json:"hasMore"`
+	Oldest  string      `json:"oldest,omitempty"`
+	Newest  string      `json:"newest,omitempty"`
+}
+
 // GET /projects/{id}/logs?environment=&q=&from=15m&until=&limit=200&before=<cursor>&after=<cursor>
 //
 // Lines come oldest first. Without a cursor: the newest lines of the range. before= pages to
 // older lines ("load more"); after= returns newer ones (live tail).
 func (s *Server) listLogs(w http.ResponseWriter, r *http.Request) {
-	sc, err := s.logScope(r)
+	sc, err := s.logScope(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -286,18 +314,31 @@ func (s *Server) listLogs(w http.ResponseWriter, r *http.Request) {
 			recs[i], recs[j] = recs[j], recs[i]
 		}
 	}
-	out := map[string]any{"entries": sc.name(recs), "hasMore": more}
+	out := logPage{Entries: sc.name(recs), HasMore: more}
 	if len(recs) > 0 {
-		out["oldest"] = cursorOf(recs[0])
-		out["newest"] = cursorOf(recs[len(recs)-1])
+		out.Oldest = cursorOf(recs[0])
+		out.Newest = cursorOf(recs[len(recs)-1])
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+type logHistogramBucket struct {
+	TS    time.Time `json:"ts"`
+	Error int       `json:"error"`
+	Warn  int       `json:"warn"`
+	Info  int       `json:"info"`
+	Debug int       `json:"debug"`
+}
+
+type logHistogramResponse struct {
+	Step    string               `json:"step"`
+	Buckets []logHistogramBucket `json:"buckets" nullable:"false"`
 }
 
 // GET /projects/{id}/logs/histogram?environment=&q=&from=&until= — line counts by level over
 // about 60 steps of the range.
 func (s *Server) logHistogram(w http.ResponseWriter, r *http.Request) {
-	sc, err := s.logScope(r)
+	sc, err := s.logScope(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -319,14 +360,7 @@ func (s *Server) logHistogram(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	type bucket struct {
-		TS    time.Time `json:"ts"`
-		Error int       `json:"error"`
-		Warn  int       `json:"warn"`
-		Info  int       `json:"info"`
-		Debug int       `json:"debug"`
-	}
-	counts := map[int64]*bucket{} // by Unix microseconds
+	counts := map[int64]*logHistogramBucket{} // by Unix microseconds
 	for rows.Next() {
 		var t time.Time
 		var level string
@@ -338,7 +372,7 @@ func (s *Server) logHistogram(w http.ResponseWriter, r *http.Request) {
 		}
 		b := counts[t.UnixMicro()]
 		if b == nil {
-			b = &bucket{TS: t}
+			b = &logHistogramBucket{TS: t}
 			counts[t.UnixMicro()] = b
 		}
 		switch level {
@@ -353,21 +387,25 @@ func (s *Server) logHistogram(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rows.Close()
-	out := []bucket{}
+	out := []logHistogramBucket{}
 	for t := sc.from; t.Before(sc.until); t = t.Add(step) {
 		if b, ok := counts[t.UnixMicro()]; ok {
 			out = append(out, *b)
 		} else {
-			out = append(out, bucket{TS: t})
+			out = append(out, logHistogramBucket{TS: t})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"step": step.String(), "buckets": out})
+	writeJSON(w, http.StatusOK, logHistogramResponse{Step: step.String(), Buckets: out})
+}
+
+type logAttributesResponse struct {
+	Attributes []string `json:"attributes" nullable:"false"`
 }
 
 // GET /projects/{id}/logs/attributes?environment= — the field names of recent structured
 // lines, for the search box's suggestions.
 func (s *Server) logAttributes(w http.ResponseWriter, r *http.Request) {
-	_, envID, err := s.obsContext(r, "viewer")
+	_, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -385,13 +423,24 @@ func (s *Server) logAttributes(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"attributes": keys})
+	writeJSON(w, http.StatusOK, logAttributesResponse{Attributes: keys})
+}
+
+type logContextRequest struct {
+	projectEnvParams
+	LogID int64 `path:"logID" json:"-"`
+	N     int   `query:"n" json:"-" minimum:"1" maximum:"200" default:"50" description:"Lines to return on either side of the selected line. A value outside 1-200 gives the default."`
+}
+
+type logContextResponse struct {
+	Entries []LogRecord `json:"entries" nullable:"false"`
+	Focus   int64       `json:"focus"`
 }
 
 // GET /projects/{id}/logs/{logID}/context?environment=&n=50 — a line with the lines its
 // service wrote just before and after it, whatever the search was.
 func (s *Server) logContext(w http.ResponseWriter, r *http.Request) {
-	p, envID, err := s.obsContext(r, "viewer")
+	p, envID, err := s.obsContext(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -446,7 +495,7 @@ func (s *Server) logContext(w http.ResponseWriter, r *http.Request) {
 	for i := range all {
 		all[i].Service = names[all[i].ServiceID]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"entries": all, "focus": id})
+	writeJSON(w, http.StatusOK, logContextResponse{Entries: all, Focus: id})
 }
 
 // ---- one service's lines: the inspector's Logs tab, `servera logs`, the MCP get-logs tool ------

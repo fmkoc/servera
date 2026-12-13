@@ -198,7 +198,7 @@ func (s *Server) localDigest(ctx context.Context, nodeID *uuid.UUID, ref string)
 
 // GET /projects/{projectID}/image-updates?environment=: the services with a newer image.
 func (s *Server) listImageUpdates(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

@@ -212,7 +212,7 @@ function record(r?: CloudflareRecord) {
 
 function DomainLine({ d }: { d: CutoverPlan['domains'][number] }) {
   const now = dnsState(d.state, d.provider)
-  const changes = d.plan?.changes.filter((c) => c.action !== 'keep') ?? []
+  const changes = d.plan?.changes?.filter((c) => c.action !== 'keep') ?? []
   return (
     <li className="px-4 py-3.5">
       <div className="flex items-center gap-3">

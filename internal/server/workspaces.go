@@ -27,11 +27,7 @@ func workspaceName(name string) (string, error) {
 }
 
 func (s *Server) createWorkspace(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name string `json:"name"`
-		// GitHub accounts the workspace may use (logins, "@token", "*"); none when left out.
-		GitHub []string `json:"github"`
-	}
+	var in createWorkspaceRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -91,14 +87,12 @@ func (s *Server) workspaceFromURL(r *http.Request, min string) (uuid.UUID, error
 }
 
 func (s *Server) renameWorkspace(w http.ResponseWriter, r *http.Request) {
-	id, err := s.workspaceFromURL(r, "admin")
+	id, err := s.workspaceFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Name string `json:"name"`
-	}
+	var in renameWorkspaceRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -117,7 +111,7 @@ func (s *Server) renameWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteWorkspace(w http.ResponseWriter, r *http.Request) {
-	id, err := s.workspaceFromURL(r, "owner")
+	id, err := s.workspaceFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -140,14 +134,12 @@ func (s *Server) deleteWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) moveProject(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		WorkspaceID uuid.UUID `json:"workspaceId"`
-	}
+	var in moveProjectRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -166,7 +158,7 @@ func (s *Server) moveProject(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, ErrNotFound)
 		return
 	}
-	if !can(role, "admin") {
+	if !can(role, routeAccess(r)) {
 		s.fail(w, errForbidden)
 		return
 	}
@@ -179,8 +171,12 @@ func (s *Server) moveProject(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// maxLogoBytes bounds a workspace logo: the dashboard uploads a 256×256 PNG, far below it.
-const maxLogoBytes = 256 << 10
+const (
+	// The dashboard uploads a 256×256 PNG, far below this limit.
+	maxLogoBytes = 256 << 10
+	logoPNG      = "image/png"
+	logoJPEG     = "image/jpeg"
+)
 
 // checkLogo accepts a square PNG or JPEG image and returns its content type. Never SVG, which can
 // carry script; the type comes from the bytes, not from what the client says. The dashboard crops
@@ -188,7 +184,7 @@ const maxLogoBytes = 256 << 10
 func checkLogo(data []byte) (string, error) {
 	ct := http.DetectContentType(data)
 	switch ct {
-	case "image/png", "image/jpeg":
+	case logoPNG, logoJPEG:
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			return "", validationError{errors.New("the image could not be read")}
@@ -207,7 +203,7 @@ func checkLogo(data []byte) (string, error) {
 }
 
 func (s *Server) workspaceLogo(w http.ResponseWriter, r *http.Request) {
-	id, err := s.workspaceFromURL(r, "viewer")
+	id, err := s.workspaceFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -226,7 +222,7 @@ func (s *Server) workspaceLogo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setWorkspaceLogo(w http.ResponseWriter, r *http.Request) {
-	id, err := s.workspaceFromURL(r, "admin")
+	id, err := s.workspaceFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -250,7 +246,7 @@ func (s *Server) setWorkspaceLogo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteWorkspaceLogo(w http.ResponseWriter, r *http.Request) {
-	id, err := s.workspaceFromURL(r, "admin")
+	id, err := s.workspaceFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

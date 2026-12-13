@@ -25,19 +25,19 @@ import (
 // what the same plan says, with the person's choices. The plan is always made again on the server.
 
 type composeRequest struct {
-	Content string `json:"content"`
-	URL     string `json:"url"`
+	Content string `json:"content,omitempty"`
+	URL     string `json:"url,omitempty"`
 	// Values are the file's ${VAR}s.
-	Values map[string]string `json:"values"`
+	Values map[string]string `json:"values,omitempty"`
 	// Choices change the plan per Compose service.
-	Choices map[string]composeChoice `json:"choices"`
+	Choices map[string]composeChoice `json:"choices,omitempty"`
 	// ProjectID, for a preview, is the project the services would join (their names must be free).
-	ProjectID *uuid.UUID `json:"projectId"`
+	ProjectID *uuid.UUID `json:"projectId,omitempty"`
 }
 
 type composeChoice struct {
-	Managed *bool   `json:"managed"` // a database: a managed database, or a plain container
-	Public  *string `json:"public"`  // "domain", "tcp" or "" (private)
+	Managed *bool   `json:"managed,omitempty"`                   // a database: a managed database, or a plain container
+	Public  *string `json:"public,omitempty" enum:"domain,tcp,"` // "domain", "tcp" or "" (private)
 }
 
 type composePreview struct {
@@ -259,14 +259,19 @@ func (s *Server) previewCompose(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+type importComposeRequest struct {
+	projectParams
+	composeRequest
+}
+
 // POST /projects/{projectID}/compose
 func (s *Server) importCompose(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in composeRequest
+	var in importComposeRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -276,7 +281,7 @@ func (s *Server) importCompose(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	pv, err := s.planCompose(r.Context(), in, existing)
+	pv, err := s.planCompose(r.Context(), in.composeRequest, existing)
 	if err != nil {
 		s.fail(w, err)
 		return

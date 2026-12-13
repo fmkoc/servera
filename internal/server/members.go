@@ -25,7 +25,7 @@ type Member struct {
 	UserID   uuid.UUID `json:"userId"`
 	Name     string    `json:"name"`
 	Email    string    `json:"email"`
-	Role     string    `json:"role"`
+	Role     string    `json:"role" enum:"owner,admin,member,viewer"`
 	JoinedAt time.Time `json:"joinedAt"`
 }
 
@@ -33,7 +33,7 @@ type Invite struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspaceId"`
 	Email       string    `json:"email"`
-	Role        string    `json:"role"`
+	Role        string    `json:"role" enum:"owner,admin,member,viewer"`
 	InvitedBy   string    `json:"invitedBy,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	ExpiresAt   time.Time `json:"expiresAt"`
@@ -221,7 +221,7 @@ func (s *Server) actorRole(r *http.Request, min string) (uuid.UUID, string, erro
 }
 
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request) {
-	id, role, err := s.actorRole(r, "viewer")
+	id, role, err := s.actorRole(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -238,19 +238,16 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"members": members, "invites": invites})
+	writeJSON(w, http.StatusOK, workspaceMembersResponse{Members: members, Invites: invites})
 }
 
 func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
-	id, role, err := s.actorRole(r, "admin")
+	id, role, err := s.actorRole(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Email string `json:"email"`
-		Role  string `json:"role"`
-	}
+	var in createInviteRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -291,9 +288,10 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, nil, "workspace.invite", "workspace", &id, map[string]string{"email": inv.Email, "role": inv.Role})
 	emailed, mailErr := s.emailInvite(r.Context(), inv, tok)
-	out := map[string]any{"invite": inv, "token": tok, "emailed": emailed}
+	out := createInviteResponse{Invite: inv, Token: tok, Emailed: emailed}
 	if mailErr != nil {
-		out["emailError"] = mailErr.Error()
+		msg := mailErr.Error()
+		out.EmailError = &msg
 	}
 	writeJSON(w, http.StatusCreated, out)
 }
@@ -328,7 +326,7 @@ func article(role string) string {
 }
 
 func (s *Server) revokeInvite(w http.ResponseWriter, r *http.Request) {
-	id, _, err := s.actorRole(r, "admin")
+	id, _, err := s.actorRole(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -347,7 +345,7 @@ func (s *Server) revokeInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setMemberRole(w http.ResponseWriter, r *http.Request) {
-	id, role, err := s.actorRole(r, "admin")
+	id, role, err := s.actorRole(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -357,9 +355,7 @@ func (s *Server) setMemberRole(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Role string `json:"role"`
-	}
+	var in setMemberRoleRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -393,16 +389,16 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	self := target == principal(r.Context()).UserID
-	min := "admin"
-	if self {
-		min = "viewer" // anyone may leave
-	}
-	id, role, err := s.actorRole(r, min)
+	id, role, err := s.actorRole(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	if !self {
+		if !can(role, "admin") {
+			s.fail(w, errForbidden)
+			return
+		}
 		cur, err := s.store.WorkspaceRole(r.Context(), target, id)
 		if err != nil {
 			s.fail(w, ErrNotFound)

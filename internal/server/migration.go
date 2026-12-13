@@ -21,11 +21,11 @@ import (
 type Migration struct {
 	ID                 uuid.UUID      `json:"id"`
 	ProjectID          uuid.UUID      `json:"projectId"`
-	Source             string         `json:"source"` // railway
+	Source             string         `json:"source" enum:"railway"`
 	RailwayProjectID   string         `json:"railwayProjectId"`
 	RailwayProjectName string         `json:"railwayProjectName"`
 	HasToken           bool           `json:"hasToken"`
-	Environments       []MigrationEnv `json:"environments"`
+	Environments       []MigrationEnv `json:"environments" nullable:"false"`
 	CreatedAt          time.Time      `json:"createdAt"`
 	FinishedAt         *time.Time     `json:"finishedAt,omitempty"`
 
@@ -37,8 +37,8 @@ type MigrationEnv struct {
 	RailwayID     string             `json:"railwayId"`
 	Name          string             `json:"name"`
 	EnvironmentID uuid.UUID          `json:"environmentId"`
-	Services      []MigrationService `json:"services"`
-	Copies        []MigrationCopy    `json:"copies"`
+	Services      []MigrationService `json:"services" nullable:"false"`
+	Copies        []MigrationCopy    `json:"copies" nullable:"false"`
 	Cutover       *Cutover           `json:"cutover,omitempty"`
 }
 
@@ -47,14 +47,14 @@ type MigrationService struct {
 	RailwayID string    `json:"railwayId"`
 	ServiceID uuid.UUID `json:"serviceId"`
 	Name      string    `json:"name"`
-	Kind      string    `json:"kind"`             // app | database
-	Engine    string    `json:"engine,omitempty"` // postgres | mongo | redis: its data can be copied
+	Kind      string    `json:"kind" enum:"app,database"`
+	Engine    string    `json:"engine,omitempty" enum:"postgres,mysql,mongo,redis"` // present when its data can be copied
 }
 
 // MigrationCopy is the latest copy of a database's data from Railway, with what it verified.
 type MigrationCopy struct {
 	ServiceID  uuid.UUID              `json:"serviceId"`
-	State      string                 `json:"state"` // running | done | failed
+	State      string                 `json:"state" enum:"running,done,failed"`
 	StartedAt  time.Time              `json:"startedAt"`
 	FinishedAt *time.Time             `json:"finishedAt,omitempty"`
 	Error      string                 `json:"error,omitempty"`
@@ -64,21 +64,21 @@ type MigrationCopy struct {
 // Cutover is the switch of one environment: pause the Railway apps, copy the data a last time,
 // point the domains here. Move Back reverses it.
 type Cutover struct {
-	State      string          `json:"state"` // running | switched | failed | moving-back | moved-back
+	State      string          `json:"state" enum:"running,switched,failed,moving-back,moved-back"`
 	Pause      bool            `json:"pause"`
 	StartedAt  time.Time       `json:"startedAt"`
 	FinishedAt *time.Time      `json:"finishedAt,omitempty"`
-	Steps      []CutoverStep   `json:"steps"`
-	Domains    []CutoverDomain `json:"domains"`
+	Steps      []CutoverStep   `json:"steps" nullable:"false"`
+	Domains    []CutoverDomain `json:"domains" nullable:"false"`
 	// Stopped are the Railway deployments the pause stopped; Move Back (or a failure) redeploys them.
-	Stopped []string `json:"stopped"`
+	Stopped []string `json:"stopped" nullable:"false"`
 	Error   string   `json:"error,omitempty"`
 }
 
 type CutoverStep struct {
 	ID     string `json:"id"` // pause | copy | dns | certificate | proxy | revert | resume
 	Title  string `json:"title"`
-	State  string `json:"state"` // pending | running | done | failed | skipped
+	State  string `json:"state" enum:"pending,running,done,failed,skipped"`
 	Detail string `json:"detail,omitempty"`
 }
 
@@ -87,7 +87,7 @@ type CutoverStep struct {
 type CutoverDomain struct {
 	DomainID uuid.UUID `json:"domainId"`
 	Hostname string    `json:"hostname"`
-	Mode     string    `json:"mode"` // cloudflare | manual
+	Mode     string    `json:"mode" enum:"cloudflare,manual"`
 	// Proxy: the records were proxied by Cloudflare before; the proxy goes back on once the
 	// certificate is in place.
 	Proxy    bool `json:"proxy"`
