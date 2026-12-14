@@ -68,6 +68,8 @@ and the palette offers a prompt for your AI agent that builds and deploys it her
 | Joplin Server | Joplin Server, Postgres | Joplin Server Personal Use License |
 | Audiobookshelf | Audiobookshelf (with volumes), Root user (runs once, no port) | GPL-3.0 |
 | Matomo | Matomo (with a volume), MariaDB 11.8 | GPL-3.0-or-later |
+| Baserow | Baserow (with a volume), Postgres, Redis | MIT |
+| Vikunja | Vikunja (with a volume), Postgres | AGPL-3.0 |
 
 Each app gets a generated domain, its database's connection through references
 (`${{postgres.POSTGRES_PASSWORD}}`…) and new secrets of its own. Directus's first admin is
@@ -133,6 +135,8 @@ becomes the admin instead, sign up right after deploying.
 | Joplin Server | `admin@localhost` with `DEFAULT_ADMIN_PASSWORD`; change the email in your profile after signing in. Sign-up stays off (`SIGNUP_ENABLED`); make accounts for people in its admin pages, and point the Joplin apps at this service's domain to sync. |
 | Audiobookshelf | `root` with `AUDIOBOOKSHELF_ROOT_PASSWORD` (the Root user service's variables). Audiobookshelf asks the first visitor to create the root user and no variable sets it, so that one-shot service creates it as soon as Audiobookshelf answers, then exits; it does so on the first deploy only, so change the password in Audiobookshelf afterwards. A template cannot mount host folders, so the libraries live on volumes: add a library on `/audiobooks` and upload books in the browser, and one on `/podcasts` for podcasts from their feeds. |
 | Matomo | `admin` (`MATOMO_ADMIN_USER`) with `MATOMO_ADMIN_PASSWORD`. Matomo installs from a web wizard that anyone could finish first, so the template fills it in itself before Matomo answers on its domain, and the wizard is never open. The install also makes a first website, "My website" for `https://example.com` (`MATOMO_SITE_NAME`, `MATOMO_SITE_URL`): change it under Administration → Websites → Manage and copy its tracking code from there. These variables are read on the first deploy only, so change the password and email in Matomo afterwards. Before moving it to a domain of your own, add that domain under Administration → System → General settings → Trusted Matomo hostname, or Matomo refuses the sign-in there. Its files live on the volume, so Matomo updates from its own dashboard, not through image updates. |
+| Baserow | `admin@example.com` (`BASEROW_ADMIN_EMAIL`) with `BASEROW_ADMIN_PASSWORD`. Baserow's first account becomes its instance admin, so the template signs that one up as soon as Baserow answers (the first start takes a few minutes), then turns off sign-up; invite people to a workspace, or turn sign-up back on in Admin → Settings. It does so only while Baserow has no account, so change the email and password in Baserow afterwards, not in the variables. If its log says someone else signed up first, remove these services and deploy the template again. |
+| Vikunja | Starts closed: no sign-up page. Make your account in a shell: `servera ssh -s Vikunja`, then `./vikunja user create -u you -e you@example.com` (it asks for the password) and `./vikunja user set-admin --admin you`; add other people the same way, or set `VIKUNJA_SERVICE_ENABLEREGISTRATION` to `true` to let them sign up. |
 
 The **Template** palette groups them by category (Analytics, Security…); the menu beside its search
 shows one category, and the search covers names, categories and descriptions. The same templates are

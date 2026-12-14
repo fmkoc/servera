@@ -44,6 +44,10 @@ How to write an entry:
 - **Matomo template.** Web analytics that keeps the data on your own server, with goals and
   ecommerce reports, and funnels or heatmaps through plugins, in one step: Matomo on MariaDB 11.8,
   installed with its superuser's password generated, so its setup wizard is never open.
+- **Baserow template.** A no-code database and Airtable alternative, in one step: Baserow on
+  Postgres and Redis, with its first admin's password generated and sign-up off.
+- **Vikunja template.** Tasks and projects as lists, boards, Gantt charts and tables, in one step:
+  Vikunja on Postgres, with sign-up off until you open it.
 
 ### Changed
 
@@ -54,6 +58,10 @@ How to write an entry:
 
 ### Fixed
 
+- **A registry's passing refusal no longer fails a deployment.** Pulling an image that a registry
+  refused for a moment (its rate limit, an error on its side, a dropped connection) failed the
+  deployment at once; the pull is now tried again for about a minute and a half, and the deploy
+  log says so. A missing image or tag, or a refused login, still fails at once.
 - **A one-shot service that finishes quickly no longer fails its deployment.** A service that
   runs once and exits (a template's admin setup) took the port its image exposes, and when it
   finished within its first five seconds, before it counted as running, the deployment was marked
