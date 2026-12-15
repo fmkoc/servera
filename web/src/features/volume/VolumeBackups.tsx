@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArchiveRestore, CloudOff, CloudUpload, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,11 +9,11 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { Tooltip } from '@/components/ui/Tooltip'
-import { api, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { SCHEDULE_PRESETS, describeSchedule, presetOf } from '@/lib/backupSchedule'
 import { cn } from '@/lib/cn'
 import { absoluteTime, bytes, relativeTime } from '@/lib/format'
-import { finishedBackup, keys, useBackups, useIsAdmin, useRecovery, type BackupWatch } from '@/lib/queries'
+import { finishedBackup, useBackups, useCreateBackup, useIsAdmin, usePutConfig, useRecovery, useRestoreBackup, type BackupWatch } from '@/lib/queries'
 import { backupStatusInfo } from '@/lib/status'
 import type { Backup, CanvasService, Environment, Volume } from '@/lib/types'
 
@@ -25,7 +24,6 @@ const KEEP_DAYS = [3, 7, 14, 30, 90]
  * the running app, the backups with their notes, and Restore.
  */
 export function VolumeBackups({ environment, node, volume }: { environment: Environment; node: CanvasService; volume: Volume }) {
-  const qc = useQueryClient()
   const canEdit = useIsAdmin()
   const serviceId = node.service.id
   const envId = environment.id
@@ -37,7 +35,6 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
   const recovery = useRecovery(serviceId, envId)
   const [restoreTarget, setRestoreTarget] = useState<Backup | null>(null)
   const announced = useRef(new Set<string>())
-  const refreshList = () => void qc.invalidateQueries({ queryKey: keys.backups(serviceId, envId) })
 
   useEffect(() => {
     if (!done || announced.current.has(done.id)) return
@@ -46,25 +43,12 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
     else toast.error(`The backup failed: ${done.statusDetail || 'unknown error'}`)
   }, [done, volume.name])
 
-  const save = useMutation({
-    mutationFn: (b: typeof backupCfg) => api.putConfig(serviceId, envId, { ...node.config, backup: { ...backupCfg, ...b } }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.canvas(node.service.projectId, envId) }),
-  })
-  const create = useMutation({
-    mutationFn: () => api.createBackup(serviceId, envId),
-    onSuccess: () => {
-      setRequested({ since: Date.now(), kind: 'volume' })
-      refreshList()
-    },
-  })
-  const restore = useMutation({
-    mutationFn: (b: Backup) => api.restoreBackup(b.id),
-    onSuccess: () => {
-      setRestoreTarget(null)
-      toast.success('Restored. The app started again on the restored files.')
-      refreshList()
-    },
-    onError: refreshList,
+  const put = usePutConfig(node.service.projectId, serviceId, envId)
+  const save = (b: typeof backupCfg) => put.mutate({ ...node.config, backup: { ...backupCfg, ...b } })
+  const create = useCreateBackup(serviceId, envId)
+  const restore = useRestoreBackup(serviceId, envId, () => {
+    setRestoreTarget(null)
+    toast.success('Restored. The app started again on the restored files.')
   })
   const running = create.isPending || (requested !== null && !done)
   const offsite = recovery.data?.offsite
@@ -94,7 +78,7 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
             </p>
           </div>
           {!on && canEdit && (
-            <Button variant="primary" size="sm" loading={save.isPending} onClick={() => save.mutate({ schedule: SCHEDULE_PRESETS[0].cron, retentionDays: 7 })}>
+            <Button variant="primary" size="sm" loading={put.isPending} onClick={() => save({ schedule: SCHEDULE_PRESETS[0].cron, retentionDays: 7 })}>
               Turn On
             </Button>
           )}
@@ -111,7 +95,7 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
                   value={presetOf(backupCfg.schedule)}
                   onChange={(e) => {
                     const p = SCHEDULE_PRESETS.find((x) => x.id === e.target.value)
-                    if (p) save.mutate({ schedule: p.cron })
+                    if (p) save({ schedule: p.cron })
                   }}
                 >
                   {SCHEDULE_PRESETS.map((p) => (
@@ -128,7 +112,7 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
                   aria-label="Keep for"
                   className="h-8 w-32"
                   value={String(backupCfg.retentionDays ?? 14)}
-                  onChange={(e) => save.mutate({ retentionDays: Number(e.target.value) })}
+                  onChange={(e) => save({ retentionDays: Number(e.target.value) })}
                 >
                   {[...new Set([...KEEP_DAYS, backupCfg.retentionDays ?? 14])]
                     .sort((a, b) => a - b)
@@ -143,13 +127,13 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
             <div role="radiogroup" aria-label="While the volume is copied" className="grid grid-cols-2 gap-2.5">
               <Choice
                 on={!backupCfg.pause}
-                onSelect={() => save.mutate({ pause: false })}
+                onSelect={() => save({ pause: false })}
                 title="Keep the app running"
                 text="No interruption. A file written during the copy may be copied half-written; the backup names any that changed."
               />
               <Choice
                 on={!!backupCfg.pause}
-                onSelect={() => save.mutate({ pause: true })}
+                onSelect={() => save({ pause: true })}
                 title="Pause the app"
                 text="Every file copied whole, as at one moment. Requests wait while it is copied. For SQLite and other database files."
               />
@@ -164,7 +148,7 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
             Backups
           </h3>
           {/* One backup now, scheduled or not (before a risky change, say): an extra, not a duty. */}
-          <Button variant="ghost" size="sm" className="ml-auto" icon={<Archive className="size-3.5" />} loading={running} onClick={() => create.mutate()}>
+          <Button variant="ghost" size="sm" className="ml-auto" icon={<Archive className="size-3.5" />} loading={running} onClick={() => create.mutate('logical', { onSuccess: () => setRequested({ since: Date.now(), kind: 'volume' }) })}>
             Back Up Now
           </Button>
         </div>

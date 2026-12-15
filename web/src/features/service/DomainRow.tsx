@@ -9,7 +9,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { domainState } from '@/lib/domainState'
-import { relativeTime } from '@/lib/format'
+import { absoluteDate, relativeTime } from '@/lib/format'
 import { rateLimitLabel } from '@/lib/rateLimit'
 import { useFlash } from '@/lib/motion'
 import { cloudflareQuery, keys, useIsAdmin } from '@/lib/queries'
@@ -46,6 +46,8 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
     qc.setQueryData<Domain[]>(keys.domains(serviceId, envId), (list) => list?.map((x) => (x.id === fresh.id ? fresh : x)))
   const recheck = useMutation({
     mutationFn: () => api.recheckDomain(d.id),
+    // Shown beside its button, where the last check's time was.
+    meta: { silent: true },
     onSuccess: (fresh) => {
       replace(fresh)
       flashChecked()
@@ -58,7 +60,6 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
       replace(fresh)
       toast.success(fresh.protected ? `${d.hostname} is open only to this project's team` : `${d.hostname} is open to everyone`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const href = `${d.hostname.endsWith('.localhost') ? 'http' : 'https'}://${d.hostname}`
   const meta = [d.kind === 'generated' ? 'Generated' : 'Custom', d.targetPort ? `port ${d.targetPort}` : ''].filter(Boolean).join(' · ')
@@ -92,7 +93,7 @@ export function DomainRow({ d, serviceId, envId, onRemove }: { d: Domain; servic
             )}
             {d.dns?.state !== 'local' && <span className={toneText[state.tone]}> · {state.label}</span>}
             {d.dns?.state === 'live' && d.dns.certExpiresAt && (
-              <span className="text-fg-subtle"> · certificate until {new Date(d.dns.certExpiresAt).toLocaleDateString()}</span>
+              <span className="text-fg-subtle"> · certificate until {absoluteDate(d.dns.certExpiresAt)}</span>
             )}
           </span>
         </div>

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InfoTip } from '@/components/ui/InfoTip'
-import { errorMessage } from '@/lib/api'
 import type { PendingChanges } from '@/lib/pending'
 import { useDiscardChanges, useServiceChanges } from '@/lib/queries'
 import type { ServiceChanges, VariableChange } from '@/lib/types'
@@ -139,7 +138,6 @@ export function ChangesBar({
               toast.success('Changes discarded')
               onDiscarded()
             },
-            onError: (e) => toast.error(errorMessage(e)),
           })
         }
       >

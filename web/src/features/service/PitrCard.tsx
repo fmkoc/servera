@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
 import { absoluteTime, bytes, relativeTime } from '@/lib/format'
-import { keys, usePutConfig } from '@/lib/queries'
+import { keys, useDatabaseAction, usePutConfig } from '@/lib/queries'
 import type { Backup, BackupConfig, RecoveryInfo } from '@/lib/types'
 import { normalize } from './normalize'
 import { PointInTimePicker } from './PointInTimePicker'
@@ -50,17 +50,13 @@ export function PitrCard({
 
   const restore = useMutation({
     mutationFn: (iso: string) => api.pointInTimeRestore(service.id, envId, iso),
-    meta: { silent: true },
     onSuccess: async (svc) => {
       setConfirm(false)
       toast.success(`${svc.name} created`, { description: `${service.name} was not changed.` })
       await qc.refetchQueries({ queryKey: keys.canvas(ctx.projectId, envId) })
       ctx.selectService(svc.id)
     },
-    onError: (err) => {
-      setConfirm(false)
-      toast.error(errorMessage(err))
-    },
+    onError: () => setConfirm(false),
   })
 
   if (recoveryError) return <ErrorState message={errorMessage(recoveryError)} />
@@ -252,21 +248,16 @@ function Fact({ children }: { children: ReactNode }) {
 function MySQLLogState({ ctx, recovery }: { ctx: ServicePanelContext; recovery: RecoveryInfo }) {
   const { service } = ctx.node
   const staged = service.template === 'mariadb' && /--log-bin/.test(ctx.node.config.deploy.startCommand ?? '')
-  const enable = useMutation({
-    mutationFn: () => api.dbAction(service.id, ctx.environment.id, 'enable-binlog'),
-    meta: { silent: true },
-    onSuccess: (r) => {
-      ctx.markPending()
-      toast.info(r.message)
-    },
-    onError: (e) => toast.error(errorMessage(e)),
+  const enable = useDatabaseAction(service.id, ctx.environment.id, (r) => {
+    ctx.markPending()
+    toast.info(r.message)
   })
   if (service.template === 'mariadb' && !recovery.binlog?.enabled) {
     if (staged) return <>Turns on with the next deploy</>
     return (
       <span className="inline-flex items-center gap-2">
         Needs the binary log, which restarts the database
-        <Button size="sm" variant="primary" loading={enable.isPending} onClick={() => enable.mutate()}>
+        <Button size="sm" variant="primary" loading={enable.isPending} onClick={() => enable.mutate({ action: 'enable-binlog' })}>
           Turn On
         </Button>
       </span>

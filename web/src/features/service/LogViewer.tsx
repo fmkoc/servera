@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { IconButton } from '@/components/ui/IconButton'
 import { Kbd } from '@/components/ui/Kbd'
 import { cn } from '@/lib/cn'
+import { clockTime, dayMonth } from '@/lib/format'
 import { isTypingTarget } from '@/lib/platform'
 
 export interface LogEntry {
@@ -17,15 +18,6 @@ export interface LogEntry {
 }
 
 const barClass = { error: 'bg-danger', warn: 'bg-warning', info: 'bg-border-strong' }
-
-function stamp(iso: string): { day: string; time: string } {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return { day: '', time: '' }
-  return {
-    day: d.toLocaleDateString('en', { month: 'short', day: '2-digit' }),
-    time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-  }
-}
 
 /**
  * A log as a two-column table (time, message) with a level bar on each line, a filter on `/`,
@@ -53,7 +45,7 @@ export function LogViewer({
   const search = useRef<HTMLInputElement>(null)
   const needle = filter.trim().toLowerCase()
   const shown = useMemo(() => (needle ? lines.filter((l) => l.text.toLowerCase().includes(needle)) : lines), [lines, needle])
-  const multiDay = useMemo(() => lines.length > 1 && stamp(lines[0].ts).day !== stamp(lines[lines.length - 1].ts).day, [lines])
+  const multiDay = useMemo(() => lines.length > 1 && dayMonth(lines[0].ts) !== dayMonth(lines[lines.length - 1].ts), [lines])
   const cols = multiDay ? '9.5rem 1fr' : '6.25rem 1fr'
 
   useLayoutEffect(() => {
@@ -142,7 +134,6 @@ export function LogViewer({
           ) : (
             <div className="py-1.5 font-mono text-caption leading-[1.65]">
               {shown.map((l) => {
-                const t = stamp(l.ts)
                 const level = l.level ?? (l.stream === 'stderr' ? 'error' : 'info')
                 return (
                   <div
@@ -152,8 +143,8 @@ export function LogViewer({
                   >
                     <span className="flex gap-2.5 text-fg-subtle tabular-nums select-none" title={l.ts}>
                       <span aria-hidden className={cn('my-[3px] w-[3px] shrink-0 rounded-full', barClass[level])} />
-                      {multiDay && <span>{t.day}</span>}
-                      {t.time}
+                      {multiDay && <span>{dayMonth(l.ts)}</span>}
+                      {clockTime(l.ts)}
                     </span>
                     <span
                       className={cn(

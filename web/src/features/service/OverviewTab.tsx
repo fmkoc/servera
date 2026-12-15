@@ -15,7 +15,7 @@ import { cn } from '@/lib/cn'
 import { deploymentNodeNames, replicasWithNodes } from '@/lib/replicas'
 import { describeSchedule } from '@/lib/cron'
 import { domainState } from '@/lib/domainState'
-import { absoluteTime, bytes, megabytes, percent, relativeTime } from '@/lib/format'
+import { absoluteTime, bytes, clockTime, dayTime, megabytes, percent, relativeTime } from '@/lib/format'
 import { keys, useDeploy, useDeployments, useNodes, useRedeploy, useTCPProxies } from '@/lib/queries'
 import { deploymentReason, deploymentStatusInfo, isInProgress, serviceStatusInfo } from '@/lib/status'
 import { triggerName } from '@/lib/triggers'
@@ -341,12 +341,12 @@ function Activity({ ctx, running }: { ctx: ServicePanelContext; running: boolean
   const envId = ctx.environment.id
   const hasHTTP = service.kind !== 'database' && domains.length > 0
   const metrics = useQuery({
-    queryKey: ['service', service.id, envId, 'metrics', range.metrics],
+    queryKey: keys.serviceMetrics(service.id, envId, range.metrics),
     queryFn: () => api.serviceMetrics(service.id, envId, range.metrics),
     refetchInterval: 60_000,
   })
   const http = useQuery({
-    queryKey: ['service', service.id, envId, 'http-metrics', range.http],
+    queryKey: keys.httpMetrics(service.id, envId, range.http),
     queryFn: () => api.httpMetrics(service.id, envId, range.http),
     refetchInterval: 30_000,
     enabled: hasHTTP,
@@ -481,8 +481,7 @@ function Trend({
   const hover = at !== null && values[at] !== undefined
   // The day too when the range spans more than one.
   const long = times.length > 1 && new Date(times[times.length - 1]).getTime() - new Date(times[0]).getTime() > 86_400_000
-  const clock = (iso: string) =>
-    new Date(iso).toLocaleString('en-GB', long ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' })
+  const clock = (iso: string) => (long ? dayTime(iso) : clockTime(iso, { seconds: false }))
   return (
     <div className="flex items-center gap-3">
       <div className="w-32 shrink-0">

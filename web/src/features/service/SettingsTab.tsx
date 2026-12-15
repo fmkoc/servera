@@ -54,7 +54,7 @@ import { repoLabel, repoName, repoProvider } from '@/lib/github'
 import { bytes, relativeTime } from '@/lib/format'
 import { isTypingTarget } from '@/lib/platform'
 import { presetOf, SCHEDULE_PRESETS } from '@/lib/backupSchedule'
-import { keys, useDomains, useNodes, usePutConfig, useServiceConfig, useTCPProxies, useUpdateService, useVolumes } from '@/lib/queries'
+import { functionRuntimesQuery, keys, useDomains, useNodes, usePutConfig, useServiceConfig, useTCPProxies, useUpdateService, useVolumes } from '@/lib/queries'
 import type { Builder, RestartPolicy, ServiceConfig } from '@/lib/types'
 import { DomainRow } from './DomainRow'
 import { normalize } from './normalize'
@@ -413,7 +413,7 @@ function SourceSettings({ draft, ctx }: { draft: Draft; ctx: ServicePanelContext
 /** A function's source (ADR 0067): its runtime, and whether it answers requests or keeps running. */
 function FunctionSourceSettings({ draft }: { draft: Draft }) {
   const { c, set } = draft
-  const runtimes = useQuery({ queryKey: keys.functionRuntimes, queryFn: api.functionRuntimes, staleTime: Infinity })
+  const runtimes = useQuery(functionRuntimesQuery)
   const rt = runtimes.data?.find((r) => r.key === c.source.runtime)
   const version = (v?: string) => (v ?? '').replace(/-\d+$/, '')
   const cron = !!c.deploy.cronSchedule
@@ -912,7 +912,7 @@ function TCPProxies({ ctx }: { ctx: ServicePanelContext }) {
   const [confirmOff, setConfirmOff] = useState(false)
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: keys.tcpProxies(service.id, envId) })
-    void qc.invalidateQueries({ queryKey: ['service', service.id, envId] })
+    void qc.invalidateQueries({ queryKey: keys.serviceScoped(service.id, envId) })
   }
   const create = useMutation({ mutationFn: () => api.createTCPProxy(service.id, envId), onSuccess: refresh })
   const del = useMutation({
@@ -925,7 +925,6 @@ function TCPProxies({ ctx }: { ctx: ServicePanelContext }) {
   const requireTLS = useMutation({
     mutationFn: (v: { id: string; on: boolean }) => api.updateTCPProxy(v.id, { requireTls: v.on }),
     onSuccess: refresh,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const proxy = proxies.data?.[0]
   return (
@@ -1193,7 +1192,6 @@ function NodeSetting({ ctx }: { ctx: ServicePanelContext }) {
   const [confirm, setConfirm] = useState(false)
   const move = useMutation({
     mutationFn: (nodeId: string) => api.moveService(service.id, ctx.environment.id, nodeId),
-    meta: { silent: true },
     onSuccess: (res) => {
       setConfirm(false)
       setTarget('')
@@ -1202,10 +1200,7 @@ function NodeSetting({ ctx }: { ctx: ServicePanelContext }) {
       void qc.invalidateQueries({ queryKey: keys.serviceScoped(service.id, ctx.environment.id) })
       void qc.invalidateQueries({ queryKey: keys.nodes })
     },
-    onError: (err) => {
-      setConfirm(false)
-      toast.error(errorMessage(err))
-    },
+    onError: () => setConfirm(false),
   })
   const list = nodes.data ?? []
   const current = list.find((n) => n.id === deployment?.nodeId)
@@ -1374,7 +1369,7 @@ function PasswordSetting({ ctx }: { ctx: ServicePanelContext }) {
   const envId = ctx.environment.id
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
-  const key = ['service', service.id, envId, 'password-rotation']
+  const key = keys.passwordRotation(service.id, envId)
   const rotation = useQuery({
     queryKey: key,
     queryFn: () => api.passwordRotation(service.id, envId).catch(() => null),
@@ -1409,7 +1404,6 @@ function PasswordSetting({ ctx }: { ctx: ServicePanelContext }) {
           {r.error && <p className="mt-1 text-caption text-danger">{r.error}</p>}
         </div>
       )}
-      {reset.error && <ErrorState message={errorMessage(reset.error)} />}
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

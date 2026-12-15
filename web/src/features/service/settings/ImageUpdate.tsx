@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import { nextWindow } from '@/lib/updateWindow'
 import type { ServicePanelContext } from '../ServicePanel'
 import { ImageCard, UpdateStrip } from './ImageCard'
@@ -27,7 +28,7 @@ export function ImageUpdate({ ctx }: { ctx: ServicePanelContext }) {
   const envId = ctx.environment.id
   const qc = useQueryClient()
   const [confirm, setConfirm] = useState(false)
-  const updates = useQuery({ queryKey: ['image-updates', ctx.projectId, envId], queryFn: () => api.imageUpdates(ctx.projectId, envId) })
+  const updates = useQuery({ queryKey: keys.imageUpdates(ctx.projectId, envId), queryFn: () => api.imageUpdates(ctx.projectId, envId) })
   const update = updates.data?.find((u) => u.serviceId === service.id)
   const isDatabase = service.kind === 'database'
   // With an update window (ADR 0053), when the newer image will be taken without Update.
@@ -35,14 +36,12 @@ export function ImageUpdate({ ctx }: { ctx: ServicePanelContext }) {
   const auto = window ? nextWindow(window) : undefined
   const apply = useMutation({
     mutationFn: () => api.applyImageUpdate(service.id, envId),
-    meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)
       toast.success(`Deploying the newest image of ${update?.image ?? 'the service'}`)
-      void qc.invalidateQueries({ queryKey: ['image-updates', ctx.projectId, envId] })
-      void qc.invalidateQueries({ queryKey: ['canvas', ctx.projectId] })
+      void qc.invalidateQueries({ queryKey: keys.imageUpdates(ctx.projectId, envId) })
+      void qc.invalidateQueries({ queryKey: keys.projectCanvases(ctx.projectId) })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   // A deployment from before digests were recorded: what its node said it runs.
   const running = deployment?.status === 'active' ? (deployment.source.digest ?? update?.currentDigest) : undefined

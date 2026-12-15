@@ -6,9 +6,9 @@ import { Choice } from '@/components/ui/Choice'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { api, errorMessage } from '@/lib/api'
+import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { keys } from '@/lib/queries'
+import { functionRuntimesQuery } from '@/lib/queries'
 import type { CreateServiceInput } from '@/lib/types'
 import { RepoPicker } from '@/components/RepoPicker'
 
@@ -39,7 +39,7 @@ export function NewFunctionForm({
   onBack: () => void
   onSubmit: (input: CreateServiceInput) => void
 }) {
-  const runtimes = useQuery({ queryKey: keys.functionRuntimes, queryFn: api.functionRuntimes, staleTime: Infinity })
+  const runtimes = useQuery(functionRuntimesQuery)
   const [runtime, setRuntime] = useState('bun')
   const [starter, setStarter] = useState<Starter>('http')
   const [name, setName] = useState('')

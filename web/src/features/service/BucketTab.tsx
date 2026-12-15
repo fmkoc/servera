@@ -10,7 +10,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage, isApiError } from '@/lib/api'
 import { bytes, relativeTime } from '@/lib/format'
-import { useDeploy } from '@/lib/queries'
+import { keys, useDeploy } from '@/lib/queries'
 import type { ServicePanelContext } from './ServicePanel'
 
 /** S3 bucket of a bucket service in the current environment: endpoint, usage and credentials. */
@@ -21,7 +21,7 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
   const create = useDeploy(ctx.projectId, envId)
   const [reveal, setReveal] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const key = ['service', service.id, envId, 'bucket']
+  const key = keys.bucket(service.id, envId)
   const bucket = useQuery({
     queryKey: key,
     queryFn: () => api.bucket(service.id, envId),
@@ -31,6 +31,8 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
   const [confirmRestore, setConfirmRestore] = useState(false)
   const mirror = useMutation({
     mutationFn: () => api.mirrorBucket(service.id, envId),
+    // Shown under its button.
+    meta: { silent: true },
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: key })
       toast.success(`Off-site copy up to date (${r.uploaded} new or changed)`)
@@ -162,7 +164,6 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
             </Button>
           </div>
           {mirror.error && <ErrorState message={errorMessage(mirror.error)} />}
-          {restore.error && <ErrorState message={errorMessage(restore.error)} />}
           <ConfirmDialog
             open={confirmRestore}
             onOpenChange={setConfirmRestore}
@@ -185,7 +186,6 @@ export function BucketTab({ ctx }: { ctx: ServicePanelContext }) {
           <div>
             <Button onClick={() => setConfirm(true)}>Reset credentials</Button>
           </div>
-          {reset.error && <ErrorState message={errorMessage(reset.error)} />}
           <ConfirmDialog
             open={confirm}
             onOpenChange={setConfirm}

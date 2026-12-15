@@ -9,7 +9,7 @@ import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Pop
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { modKey } from '@/lib/platform'
-import { keys } from '@/lib/queries'
+import { keys, useCreateBackup } from '@/lib/queries'
 import type { DatabaseEngine, MongoDocument, MongoResult } from '@/lib/types'
 import { DataGrid } from './DataGrid'
 import { count, queryHistory, remember } from './format'
@@ -58,10 +58,7 @@ export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: st
       setHistory(queryHistory(histKey))
     },
   })
-  const backup = useMutation({
-    mutationFn: () => api.createBackup(serviceId, envId),
-    onSuccess: () => toast.success('Backup started: it shows in Backups'),
-  })
+  const backup = useCreateBackup(serviceId, envId)
   const submit = () => {
     if (text.trim()) run.mutate(text)
   }
@@ -126,7 +123,7 @@ export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: st
             </label>
           )}
           {write && (
-            <Button size="xs" variant="ghost" icon={<Archive className="size-3" />} loading={backup.isPending} onClick={() => backup.mutate()}>
+            <Button size="xs" variant="ghost" icon={<Archive className="size-3" />} loading={backup.isPending} onClick={() => backup.mutate('logical', { onSuccess: () => toast.success('Backup started: it shows in Backups') })}>
               Back Up First
             </Button>
           )}

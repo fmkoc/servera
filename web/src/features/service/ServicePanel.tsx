@@ -8,7 +8,6 @@ import { TabsContent, TabsRoot } from '@/components/ui/Tabs'
 import { cn } from '@/lib/cn'
 import { isTypingTarget } from '@/lib/platform'
 import { pendingChanges } from '@/lib/pending'
-import { errorMessage } from '@/lib/api'
 import { useDeployChanges } from '@/lib/queries'
 import { serviceKindLabel } from '@/lib/serviceKind'
 import type { CanvasService, Environment } from '@/lib/types'
@@ -157,7 +156,6 @@ export function ServicePanel({
           toast.success(`Deploying ${service.name}`)
           afterDeploy()
         },
-        onError: (e) => toast.error(errorMessage(e)),
       },
     )
 

@@ -2,7 +2,7 @@ import { CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Popover'
 import { cn } from '@/lib/cn'
-import { absoluteTime } from '@/lib/format'
+import { absoluteDate, absoluteTime, monthYear } from '@/lib/format'
 
 const DAY = 86_400_000
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
@@ -113,7 +113,7 @@ export function PointInTimePicker({
 
         <div className="mb-1 flex items-center">
           <span className="flex-1 text-body font-medium">
-            {month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+            {monthYear(month.toISOString())}
           </span>
           <button
             type="button"
@@ -149,7 +149,7 @@ export function PointInTimePicker({
                 type="button"
                 disabled={!inWindow(d)}
                 aria-pressed={d === day}
-                aria-label={new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+                aria-label={absoluteDate(new Date(d).toISOString())}
                 className={cn(
                   'h-8 rounded-md tabular-nums transition-colors disabled:text-fg-subtle/40',
                   d === day ? 'bg-fg font-medium text-bg' : 'enabled:hover:bg-surface-2',

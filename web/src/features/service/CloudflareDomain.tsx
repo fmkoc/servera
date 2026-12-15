@@ -62,6 +62,7 @@ function PlanView({ plan }: { plan: CloudflarePlan }) {
 export function CloudflareDomain({ d, live, onDomain }: { d: Domain; live: boolean; onDomain: (d: Domain) => void }) {
   const [plan, setPlan] = useState<CloudflarePlan | null>(null)
   const [confirmBack, setConfirmBack] = useState(false)
+  // Each shows its failure itself, under its button.
   const review = useMutation({ mutationFn: () => api.domainCloudflarePlan(d.id), meta: { silent: true }, onSuccess: setPlan })
   const apply = useMutation({
     mutationFn: (hash: string) => api.applyDomainCloudflare(d.id, hash),

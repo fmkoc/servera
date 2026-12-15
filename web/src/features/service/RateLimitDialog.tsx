@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Field, Input, Select } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { RATE_WINDOWS, rateLimitLabel } from '@/lib/rateLimit'
 import type { Domain } from '@/lib/types'
 
@@ -56,7 +56,6 @@ function RateLimitForm({ d, onDone, onCancel }: { d: Domain; onDone: (d: Domain)
       toast.success(fresh.rateLimit ? `${d.hostname}: ${rateLimitLabel(fresh.rateLimit)} per visitor` : `${d.hostname} has no rate limit`)
       onDone(fresh)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const go = (e: FormEvent) => {
     e.preventDefault()

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, CircleAlert, Info, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -10,7 +10,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, duration, relativeTime } from '@/lib/format'
-import { keys } from '@/lib/queries'
+import { keys, useDatabaseAction } from '@/lib/queries'
 import type { DatabaseEngine, DBFinding, EngineHealth, PGHealth, RedisHealth } from '@/lib/types'
 import { compact, count } from './format'
 
@@ -31,22 +31,16 @@ export function HealthView({
   canEdit: boolean
   onPendingDeploy: () => void
 }) {
-  const qc = useQueryClient()
-  const key = keys.dbHealth(serviceId, envId)
   const health = useQuery({
-    queryKey: key,
+    queryKey: keys.dbHealth(serviceId, envId),
     queryFn: () => api.dbHealth(serviceId, envId),
     refetchInterval: 30_000,
   })
-  const action = useMutation({
-    mutationFn: ({ action, table }: { action: string; table?: string }) => api.dbAction(serviceId, envId, action, table),
-    onSuccess: (r) => {
-      if (r.pendingDeploy) {
-        onPendingDeploy()
-        toast.info(r.message)
-      } else toast.success(r.message)
-      void qc.invalidateQueries({ queryKey: key })
-    },
+  const action = useDatabaseAction(serviceId, envId, (r) => {
+    if (r.pendingDeploy) {
+      onPendingDeploy()
+      toast.info(r.message)
+    } else toast.success(r.message)
   })
 
   if (health.isError) return <ErrorState message={errorMessage(health.error)} onRetry={() => void health.refetch()} />

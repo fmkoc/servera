@@ -13,7 +13,7 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
 import { describeSchedule, lossIfServerLost } from '@/lib/backupSchedule'
 import { absoluteTime, bytes, relativeTime } from '@/lib/format'
-import { finishedBackup, keys, useBackups, useRecovery, type BackupWatch } from '@/lib/queries'
+import { finishedBackup, keys, useBackups, useCreateBackup, useRecovery, useRestoreBackup, type BackupWatch } from '@/lib/queries'
 import { engineInfo } from '@/lib/serviceKind'
 import { backupStatusInfo } from '@/lib/status'
 import type { Backup } from '@/lib/types'
@@ -58,23 +58,17 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
     void qc.invalidateQueries({ queryKey: keys.recovery(service.id, envId) })
   }, [done, qc, service.id, envId])
 
-  const create = useMutation({
-    mutationFn: (kind: 'logical' | 'base') =>
-      kind === 'base' ? api.createBaseBackup(service.id, envId) : api.createBackup(service.id, envId),
-    onSuccess: (_res, kind) => {
-      setRequested({ since: Date.now(), kind })
-      toast.message(kind === 'base' ? 'Taking a restore point' : 'Backup started')
-      refresh()
-    },
-  })
-  const restore = useMutation({
-    mutationFn: (b: Backup) => api.restoreBackup(b.id),
-    onSuccess: () => {
-      setRestoreTarget(null)
-      toast.success('Backup restored')
-      refresh()
-    },
-    onError: refresh,
+  const create = useCreateBackup(service.id, envId)
+  const take = (kind: 'logical' | 'base') =>
+    create.mutate(kind, {
+      onSuccess: () => {
+        setRequested({ since: Date.now(), kind })
+        toast.message(kind === 'base' ? 'Taking a restore point' : 'Backup started')
+      },
+    })
+  const restore = useRestoreBackup(service.id, envId, () => {
+    setRestoreTarget(null)
+    toast.success('Backup restored')
   })
   const busy = (kind: 'logical' | 'base') =>
     (create.isPending && create.variables === kind) || (requested?.kind === kind && !done)
@@ -94,7 +88,7 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
           recoveryError={recovery.error}
           latestBase={latestBase}
           takingRestorePoint={busy('base')}
-          onTakeRestorePoint={() => create.mutate('base')}
+          onTakeRestorePoint={() => take('base')}
         />
       )}
 
@@ -125,7 +119,7 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
               )}
             </p>
           </div>
-          <Button variant="primary" icon={<Archive className="size-3.5" />} loading={busy('logical')} onClick={() => create.mutate('logical')}>
+          <Button variant="primary" icon={<Archive className="size-3.5" />} loading={busy('logical')} onClick={() => take('logical')}>
             Back Up Now
           </Button>
         </div>
@@ -228,6 +222,7 @@ function ImportDataSection({ ctx, onDone }: { ctx: ServicePanelContext; onDone: 
   const engine = engineInfo(service)?.label ?? service.template
   const importData = useMutation({
     mutationFn: () => api.importData(service.id, ctx.environment.id, url.trim()),
+    // Its toast says that it was the import that failed.
     meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)

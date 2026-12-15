@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { Field, Input, Select, Switch } from '@/components/ui/Input'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
+import { keys } from '@/lib/queries'
 import type { ServicePanelContext } from './ServicePanel'
 import { Setting } from './settings/primitives'
 
@@ -26,7 +27,7 @@ export function MonitorsSection({ ctx }: { ctx: ServicePanelContext }) {
   const { service } = ctx.node
   const envId = ctx.environment.id
   const qc = useQueryClient()
-  const key = ['service', service.id, envId, 'monitors']
+  const key = keys.monitors(service.id, envId)
   const monitors = useQuery({ queryKey: key, queryFn: () => api.monitors(service.id, envId), refetchInterval: 60_000 })
   const [adding, setAdding] = useState(false)
   const [metric, setMetric] = useState('cpu_percent')
@@ -37,6 +38,8 @@ export function MonitorsSection({ ctx }: { ctx: ServicePanelContext }) {
   const create = useMutation({
     mutationFn: () =>
       api.createMonitor(service.id, envId, { metric, comparison, threshold: Number(threshold), durationMinutes: Number(minutes) || 5 }),
+    // The form shows a failure itself.
+    meta: { silent: true },
     onSuccess: () => {
       setAdding(false)
       setThreshold('')
