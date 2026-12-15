@@ -30,8 +30,6 @@ export default tseslint.config(
     // Files whose query keys have not moved to `keys` yet (#66). Each area's pull request takes its
     // files off this list; the rule then holds for them, and for every new file.
     files: [
-      'src/components/stackMarks.ts',
-      'src/features/compose/ComposeImportPage.tsx',
       'src/features/database/DatabaseSection.tsx',
       'src/features/database/HealthView.tsx',
       'src/features/database/HighAvailability.tsx',
@@ -42,7 +40,6 @@ export default tseslint.config(
       'src/features/database/RedisData.tsx',
       'src/features/database/RedisVersionSetting.tsx',
       'src/features/database/VersionSetting.tsx',
-      'src/features/new/NewProjectPage.tsx',
       'src/features/project/CommandPalette.tsx',
       'src/features/project/CutoverDialog.tsx',
       'src/features/project/ProjectCanvas.tsx',

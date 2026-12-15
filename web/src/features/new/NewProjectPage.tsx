@@ -26,10 +26,11 @@ import { ServiceIcon } from '@/components/ServiceIcon'
 import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
+import { copyText } from '@/lib/clipboard'
 import { paletteFilter } from '@/lib/paletteFilter'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
-import { keys, useTemplates } from '@/lib/queries'
+import { keys, stacksQuery, useTemplates } from '@/lib/queries'
 import { useGitHubRepos, useWorkspace } from '@/lib/workspace'
 import { repoLabel, repoProvider, repoSource } from '@/lib/github'
 import { GitProviderMark } from '@/components/GitProviderMark'
@@ -73,7 +74,6 @@ export function NewProjectPage() {
 
   // Creates the project, then what goes in it, then opens it on that service.
   const start = useMutation({
-    meta: { silent: true },
     mutationFn: async ({ name, fill }: { name: string; label: string; fill?: (projectId: string, envId: string) => Promise<string | undefined> }) => {
       const { project, environment } = await api.createProject({ name, workspaceId: workspace?.id })
       let service: string | undefined
@@ -88,7 +88,6 @@ export function NewProjectPage() {
       void qc.invalidateQueries({ queryKey: keys.projects })
       void navigate({ to: '/projects/$projectId', params: { projectId: project }, search: { env, service } })
     },
-    onError: (err) => toast.error(errorMessage(err)),
   })
   const busy = start.isPending ? start.variables?.label : undefined
 
@@ -183,7 +182,7 @@ function RootView({
   const prose = q.includes(' ') && !url
   const [copied, setCopied] = useState(false)
   // A template is found by its name from here too: the catalog says which there are (ADR 0040).
-  const stacks = useQuery({ queryKey: ['stacks'], queryFn: api.stacks, staleTime: Infinity })
+  const stacks = useQuery(stacksQuery)
   const templateWords = (stacks.data ?? []).map((st) => `${st.name} ${st.key}`).join(' ')
   return (
     <Command filter={paletteFilter} label="New project" loop shouldFilter={!url && !image}>
@@ -240,12 +239,10 @@ function RootView({
               forceMount
               icon={<Bot className="size-4" />}
               onSelect={() => {
-                void navigator.clipboard.writeText(agentPrompt(window.location.origin, q)).then(() => {
-                  setCopied(true)
-                  toast.success('Prompt copied: paste it into your AI agent', {
-                    action: { label: 'Set up an agent', onClick: () => (window.location.href = '/agents') },
-                  })
-                })
+                void copyText(agentPrompt(window.location.origin, q), 'Prompt', {
+                  next: 'paste it into your AI agent',
+                  action: { label: 'Set up an agent', onClick: () => (window.location.href = '/agents') },
+                }).then(setCopied)
               }}
             >
               {copied ? 'Copied the prompt' : 'Copy a prompt for your agent'}
@@ -359,7 +356,7 @@ function DatabaseView({ query, setQuery, busy, back, onPick }: ViewProps & { bac
 }
 
 function TemplateView({ query, setQuery, busy, back, onPick }: ViewProps & { back: () => void; onPick: (st: Stack) => void }) {
-  const stacks = useQuery({ queryKey: ['stacks'], queryFn: api.stacks, staleTime: Infinity })
+  const stacks = useQuery(stacksQuery)
   const [category, setCategory] = useState<string>()
   const all = stacks.data ?? []
   // Categories in alphabetical order, each with its templates by name; a chosen one narrows the list

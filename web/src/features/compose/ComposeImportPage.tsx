@@ -11,7 +11,7 @@ import { api, errorMessage } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace'
 import { cn } from '@/lib/cn'
 import { pluralize } from '@/lib/format'
-import { useProject } from '@/lib/queries'
+import { keys, useProject } from '@/lib/queries'
 import type { ComposeChoice, ComposePlan, ComposePreview, ComposePublic } from '@/lib/types'
 import { ComposeInspector } from './ComposeInspector'
 import { ComposePreviewCanvas } from './ComposePreviewCanvas'
@@ -82,7 +82,7 @@ export function ComposeImportPage() {
 
   const request = useDebounced({ content, values, choices }, 450)
   const preview = useQuery({
-    queryKey: ['compose-preview', projectId, request],
+    queryKey: keys.composePreview(projectId, request),
     queryFn: () => api.composePreview({ ...request, projectId }),
     enabled: request.content.trim().length > 0,
     placeholderData: keepPreviousData,
@@ -96,7 +96,6 @@ export function ComposeImportPage() {
       setSource('paste')
       toast.success('Fetched the file')
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const plan: ComposePlan | undefined = content.trim() ? preview.data?.plan : undefined
@@ -123,7 +122,6 @@ export function ComposeImportPage() {
       toast.success(`Imported ${pluralize(plan?.services.length ?? 0, 'service')}`)
       void navigate({ to: '/projects/$projectId', params: { projectId: pid } })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const choose = (service: string, c: ComposeChoice) => setChoices((prev) => ({ ...prev, [service]: { ...prev[service], ...c } }))

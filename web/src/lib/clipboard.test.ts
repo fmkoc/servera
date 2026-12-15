@@ -12,10 +12,17 @@ afterEach(() => {
 test('says what was copied', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
-  await copyText('GET /', 'Message')
+  expect(await copyText('GET /', 'Message')).toBe(true)
   expect(writeText).toHaveBeenCalledWith('GET /')
-  expect(toast.success).toHaveBeenCalledExactlyOnceWith('Message copied')
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith('Message copied', { action: undefined })
   expect(toast.error).not.toHaveBeenCalled()
+})
+
+test('says what to do with it next', async () => {
+  vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+  const action = { label: 'Set up an agent', onClick: vi.fn() }
+  await copyText('Build me a shop', 'Prompt', { next: 'paste it into your AI agent', action })
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith('Prompt copied: paste it into your AI agent', { action })
 })
 
 test.each([
@@ -23,7 +30,7 @@ test.each([
   ['has no clipboard on a page without HTTPS', {}],
 ])('says it could not copy when the browser %s', async (_why, navigator) => {
   vi.stubGlobal('navigator', navigator)
-  await copyText('GET /', 'Message')
+  expect(await copyText('GET /', 'Message')).toBe(false)
   expect(toast.success).not.toHaveBeenCalled()
   expect(toast.error).toHaveBeenCalledExactlyOnceWith('Could not copy')
 })

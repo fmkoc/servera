@@ -2,7 +2,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isApiError } from './api'
 import { withViewTransition } from './motion'
-import type { APIToken, Backup, Canvas, Deployment, EnvSyncRequest, ObsMetric, PoolingConfig, Service, ServiceConfig, UUID, VariablesPatch } from './types'
+import type { APIToken, Backup, Canvas, ComposeRequest, Deployment, EnvSyncRequest, ObsMetric, PoolingConfig, Service, ServiceConfig, UUID, VariablesPatch } from './types'
 
 // An `all…` or `project…` key is a prefix: invalidating it reaches every key that starts with it.
 export const keys = {
@@ -25,6 +25,8 @@ export const keys = {
   functionCode: (serviceId: string, environmentId: string) => ['functions', 'code', serviceId, environmentId] as const,
   checklist: ['setup', 'checklist'] as const,
   templates: ['templates'] as const,
+  stacks: ['stacks'] as const,
+  composePreview: (projectId: UUID | undefined, request: ComposeRequest) => ['compose-preview', projectId, request] as const,
   nodes: ['nodes'] as const,
   nodeMetrics: (id: UUID, since: string) => ['node', id, 'metrics', since] as const,
   nodeContents: (id: UUID) => ['node', id, 'contents'] as const,
@@ -99,6 +101,8 @@ export const registriesQuery = (workspaceId: UUID) =>
   queryOptions({ queryKey: keys.registries(workspaceId), queryFn: () => api.registries(workspaceId) })
 
 export const useTemplates = () => useQuery({ queryKey: keys.templates, queryFn: api.templates, staleTime: Infinity })
+/** The stacks a project can start from, each with its mark (ADR 0040). */
+export const stacksQuery = queryOptions({ queryKey: keys.stacks, queryFn: api.stacks, staleTime: Infinity })
 export const useNodes = (refetchInterval: number | false = 5000) =>
   useQuery({ queryKey: keys.nodes, queryFn: api.nodes, refetchInterval })
 

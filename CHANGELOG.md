@@ -34,6 +34,8 @@ How to write an entry:
   showed the same error twice.
 - **Copying your recovery codes says Copied only once they are on the clipboard.** It said so even
   when the browser had refused.
+- **Copying a new project's prompt for an agent says so when the browser refuses it**; it ended in
+  silence before.
 
 ## v0.1.0-rc.19 (2026-12-16)
 
