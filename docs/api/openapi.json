@@ -13953,6 +13953,34 @@
         },
         "type": "object"
       },
+      "DatabaseSupport": {
+        "properties": {
+          "engine": {
+            "description": "What the database speaks: MariaDB is mysql, Valkey is redis.",
+            "enum": [
+              "postgres",
+              "mysql",
+              "redis",
+              "mongo"
+            ],
+            "type": "string"
+          },
+          "importFromUrl": {
+            "description": "Whether import-data can copy another server's data into it.",
+            "type": "boolean"
+          },
+          "pointInTimeRecovery": {
+            "description": "Whether it can be restored to a moment between two backups. Whether that is on, and how far back it reaches, is in recovery.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "engine",
+          "importFromUrl",
+          "pointInTimeRecovery"
+        ],
+        "type": "object"
+      },
       "DbActionRequest": {
         "properties": {
           "action": {
@@ -20239,6 +20267,10 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseSupport",
+            "description": "What the service can do as a database. Only databases have it."
           },
           "icon": {
             "type": "string"

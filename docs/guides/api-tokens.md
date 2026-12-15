@@ -32,6 +32,10 @@ Each operation's `x-servera-access` gives the minimum project or workspace role,
 as a workspace member role to create a project, the admin role in both workspaces to move one, or
 instance administrator access to enable writes in a database query.
 
+A service that is a database has a `database` object: its `engine` (MariaDB is `mysql`, Valkey is
+`redis`), and whether it can do `importFromUrl` and `pointInTimeRecovery`. Read these rather than
+the service's `template`: they can depend on more than the engine, and a standby has neither.
+
 ## Scopes
 
 | Option | Effect |

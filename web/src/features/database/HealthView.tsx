@@ -10,8 +10,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, duration, relativeTime } from '@/lib/format'
-import type { DBFinding, EngineHealth, PGHealth, RedisHealth } from '@/lib/types'
-import type { BrowserEngine } from './DatabaseTab'
+import type { DatabaseEngine, DBFinding, EngineHealth, PGHealth, RedisHealth } from '@/lib/types'
 import { compact, count } from './format'
 
 /**
@@ -27,7 +26,7 @@ export function HealthView({
 }: {
   serviceId: string
   envId: string
-  engine: BrowserEngine
+  engine: DatabaseEngine
   canEdit: boolean
   onPendingDeploy: () => void
 }) {

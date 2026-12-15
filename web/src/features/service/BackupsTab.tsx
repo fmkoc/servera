@@ -21,8 +21,8 @@ import { DrillsCard } from './DrillsCard'
 import { PitrCard } from './PitrCard'
 import type { ServicePanelContext } from './ServicePanel'
 
-// The databases Import data from URL copies into (the server's import-data takes these engines), with
-// the source URL's shape and the variable that holds it on Railway.
+// What Import data from URL shows per database: the source URL's shape and the variable that holds it
+// on Railway.
 interface ImportSource {
   placeholder: string
   railwayVariable?: string
@@ -39,8 +39,6 @@ const IMPORT_SOURCES: Record<string, ImportSource | undefined> = {
 export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
   const { service, config } = ctx.node
   const envId = ctx.environment.id
-  const isPostgres = service.template === 'postgres'
-  const importSource = IMPORT_SOURCES[service.template]
   // When a backup was requested; polling continues until it shows up as finished.
   const [requested, setRequested] = useState<BackupWatch | null>(null)
   const backups = useBackups(service.id, envId, requested)
@@ -85,12 +83,11 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
   // backups to restore here.
   const list = backups.data?.filter((b) => b.kind !== 'base') ?? []
   const latestBase = backups.data?.find((b) => b.kind === 'base')
-  const hasPitr = isPostgres || service.template === 'mysql' || service.template === 'mariadb'
   const offsite = recovery.data?.offsite
 
   return (
     <div className="flex flex-col gap-10 px-4 sm:px-7 pt-6 pb-10">
-      {hasPitr && (
+      {service.database?.pointInTimeRecovery && (
         <PitrCard
           ctx={ctx}
           recovery={recovery.data}
@@ -176,7 +173,7 @@ export function BackupsTab({ ctx }: { ctx: ServicePanelContext }) {
 
       <DrillsCard ctx={ctx} intervalDays={config.backup.drillIntervalDays} />
 
-      {importSource && <ImportDataSection ctx={ctx} source={importSource} onDone={refresh} />}
+      {service.database?.importFromUrl && <ImportDataSection ctx={ctx} onDone={refresh} />}
 
       <ConfirmDialog
         open={restoreTarget !== null}
@@ -223,8 +220,9 @@ function OffsiteIcon({ backup: b }: { backup: Backup }) {
   )
 }
 
-function ImportDataSection({ ctx, source, onDone }: { ctx: ServicePanelContext; source: ImportSource; onDone: () => void }) {
+function ImportDataSection({ ctx, onDone }: { ctx: ServicePanelContext; onDone: () => void }) {
   const { service } = ctx.node
+  const source = IMPORT_SOURCES[service.template]
   const [url, setUrl] = useState('')
   const [confirm, setConfirm] = useState(false)
   const engine = engineInfo(service)?.label ?? service.template
@@ -251,7 +249,7 @@ function ImportDataSection({ ctx, source, onDone }: { ctx: ServicePanelContext; 
           Import data from URL
           <InfoTip>
             Copies a whole {engine} database into this one. The URL is used once and never stored.
-            {source.railwayVariable && (
+            {source?.railwayVariable && (
               <>
                 {' '}
                 On Railway it is the source database’s <code className="font-mono">{source.railwayVariable}</code>.
@@ -274,7 +272,7 @@ function ImportDataSection({ ctx, source, onDone }: { ctx: ServicePanelContext; 
             type="password"
             autoComplete="off"
             spellCheck={false}
-            placeholder={source.placeholder}
+            placeholder={source?.placeholder}
             value={url}
             disabled={importData.isPending}
             onChange={(e) => setUrl(e.target.value)}

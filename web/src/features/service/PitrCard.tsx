@@ -41,7 +41,7 @@ export function PitrCard({
 }) {
   const { service } = ctx.node
   const envId = ctx.environment.id
-  const mysql = service.template === 'mysql' || service.template === 'mariadb'
+  const mysql = service.database?.engine === 'mysql'
   const [targetDate, setTargetDate] = useState<Date | null>(null)
   const [confirm, setConfirm] = useState(false)
   // "Now" as of the last interaction with the picker (render must stay pure).

@@ -15,7 +15,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/model"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 	"github.com/tayfunerbilen/servera/scripts"
@@ -2080,7 +2079,11 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if !dbengine.Of(sv.Template).ImportFromURL {
+	if sv.StandbyOf != nil {
+		writeError(w, http.StatusUnprocessableEntity, "this is a standby, a copy of its database: import into the database")
+		return
+	}
+	if sv.Database == nil || !sv.Database.ImportFromURL {
 		writeError(w, http.StatusUnprocessableEntity, "data import is available for Postgres, MySQL, MariaDB, MongoDB and Redis services")
 		return
 	}

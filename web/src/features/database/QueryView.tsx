@@ -9,13 +9,12 @@ import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Pop
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { modKey } from '@/lib/platform'
-import type { MongoDocument, MongoResult } from '@/lib/types'
-import type { BrowserEngine } from './DatabaseTab'
+import type { DatabaseEngine, MongoDocument, MongoResult } from '@/lib/types'
 import { DataGrid } from './DataGrid'
 import { count, queryHistory, remember } from './format'
 import { JsonTree } from './JsonTree'
 
-const EDITOR: Record<BrowserEngine, { label: string; rows: number; first: string; placeholder: string }> = {
+const EDITOR: Record<DatabaseEngine, { label: string; rows: number; first: string; placeholder: string }> = {
   postgres: { label: 'SQL', rows: 6, first: 'select * from information_schema.tables limit 20', placeholder: 'select * from users where email like $$%@example.com$$' },
   mysql: { label: 'SQL', rows: 6, first: 'show tables', placeholder: "select * from users where email like '%@example.com'" },
   mongo: { label: 'Expression', rows: 4, first: 'db.getCollectionNames()', placeholder: 'db.users.find({ email: /@example\\.com$/ }).sort({ createdAt: -1 })' },
@@ -27,7 +26,7 @@ const EDITOR: Record<BrowserEngine, { label: string; rows: number; first: string
  * Writes is on: the database refuses a change rather than Servera guessing what a statement
  * does. With writes on, the editor wears the change colour and a backup is one click away.
  */
-export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: string; envId: string; engine: BrowserEngine; canEdit: boolean }) {
+export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: string; envId: string; engine: DatabaseEngine; canEdit: boolean }) {
   const histKey = `servera.query.${serviceId}.${envId}`
   const ed = EDITOR[engine]
   const [text, setText] = useState(() => queryHistory(histKey)[0] ?? ed.first)

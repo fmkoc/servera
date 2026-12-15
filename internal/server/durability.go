@@ -472,11 +472,13 @@ func (s *Server) pruneStandbyArchive(ctx context.Context, d Deployment, sv Servi
 // pointInTimeRestore creates a new Postgres service in the same environment whose data is
 // the source database as it was at target. The source is never modified.
 func (s *Server) pointInTimeRestore(ctx context.Context, src Service, envID uuid.UUID, target time.Time, by *uuid.UUID) (Service, error) {
-	facts := dbengine.Of(src.Template)
-	if !facts.PointInTimeRecovery {
-		return Service{}, validationError{errors.New("point-in-time recovery is available for Postgres")}
+	if src.StandbyOf != nil {
+		return Service{}, validationError{errors.New("this is a standby, a copy of its database: restore the database")}
 	}
-	if facts.Engine == dbengine.MySQL {
+	if src.Database == nil || !src.Database.PointInTimeRecovery {
+		return Service{}, validationError{errors.New("point-in-time recovery is available for Postgres, MySQL and MariaDB")}
+	}
+	if src.Database.Engine == dbengine.MySQL {
 		return s.mysqlPointInTimeRestore(ctx, src, envID, target, by)
 	}
 	if target.After(time.Now()) {

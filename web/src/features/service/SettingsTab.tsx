@@ -298,6 +298,7 @@ function ConfigEditor({ ctx, initial, onDeleted }: { ctx: ServicePanelContext; i
       },
     })
 
+  const engine = ctx.node.service.database?.engine
   const sections: SectionDef[] = [
     { id: 'general', title: 'General', icon: <Settings2 />, body: <GeneralSettings ctx={ctx} /> },
     ...(isDatabase ? [] : [{ id: 'source', title: 'Source', icon: <Code />, body: <SourceSettings draft={draft} ctx={ctx} /> }]),
@@ -323,14 +324,14 @@ function ConfigEditor({ ctx, initial, onDeleted }: { ctx: ServicePanelContext; i
               <>
                 <ConnectionSetting ctx={ctx} />
                 <PasswordSetting ctx={ctx} />
-                {ctx.node.service.template === 'postgres' && <VersionSetting ctx={ctx} />}
-                {ctx.node.service.template === 'postgres' && <HighAvailabilitySetting ctx={ctx} />}
-                {(ctx.node.service.template === 'valkey' || ctx.node.service.template === 'redis') && <RedisVersionSetting ctx={ctx} />}
-                {(ctx.node.service.template === 'mysql' || ctx.node.service.template === 'mariadb') && <MySQLVersionSetting ctx={ctx} />}
+                {engine === 'postgres' && <VersionSetting ctx={ctx} />}
+                {engine === 'postgres' && <HighAvailabilitySetting ctx={ctx} />}
+                {engine === 'redis' && <RedisVersionSetting ctx={ctx} />}
+                {engine === 'mysql' && <MySQLVersionSetting ctx={ctx} />}
                 <ImageUpdate ctx={ctx} />
                 <AutoUpdateSetting isDatabase value={draft.c.source.autoUpdate} onChange={(w) => draft.set('source', { autoUpdate: w })} />
-                {ctx.node.service.template === 'postgres' && <PoolingSetting ctx={ctx} />}
-                {ctx.node.service.template === 'postgres' && <ExtensionsSetting ctx={ctx} />}
+                {engine === 'postgres' && <PoolingSetting ctx={ctx} />}
+                {engine === 'postgres' && <ExtensionsSetting ctx={ctx} />}
               </>
             ),
           },

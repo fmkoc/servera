@@ -36,3 +36,20 @@ func TestMySQLClientPerTemplate(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseSupport(t *testing.T) {
+	for _, tpl := range templates {
+		d := databaseSupport(tpl.Key, false)
+		if d == nil || d.Engine != engineOf(tpl.Key) || !d.ImportFromURL || d.PointInTimeRecovery != (d.Engine != "redis" && d.Engine != "mongo") {
+			t.Errorf("%s: %+v", tpl.Key, d)
+		}
+	}
+	if d := databaseSupport("postgres", true); d == nil || d.Engine != "postgres" || d.ImportFromURL || d.PointInTimeRecovery {
+		t.Errorf("standby: %+v", d)
+	}
+	for _, template := range []string{"", "bucket"} {
+		if d := databaseSupport(template, false); d != nil {
+			t.Errorf("%q: %+v", template, d)
+		}
+	}
+}

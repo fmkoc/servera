@@ -11,6 +11,19 @@ How to write an entry:
   upgrading (a changed default, a manual step, a deprecation). Say "Nothing to do" otherwise.
 - At release time, rename **Unreleased** to the version and date: `## v0.2.0 (2027-01-15)`.
 
+## Unreleased
+
+### Added
+
+- **What a database supports, in the API.** A database service's `database` says its engine, and
+  whether it takes an import from a URL and point-in-time recovery, so a client need not know each
+  template ([guide](docs/guides/api-tokens.md#api-reference)).
+
+### Fixed
+
+- **A standby refuses an import or a point-in-time restore** through the API with a clear reason: its
+  data is its database's.
+
 ## v0.1.0-rc.16 (2026-12-15)
 
 ### Added

@@ -145,6 +145,24 @@ func templateByKey(key string) (Template, bool) {
 // engineOf maps a template to the backup engine the agent understands.
 func engineOf(template string) string { return dbengine.Of(template).Engine }
 
+// DatabaseSupport is what a database service can do, for clients to read in place of its template.
+type DatabaseSupport struct {
+	Engine              string `json:"engine" enum:"postgres,mysql,redis,mongo" description:"What the database speaks: MariaDB is mysql, Valkey is redis."`
+	ImportFromURL       bool   `json:"importFromUrl" description:"Whether import-data can copy another server's data into it."`
+	PointInTimeRecovery bool   `json:"pointInTimeRecovery" description:"Whether it can be restored to a moment between two backups. Whether that is on, and how far back it reaches, is in recovery."`
+}
+
+// databaseSupport is what a service can do as a database, nil for an app or a bucket. A standby's
+// data is its database's (ADR 0032): it is imported and restored there.
+func databaseSupport(template string, standby bool) *DatabaseSupport {
+	facts := dbengine.Of(template)
+	if facts.Engine == "" {
+		return nil
+	}
+	return &DatabaseSupport{Engine: facts.Engine, ImportFromURL: facts.ImportFromURL && !standby,
+		PointInTimeRecovery: facts.PointInTimeRecovery && !standby}
+}
+
 func (t Template) config() model.ServiceConfig {
 	return model.ServiceConfig{
 		Source:     model.SourceConfig{Type: model.SourceImage, Image: t.Image},

@@ -12,17 +12,6 @@ import { RedisData } from './RedisData'
 
 type View = 'data' | 'query' | 'health'
 
-export type BrowserEngine = 'postgres' | 'mysql' | 'mongo' | 'redis'
-
-/** The browser's engine for a template: MariaDB is browsed as MySQL, Valkey as Redis. */
-function engineOf(template: string): BrowserEngine | null {
-  if (template === 'postgres') return 'postgres'
-  if (template === 'mysql' || template === 'mariadb') return 'mysql'
-  if (template === 'mongo') return 'mongo'
-  if (template === 'valkey' || template === 'redis') return 'redis'
-  return null
-}
-
 /**
  * The Database tab (experience.md, "Database"): Data to browse and edit, Query to ask, Health
  * for what the numbers mean. Everything runs inside the database's own container.
@@ -33,7 +22,7 @@ export function DatabaseTab({ ctx }: { ctx: ServicePanelContext }) {
   const canEdit = useIsAdmin()
   const storeKey = `servera.db-view.${service.id}`
   const [view, setView] = useState<View>(() => (sessionStorage.getItem(storeKey) as View) || 'data')
-  const engine = engineOf(service.template)
+  const engine = service.database?.engine
 
   if (!engine) {
     return (

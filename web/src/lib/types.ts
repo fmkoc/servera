@@ -52,6 +52,7 @@ export type ProjectPreviews = Schemas['PreviewsOut']
 export type ProjectDetail = Schemas['ProjectDetail']
 
 export type Service = Schemas['Service']
+export type DatabaseEngine = Schemas['DatabaseSupport']['engine']
 
 // ---- service config (model.ServiceConfig) ----
 

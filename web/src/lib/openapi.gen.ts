@@ -3874,6 +3874,17 @@ export interface components {
             extensions?: string[];
             pooling?: components["schemas"]["PoolingConfig"];
         };
+        DatabaseSupport: {
+            /**
+             * @description What the database speaks: MariaDB is mysql, Valkey is redis.
+             * @enum {string}
+             */
+            engine: "postgres" | "mysql" | "redis" | "mongo";
+            /** @description Whether import-data can copy another server's data into it. */
+            importFromUrl: boolean;
+            /** @description Whether it can be restored to a moment between two backups. Whether that is on, and how far back it reaches, is in recovery. */
+            pointInTimeRecovery: boolean;
+        };
         DbActionRequest: {
             action: string;
             table?: string;
@@ -5611,6 +5622,8 @@ export interface components {
             canvasY: number;
             /** Format: date-time */
             createdAt: string;
+            /** @description What the service can do as a database. Only databases have it. */
+            database?: components["schemas"]["DatabaseSupport"];
             icon: string;
             /** Format: uuid */
             id: string;

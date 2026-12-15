@@ -122,6 +122,8 @@ type Service struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// StandbyOf is the database this service is the standby of (ADR 0032).
 	StandbyOf *uuid.UUID `json:"standbyOf,omitempty"`
+	// Database is derived from the template when the service is read, not stored.
+	Database *DatabaseSupport `json:"database,omitempty" description:"What the service can do as a database. Only databases have it."`
 }
 
 type ServiceInstance struct {
@@ -1047,6 +1049,7 @@ const serviceCols = `id,project_id,name,slug,kind,template,icon,canvas_x,canvas_
 func scanService(r pgx.Row) (Service, error) {
 	var sv Service
 	err := r.Scan(&sv.ID, &sv.ProjectID, &sv.Name, &sv.Slug, &sv.Kind, &sv.Template, &sv.Icon, &sv.CanvasX, &sv.CanvasY, &sv.CreatedAt, &sv.StandbyOf)
+	sv.Database = databaseSupport(sv.Template, sv.StandbyOf != nil)
 	return sv, mapErr(err)
 }
 
@@ -1157,7 +1160,8 @@ type NewService struct {
 // CreateService creates the service, an instance per environment, its variables and volume.
 func (s *Store) CreateService(ctx context.Context, ns NewService) (Service, error) {
 	sv := Service{ID: ids.New(), ProjectID: ns.ProjectID, Name: ns.Name, Slug: ns.Slug,
-		Kind: ns.Kind, Template: ns.Template, Icon: ns.Icon, CanvasX: ns.CanvasX, CanvasY: ns.CanvasY, StandbyOf: ns.StandbyOf}
+		Kind: ns.Kind, Template: ns.Template, Icon: ns.Icon, CanvasX: ns.CanvasX, CanvasY: ns.CanvasY, StandbyOf: ns.StandbyOf,
+		Database: databaseSupport(ns.Template, ns.StandbyOf != nil)}
 	if sv.Slug == "" {
 		sv.Slug = model.Slugify(ns.Name)
 	}
