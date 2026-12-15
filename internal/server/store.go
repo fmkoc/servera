@@ -347,18 +347,18 @@ type Domain struct {
 }
 
 type Node struct {
-	ID           uuid.UUID       `json:"id"`
-	Name         string          `json:"name"`
-	Status       string          `json:"status"`
-	Address      string          `json:"address"`
-	Version      string          `json:"version"`
-	Capacity     json.RawMessage `json:"capacity"`
-	LastSeenAt   *time.Time      `json:"lastSeenAt"`
-	CreatedAt    time.Time       `json:"createdAt"`
-	MeshIndex    *int            `json:"meshIndex"`
-	WGPublicKey  string          `json:"-"`
-	MeshEndpoint string          `json:"meshEndpoint"`
-	Schedulable  bool            `json:"schedulable"`
+	ID           uuid.UUID     `json:"id"`
+	Name         string        `json:"name"`
+	Status       string        `json:"status"`
+	Address      string        `json:"address"`
+	Version      string        `json:"version"`
+	Capacity     *nodeCapacity `json:"capacity"`
+	LastSeenAt   *time.Time    `json:"lastSeenAt"`
+	CreatedAt    time.Time     `json:"createdAt"`
+	MeshIndex    *int          `json:"meshIndex"`
+	WGPublicKey  string        `json:"-"`
+	MeshEndpoint string        `json:"meshEndpoint"`
+	Schedulable  bool          `json:"schedulable"`
 }
 
 type Backup struct {

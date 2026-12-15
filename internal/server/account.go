@@ -235,13 +235,15 @@ func (c *challenges) done(tok string) {
 
 // ---- sign-in ---------------------------------------------------------------------------------------------
 
+type loginTwoStepRequest struct {
+	Challenge string `json:"challenge"`
+	Code      string `json:"code"`
+}
+
 // loginTwoStep is the second request of a sign-in: the challenge and a code from the app, or a
 // recovery code.
 func (s *Server) loginTwoStep(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Challenge string `json:"challenge"`
-		Code      string `json:"code"`
-	}
+	var in loginTwoStepRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -330,17 +332,19 @@ type AccountSession struct {
 // sessionID names a session without revealing its token: the first bytes of its hash.
 func sessionID(hash []byte) string { return hex.EncodeToString(hash[:12]) }
 
+type accountSecurity struct {
+	TwoStep       bool             `json:"twoStep"`
+	EnabledAt     *time.Time       `json:"enabledAt"`
+	RecoveryCodes int              `json:"recoveryCodesLeft"`
+	Sessions      []AccountSession `json:"sessions" nullable:"false"`
+}
+
 func (s *Server) getAccountSecurity(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.sessionPrincipal(w, r)
 	if !ok {
 		return
 	}
-	out := struct {
-		TwoStep       bool             `json:"twoStep"`
-		EnabledAt     *time.Time       `json:"enabledAt"`
-		RecoveryCodes int              `json:"recoveryCodesLeft"`
-		Sessions      []AccountSession `json:"sessions"`
-	}{Sessions: []AccountSession{}}
+	out := accountSecurity{Sessions: []AccountSession{}}
 	ctx := r.Context()
 	if err := s.store.db.QueryRow(ctx, `SELECT totp_enabled_at, (SELECT count(*) FROM recovery_codes WHERE user_id=$1 AND used_at IS NULL)
 		FROM users WHERE id=$1`, p.UserID).Scan(&out.EnabledAt, &out.RecoveryCodes); err != nil {
@@ -365,6 +369,13 @@ func (s *Server) getAccountSecurity(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+type twoStepSetup struct {
+	Account string `json:"account"`
+	QR      string `json:"qr" description:"QR code as SVG."`
+	Secret  string `json:"secret"`
+	URI     string `json:"uri" description:"Authenticator otpauth URI."`
 }
 
 // setupTwoStep makes a new secret, kept pending until a code from the app confirms it.
@@ -399,7 +410,15 @@ func (s *Server) setupTwoStep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"secret": b32.EncodeToString(secret), "uri": uri, "qr": svg, "account": account})
+	writeJSON(w, http.StatusOK, twoStepSetup{Account: account, QR: svg, Secret: b32.EncodeToString(secret), URI: uri})
+}
+
+type twoStepCodeRequest struct {
+	Code string `json:"code"`
+}
+
+type recoveryCodesResponse struct {
+	RecoveryCodes []string `json:"recoveryCodes" nullable:"false"`
 }
 
 // enableTwoStep confirms the pending secret with a code, turns two-step sign-in on, returns the
@@ -409,9 +428,7 @@ func (s *Server) enableTwoStep(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Code string `json:"code"`
-	}
+	var in twoStepCodeRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -447,7 +464,7 @@ func (s *Server) enableTwoStep(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.store.deleteOtherSessions(ctx, p.UserID, currentSessionHash(r))
 	s.store.Audit(ctx, nil, &p.UserID, "user", "auth.two_step.enable", "user", &p.UserID, map[string]string{"ip": s.clientIP(r)})
-	writeJSON(w, http.StatusOK, map[string][]string{"recoveryCodes": codes})
+	writeJSON(w, http.StatusOK, recoveryCodesResponse{RecoveryCodes: codes})
 }
 
 // confirmIdentity checks the password and, when two-step sign-in is on, a current code or a
@@ -478,15 +495,17 @@ func (s *Server) confirmIdentity(w http.ResponseWriter, r *http.Request, uid uui
 	return true
 }
 
+type disableTwoStepRequest struct {
+	Password string `json:"password"`
+	Code     string `json:"code,omitempty" description:"Authenticator or recovery code, required while two-step sign-in is enabled."`
+}
+
 func (s *Server) disableTwoStep(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.sessionPrincipal(w, r)
 	if !ok {
 		return
 	}
-	var in struct {
-		Password string `json:"password"`
-		Code     string `json:"code"`
-	}
+	var in disableTwoStepRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -514,15 +533,17 @@ func disableTwoStepFor(ctx context.Context, st *Store, uid uuid.UUID) error {
 	})
 }
 
+type newRecoveryCodesRequest struct {
+	Password string `json:"password"`
+	Code     string `json:"code" description:"Authenticator or unused recovery code."`
+}
+
 func (s *Server) newRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.sessionPrincipal(w, r)
 	if !ok {
 		return
 	}
-	var in struct {
-		Password string `json:"password"`
-		Code     string `json:"code"`
-	}
+	var in newRecoveryCodesRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -550,7 +571,16 @@ func (s *Server) newRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(ctx, nil, &p.UserID, "user", "auth.recovery_codes.renew", "user", &p.UserID, nil)
-	writeJSON(w, http.StatusOK, map[string][]string{"recoveryCodes": codes})
+	writeJSON(w, http.StatusOK, recoveryCodesResponse{RecoveryCodes: codes})
+}
+
+type changePasswordRequest struct {
+	Current string `json:"current"`
+	New     string `json:"new"`
+}
+
+type updateMeRequest struct {
+	Name string `json:"name" minLength:"1" maxLength:"80"`
 }
 
 // PATCH /me {"name"}: the name the account shows to the people it works with. Only a dashboard
@@ -560,9 +590,7 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Name string `json:"name"`
-	}
+	var in updateMeRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -589,10 +617,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Current string `json:"current"`
-		New     string `json:"new"`
-	}
+	var in changePasswordRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -628,6 +653,10 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	_ = s.store.deleteOtherSessions(ctx, u.ID, currentSessionHash(r))
 	s.store.Audit(ctx, nil, &u.ID, "user", "auth.password.change", "user", &u.ID, map[string]string{"ip": s.clientIP(r)})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type accountSessionParams struct {
+	SessionID string `path:"sessionID" json:"-" description:"Session ID or others to sign out all other sessions."`
 }
 
 // deleteAccountSession signs out one session of the account, or every other one ("others").

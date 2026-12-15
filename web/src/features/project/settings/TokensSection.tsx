@@ -18,7 +18,7 @@ const ACCESS = [
   { role: 'viewer', label: 'Read only', note: 'See services, logs and metrics (not variables)' },
   { role: 'member', label: 'Deploy', note: 'Also deploy, change variables and settings' },
   { role: 'admin', label: 'Full', note: 'Also manage domains, webhooks and delete services' },
-]
+] as const
 
 /**
  * Tokens for this project only: for CI, scripts and AI agents (the CLI and its MCP server read
@@ -28,7 +28,7 @@ const ACCESS = [
 export function TokensSection({ projectId }: { projectId: string }) {
   const tokens = useTokens()
   const [name, setName] = useState('')
-  const [role, setRole] = useState('member')
+  const [role, setRole] = useState<(typeof ACCESS)[number]['role']>('member')
   const [days, setDays] = useState('90')
   const [created, setCreated] = useState<Created | null>(null)
   const [revoking, setRevoking] = useState<APIToken | null>(null)
@@ -64,7 +64,15 @@ export function TokensSection({ projectId }: { projectId: string }) {
           <Input id="tk-name" placeholder="GitHub Actions, Claude…" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Access" htmlFor="tk-role" className="w-40">
-          <Select id="tk-role" value={role} onChange={(e) => setRole(e.target.value)} title={ACCESS.find((a) => a.role === role)?.note}>
+          <Select
+            id="tk-role"
+            value={role}
+            title={ACCESS.find((a) => a.role === role)?.note}
+            onChange={(e) => {
+              const access = ACCESS.find((a) => a.role === e.target.value)
+              if (access) setRole(access.role)
+            }}
+          >
             {ACCESS.map((a) => (
               <option key={a.role} value={a.role}>
                 {a.label}
@@ -130,7 +138,7 @@ export function TokensSection({ projectId }: { projectId: string }) {
   )
 }
 
-type Created = { name: string; token: string; role: string; days: number }
+type Created = { name: string; token: string; role: (typeof ACCESS)[number]['role']; days: number }
 
 /** The one moment a token is visible: copy it, then see how to use it from a shell or an agent. */
 function TokenCreated({ created, onClose }: { created: Created; onClose: () => void }) {

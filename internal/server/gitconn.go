@@ -32,8 +32,8 @@ const (
 
 type GitConnection struct {
 	ID        uuid.UUID `json:"id"`
-	Kind      string    `json:"kind"`
-	Flavor    string    `json:"flavor,omitempty"` // "forgejo" for a Forgejo (kind gitea)
+	Kind      string    `json:"kind" enum:"gitlab,gitea"`
+	Flavor    string    `json:"flavor,omitempty" enum:"forgejo"` // "forgejo" for a Forgejo (kind gitea)
 	Name      string    `json:"name"`
 	BaseURL   string    `json:"baseUrl"`
 	Account   string    `json:"account"`
@@ -178,7 +178,7 @@ type gitRepo struct {
 	HTMLURL       string    `json:"htmlUrl"`
 	CloneURL      string    `json:"cloneUrl"`
 	PushedAt      time.Time `json:"pushedAt"`
-	Provider      string    `json:"provider"`               // github, gitlab or gitea
+	Provider      string    `json:"provider" enum:"github,gitlab,gitea,forgejo"`
 	Connection    string    `json:"connection,omitempty"`   // the connection's name, for the picker
 	ConnectionID  uuid.UUID `json:"connectionId,omitempty"` // and its id
 }

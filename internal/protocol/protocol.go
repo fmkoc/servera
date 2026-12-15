@@ -967,7 +967,7 @@ type StartUpgradeRequest struct {
 
 // UpgradeStatus is the upgrader's status file, the end of its log, and whether it still runs.
 type UpgradeStatus struct {
-	State     string `json:"state"` // running, succeeded, rolled-back, failed; "" when none ran
+	State     string `json:"state" enum:"running,succeeded,rolled-back,failed"` // "" when none ran
 	Step      string `json:"step"`
 	Detail    string `json:"detail"`
 	Version   string `json:"version"`

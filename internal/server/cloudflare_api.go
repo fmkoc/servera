@@ -15,18 +15,18 @@ import (
 
 type cloudflareStatus struct {
 	Connected bool     `json:"connected"`
-	Zones     []string `json:"zones"`
+	Zones     []string `json:"zones" nullable:"false"`
 	Error     string   `json:"error,omitempty"`
 	// Domains are the custom domains of services that fall in one of the zones, with the service
 	// they belong to, so the settings can say what each zone serves.
-	Domains []cfZoneDomain `json:"domains"`
+	Domains []cfZoneDomain `json:"domains" nullable:"false"`
 }
 
 // cfZoneDomain is a custom domain in one of the token's zones, and where it is used.
 type cfZoneDomain struct {
 	Zone            string    `json:"zone"`
 	Hostname        string    `json:"hostname"`
-	DNSState        string    `json:"dnsState"`
+	DNSState        string    `json:"dnsState" enum:"unchecked,local,missing,elsewhere,proxied,ready,live,error"`
 	SetUpByServera  bool      `json:"setUpByServera"`
 	ProjectID       uuid.UUID `json:"projectId"`
 	ProjectName     string    `json:"projectName"`
@@ -97,10 +97,6 @@ func zoneNames(zs []cfZone) []string {
 
 // GET /settings/cloudflare
 func (s *Server) getCloudflare(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	st := cloudflareStatus{Zones: []string{}, Domains: []cfZoneDomain{}}
 	c, err := s.cloudflare(r.Context())
 	if err != nil {
@@ -124,10 +120,6 @@ func (s *Server) getCloudflare(w http.ResponseWriter, r *http.Request) {
 
 // PUT /settings/cloudflare {token}: saved only when the token works and can see at least one zone.
 func (s *Server) putCloudflare(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	var in cloudflareSettings
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
@@ -166,10 +158,6 @@ func (s *Server) putCloudflare(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /settings/cloudflare. Records already set up stay in Cloudflare; Move Back needs the token.
 func (s *Server) deleteCloudflare(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if _, err := s.store.db.Exec(r.Context(), `DELETE FROM settings WHERE key=$1`, settingCloudflare); err != nil {
 		s.fail(w, err)
 		return
@@ -197,7 +185,7 @@ var errNoCloudflare = errors.New("Cloudflare is not connected: add an API token 
 
 func badRequest(msg string) error { return validationError{errors.New(msg)} }
 
-func (s *Server) cloudflareDomain(r *http.Request) (cfDomainCtx, error) {
+func (s *Server) cloudflareDomain(r *http.Request, min string) (cfDomainCtx, error) {
 	var x cfDomainCtx
 	if !s.isInstanceAdmin(r) {
 		return x, errForbidden
@@ -215,7 +203,7 @@ func (s *Server) cloudflareDomain(r *http.Request) (cfDomainCtx, error) {
 	}
 	// The administrator holds the Cloudflare token, and still changes DNS only for domains of
 	// projects they administer (ADR 0042).
-	if err := s.authorizeProject(r, x.project, "admin"); err != nil {
+	if err := s.authorizeProject(r, x.project, min); err != nil {
 		return x, err
 	}
 	return x, nil
@@ -274,7 +262,7 @@ func (x cfDomainCtx) plan(ctx context.Context) (CloudflarePlan, error) {
 
 // GET /domains/{domainID}/cloudflare: what Set Up with Cloudflare would change.
 func (s *Server) getDomainCloudflare(w http.ResponseWriter, r *http.Request) {
-	x, err := s.cloudflareDomain(r)
+	x, err := s.cloudflareDomain(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -302,16 +290,19 @@ func (s *Server) respondDomain(w http.ResponseWriter, r *http.Request, d Domain)
 	writeJSON(w, http.StatusOK, d)
 }
 
+type applyDomainCloudflareRequest struct {
+	domainParams
+	Hash string `json:"hash" description:"The hash returned by the Cloudflare plan."`
+}
+
 // POST /domains/{domainID}/cloudflare {hash}: apply the plan the owner confirmed.
 func (s *Server) applyDomainCloudflare(w http.ResponseWriter, r *http.Request) {
-	x, err := s.cloudflareDomain(r)
+	x, err := s.cloudflareDomain(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Hash string `json:"hash"`
-	}
+	var in applyDomainCloudflareRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -369,7 +360,7 @@ func (s *Server) revertDomain(ctx context.Context, x *cfDomainCtx) error {
 
 // POST /domains/{domainID}/cloudflare/revert: Move Back.
 func (s *Server) revertDomainCloudflare(w http.ResponseWriter, r *http.Request) {
-	x, err := s.cloudflareDomain(r)
+	x, err := s.cloudflareDomain(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -387,17 +378,20 @@ func (s *Server) revertDomainCloudflare(w http.ResponseWriter, r *http.Request) 
 	s.respondDomain(w, r, x.d)
 }
 
+type proxyDomainCloudflareRequest struct {
+	domainParams
+	Proxied bool `json:"proxied,omitempty" default:"false"`
+}
+
 // POST /domains/{domainID}/cloudflare/proxy {proxied}: the orange cloud for the records Servera
 // created. Turning it on needs a working certificate first, or Cloudflare cannot reach the origin.
 func (s *Server) proxyDomainCloudflare(w http.ResponseWriter, r *http.Request) {
-	x, err := s.cloudflareDomain(r)
+	x, err := s.cloudflareDomain(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Proxied bool `json:"proxied"`
-	}
+	var in proxyDomainCloudflareRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

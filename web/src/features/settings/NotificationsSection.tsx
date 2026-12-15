@@ -191,7 +191,7 @@ function ChannelRow({
 }) {
   const everything = c.events.length >= d.events.length
   const update = useMutation({
-    mutationFn: (input: Record<string, unknown>) => api.updateNotificationChannel(c.id, input),
+    mutationFn: (input: Parameters<typeof api.updateNotificationChannel>[1]) => api.updateNotificationChannel(c.id, input),
     meta: { silent: true },
     onSuccess: onChanged,
     onError: (e) => toast.error(errorMessage(e)),

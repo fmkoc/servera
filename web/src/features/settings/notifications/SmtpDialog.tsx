@@ -7,6 +7,12 @@ import { Field, Input, Select } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
 import type { NotificationSettings } from '@/lib/types'
 
+const SECURITY = [
+  { value: 'starttls', label: 'STARTTLS' },
+  { value: 'tls', label: 'TLS' },
+  { value: 'none', label: 'None (local relay)' },
+] as const
+
 /** The email server, filled in with what is stored (the password stays write-only). */
 export function SmtpDialog({
   open,
@@ -63,10 +69,12 @@ export function SmtpDialog({
               <Input id="smtp-port" type="number" required value={form.port} onChange={(e) => set({ port: e.target.value })} />
             </Field>
             <Field label="Security" htmlFor="smtp-tls">
-              <Select id="smtp-tls" value={form.tls} onChange={(e) => set({ tls: e.target.value })}>
-                <option value="starttls">STARTTLS</option>
-                <option value="tls">TLS</option>
-                <option value="none">None (local relay)</option>
+              <Select id="smtp-tls" value={form.tls} onChange={(e) => set({ tls: SECURITY.find((s) => s.value === e.target.value)?.value })}>
+                {SECURITY.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
               </Select>
             </Field>
           </div>

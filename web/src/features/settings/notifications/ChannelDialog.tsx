@@ -75,8 +75,8 @@ export function ChannelDialog({
   const input = () => {
     const name = f.name.trim() || `${kindLabel(kind!)} alerts`
     const events = scope === 'platform' ? platformEvents : ['*']
-    if (!channel) return { kind, ...f, name, events }
-    const out: Record<string, unknown> = {}
+    if (!channel) return { ...f, name, events }
+    const out: Omit<Parameters<typeof api.updateNotificationChannel>[1], 'kind'> = {}
     if (name !== channel.name) out.name = name
     if (f.url.trim()) out.url = f.url.trim()
     if (f.botToken.trim()) out.botToken = f.botToken.trim()
@@ -89,7 +89,7 @@ export function ChannelDialog({
   // before Edit no longer shows).
   const save = useMutation({
     mutationFn: async (checked: boolean) => {
-      if (!channel) return api.createNotificationChannel({ ...input(), checked })
+      if (!channel) return api.createNotificationChannel({ kind: kind!, ...input(), checked })
       return { channel: await api.updateNotificationChannel(channel.id, { ...input(), checked }), secret: undefined }
     },
     meta: { silent: true },
@@ -103,7 +103,7 @@ export function ChannelDialog({
   // Only settings that reach somewhere are worth a test: a name or scope change saves at once.
   const reaches = !channel || ['url', 'botToken', 'chatId', 'email'].some((k) => k in input())
   const check = useMutation({
-    mutationFn: () => api.checkNotificationChannel({ ...input(), ...(channel ? { channelId: channel.id } : { kind }) }),
+    mutationFn: () => api.checkNotificationChannel({ ...input(), ...(channel ? { channelId: channel.id } : { kind: kind! }) }),
     meta: { silent: true },
     onSuccess: (r) => {
       if (r.error) setProblem({ p: r.problem ?? { summary: r.error }, raw: r.error })

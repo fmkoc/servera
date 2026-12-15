@@ -329,9 +329,9 @@ second (RPO ≈ 0 with replicas, minutes without) from off-site storage.
 - ✅ Config as code: `servera config pull/plan/apply` with `servera.json`, and `railway.json`/`railway.toml`
   honoured at build time ([guide](guides/config-as-code.md), [ADR 0013](adr/0013-config-as-code.md))
 - ✅ `service files` / `volume files` browse and download
-- ⏳ Webhooks ✅ (see M7), API SDK (its OpenAPI document grows one route group at a time,
-  [ADR 0046](adr/0046-openapi-from-declared-routes.md); it covers workspaces, project management,
-  services, deployments and databases, and each installation serves it at `/api/v1/openapi.json`)
+- ⏳ Webhooks ✅ (see M7), API SDK (its OpenAPI document covers every route but the live streams,
+  [ADR 0046](adr/0046-openapi-from-declared-routes.md), and each installation serves it at
+  `/api/v1/openapi.json`)
 - Remaining Railway CLI/MCP gaps are tracked in the [parity matrix](research/railway-cli-mcp-parity.md)
 
 **Exit:** an AI agent can create, deploy and debug a project end to end with the MCP server.

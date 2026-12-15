@@ -19,25 +19,23 @@ import type {
   Backup,
   BackupAccepted,
   BackupOverview,
-  BackupTarget,
   SFTPHostKey,
   BackupTargetState,
   ControlPlaneBackup,
   DrainResult,
   Canvas,
-  ClusterNode,
   CreateServiceInput,
   Deployment,
   DeploymentDetail,
   Domain,
   TCPProxy,
+  ClusterNode,
   ComposePreview,
   ComposeRequest,
   NodeContents,
-  ChannelProblem,
+  NodeSummary,
   NotificationChannel,
   NotificationSettings,
-  TelegramLookup,
   MetricSeries,
   RestoreDrill,
   APIToken,
@@ -194,46 +192,42 @@ const env = (environmentId: UUID) => ({ environment: environmentId })
 
 export const api = {
   // setup & auth
-  getSetup: () => request<{ needsSetup: boolean; setupTokenRequired?: boolean }>('GET', '/setup'),
-  setup: (input: { email: string; name: string; password: string; setupToken: string }) =>
+  getSetup: () => request<Schemas['SetupStatus']>('GET', '/setup'),
+  setup: (input: Schemas['SetupRequest']) =>
     request<User>('POST', '/setup', { body: input }),
   /** A password sign-in: the user, or a challenge when the account asks for a second step (ADR 0034). */
-  login: (input: { email: string; password: string }) =>
-    request<User | { twoStep: true; challenge: string }>('POST', '/auth/login', { body: input }),
-  loginTwoStep: (input: { challenge: string; code: string }) => request<User>('POST', '/auth/login/two-step', { body: input }),
+  login: (input: Schemas['LoginRequest']) =>
+    request<Schemas['LoginResponse']>('POST', '/auth/login', { body: input }),
+  loginTwoStep: (input: Schemas['LoginTwoStepRequest']) => request<User>('POST', '/auth/login/two-step', { body: input }),
   accountSecurity: () => request<AccountSecurity>('GET', '/me/security'),
-  changePassword: (input: { current: string; new: string }) => request<void>('POST', '/me/password', { body: input }),
+  changePassword: (input: Schemas['ChangePasswordRequest']) => request<void>('POST', '/me/password', { body: input }),
   twoStepSetup: () => request<TwoStepSetup>('POST', '/me/two-step/setup'),
-  twoStepEnable: (code: string) => request<{ recoveryCodes: string[] }>('POST', '/me/two-step/enable', { body: { code } }),
-  updateMe: (input: { name: string }) => request<User>('PATCH', '/me', { body: input }),
-  twoStepDisable: (input: { password: string; code: string }) => request<void>('POST', '/me/two-step/disable', { body: input }),
-  twoStepRecoveryCodes: (input: { password: string; code: string }) =>
-    request<{ recoveryCodes: string[] }>('POST', '/me/two-step/recovery-codes', { body: input }),
+  twoStepEnable: (code: string) =>
+    request<Schemas['RecoveryCodesResponse']>('POST', '/me/two-step/enable', {
+      body: { code } satisfies Schemas['TwoStepCodeRequest'],
+    }),
+  updateMe: (input: Schemas['UpdateMeRequest']) => request<User>('PATCH', '/me', { body: input }),
+  twoStepDisable: (input: Schemas['DisableTwoStepRequest']) => request<void>('POST', '/me/two-step/disable', { body: input }),
+  twoStepRecoveryCodes: (input: Schemas['NewRecoveryCodesRequest']) =>
+    request<Schemas['RecoveryCodesResponse']>('POST', '/me/two-step/recovery-codes', { body: input }),
   /** Signs out one session, or every other one ("others"). */
   endSession: (id: string) => request<void>('DELETE', `/me/sessions/${id}`),
   logout: () => request<void>('POST', '/auth/logout'),
   me: () => request<Me>('GET', '/me'),
   cliLoginInfo: (code: string) =>
-    request<{
-      userCode: string
-      client: string
-      createdAt: string
-      ip: string
-      userAgent: string
-      requestedFromHere: boolean
-      approved: boolean
-    }>('GET', '/cli/login-info', {
+    request<Schemas['CliLoginInfoResponse']>('GET', '/cli/login-info', {
       query: { code },
     }),
-  cliLoginApprove: (input: { userCode: string; approve: boolean }) =>
+  cliLoginApprove: (input: Schemas['CliLoginApproveRequest']) =>
     request<void>('POST', '/cli/login/approve', { body: input }),
 
   // catalog
   templates: () => request<Template[]>('GET', '/templates'),
-  nodes: () => request<ClusterNode[]>('GET', '/nodes'),
-  createNode: (name: string) => request<NodeJoin>('POST', '/nodes', { body: { name } }),
-  updateNode: (id: UUID, input: { schedulable: boolean }) =>
-    request<ClusterNode>('PATCH', `/nodes/${id}`, { body: input }),
+  // Only instance administrators receive server details.
+  nodes: () => request<(NodeSummary | ClusterNode)[]>('GET', '/nodes'),
+  createNode: (name: string) => request<NodeJoin>('POST', '/nodes', { body: { name } satisfies Schemas['CreateNodeRequest'] }),
+  updateNode: (id: UUID, input: Schemas['UpdateNodeRequest']) =>
+    request<Schemas['Node']>('PATCH', `/nodes/${id}`, { body: input }),
   /** Cordons the node and redeploys its stateless services elsewhere. */
   drainNode: (id: UUID) => request<DrainResult>('POST', `/nodes/${id}/drain`),
   rotateNodeToken: (id: UUID) => request<NodeJoin>('POST', `/nodes/${id}/token`),
@@ -276,8 +270,10 @@ export const api = {
       query: { before: q.before || undefined, category: q.category || undefined, actor: q.actor || undefined, installation: q.installation || undefined },
     }),
   invitation: (token: string) => request<Invitation>('GET', `/invites/${encodeURIComponent(token)}`),
-  acceptInvitation: (token: string, input?: { name: string; password: string }) =>
-    request<{ workspaceId: UUID }>('POST', `/invites/${encodeURIComponent(token)}/accept`, { body: input ?? {} }),
+  acceptInvitation: (token: string, input?: Schemas['AcceptInviteRequest']) =>
+    request<Schemas['AcceptedInvite'] | Schemas['CreatedInviteAccount']>('POST', `/invites/${encodeURIComponent(token)}/accept`, {
+      body: input ?? {},
+    }),
   project: (id: UUID) => request<ProjectDetail>('GET', `/projects/${id}`),
   updateProject: (id: UUID, input: Schemas['UpdateProjectRequest']) =>
     request<Project>('PATCH', `/projects/${id}`, { body: input }),
@@ -376,7 +372,7 @@ export const api = {
   /** A cron job's run outside its schedule. */
   runCron: (id: UUID, environmentId: UUID) => request<Schemas['RunCronResponse']>('POST', `/services/${id}/cron/run`, { query: env(environmentId) }),
   cronRuns: (id: UUID, environmentId: UUID) => request<Schemas['CronRunsResponse']>('GET', `/services/${id}/cron-runs`, { query: env(environmentId) }),
-  putConfig: (id: UUID, environmentId: UUID, config: ServiceConfig) =>
+  putConfig: (id: UUID, environmentId: UUID, config: Schemas['PutConfigRequest']) =>
     request<ServiceConfig>('PUT', `/services/${id}/config`, { query: env(environmentId), body: config }),
   variables: (id: UUID, environmentId: UUID) =>
     request<ServiceVariables>('GET', `/services/${id}/variables`, { query: env(environmentId) }),
@@ -394,10 +390,13 @@ export const api = {
   version: () => request<VersionInfo>('GET', '/system/version'),
   checkVersion: () => request<VersionInfo>('POST', '/system/version/check'),
   upgradeInfo: () => request<UpgradeInfo>('GET', '/system/upgrade'),
-  startUpgrade: (version: string, password: string, code: string) => request<void>('POST', '/system/upgrade', { body: { version, password, code } }),
-  upgradeNodes: (password: string, code: string) => request<void>('POST', '/system/upgrade/nodes', { body: { password, code } }),
+  startUpgrade: (version: string, password: string, code: string) =>
+    request<void>('POST', '/system/upgrade', { body: { version, password, code } satisfies Schemas['StartUpgradeRequest'] }),
+  upgradeNodes: (password: string, code: string) =>
+    request<void>('POST', '/system/upgrade/nodes', { body: { password, code } satisfies Schemas['StartNodeUpgradesRequest'] }),
   checklist: () => request<SetupChecklist>('GET', '/setup/checklist'),
-  setChecklistDismissed: (dismissed: boolean) => request<SetupChecklist>('PUT', '/setup/checklist', { body: { dismissed } }),
+  setChecklistDismissed: (dismissed: boolean) =>
+    request<SetupChecklist>('PUT', '/setup/checklist', { body: { dismissed } satisfies Schemas['PutChecklistRequest'] }),
   standby: (id: UUID, environmentId: UUID) => request<StandbyStatus>('GET', `/services/${id}/standby`, { query: env(environmentId) }),
   addStandby: (id: UUID, environmentId: UUID, nodeId?: UUID) =>
     request<StandbyStatus>('POST', `/services/${id}/standby`, {
@@ -416,15 +415,19 @@ export const api = {
       body: { confirmName } satisfies Schemas['PromoteStandbyRequest'],
     }),
   setOffsiteNoticeDismissed: (dismissed: boolean) =>
-    request<SetupChecklist>('PUT', '/setup/checklist', { body: { offsiteNoticeDismissed: dismissed } }),
+    request<SetupChecklist>('PUT', '/setup/checklist', {
+      body: { offsiteNoticeDismissed: dismissed } satisfies Schemas['PutChecklistRequest'],
+    }),
   cloudflare: () => request<CloudflareStatus>('GET', '/settings/cloudflare'),
-  saveCloudflare: (token: string) => request<CloudflareStatus>('PUT', '/settings/cloudflare', { body: { token } }),
+  saveCloudflare: (token: string) =>
+    request<CloudflareStatus>('PUT', '/settings/cloudflare', { body: { token } satisfies Schemas['CloudflareSettings'] }),
   disconnectCloudflare: () => request<void>('DELETE', '/settings/cloudflare'),
   domainCloudflarePlan: (domainId: string) => request<CloudflarePlan>('GET', `/domains/${domainId}/cloudflare`),
-  applyDomainCloudflare: (domainId: string, hash: string) => request<Domain>('POST', `/domains/${domainId}/cloudflare`, { body: { hash } }),
+  applyDomainCloudflare: (domainId: string, hash: string) =>
+    request<Domain>('POST', `/domains/${domainId}/cloudflare`, { body: { hash } satisfies Schemas['ApplyDomainCloudflareRequest'] }),
   revertDomainCloudflare: (domainId: string) => request<Domain>('POST', `/domains/${domainId}/cloudflare/revert`),
   proxyDomainCloudflare: (domainId: string, proxied: boolean) =>
-    request<Domain>('POST', `/domains/${domainId}/cloudflare/proxy`, { body: { proxied } }),
+    request<Domain>('POST', `/domains/${domainId}/cloudflare/proxy`, { body: { proxied } satisfies Schemas['ProxyDomainCloudflareRequest'] }),
   recheckDomain: (domainId: UUID) => request<Domain>('POST', `/domains/${domainId}/check`),
   httpMetrics: (id: UUID, environmentId: UUID, since: string) =>
     request<HTTPMetrics>('GET', `/services/${id}/http-metrics`, { query: { ...env(environmentId), since } }),
@@ -448,7 +451,7 @@ export const api = {
     request<Schemas['ListMonitorsResponse']>('GET', `/services/${id}/monitors`, { query: env(environmentId) }),
   createMonitor: (id: UUID, environmentId: UUID, input: Schemas['CreateMonitorRequest']) =>
     request<Monitor>('POST', `/services/${id}/monitors`, { query: env(environmentId), body: input }),
-  updateMonitor: (id: UUID, input: Partial<{ enabled: boolean; threshold: number; durationMinutes: number }>) =>
+  updateMonitor: (id: UUID, input: Schemas['UpdateMonitorRequest']) =>
     request<Monitor>('PATCH', `/monitors/${id}`, { body: input }),
   deleteMonitor: (id: UUID) => request<void>('DELETE', `/monitors/${id}`),
   resetDatabasePassword: (id: UUID, environmentId: UUID) =>
@@ -469,8 +472,8 @@ export const api = {
   passwordRotation: (id: UUID, environmentId: UUID) =>
     request<PasswordRotation>('GET', `/services/${id}/database/password-rotation`, { query: env(environmentId) }),
   tokens: () => request<APIToken[]>('GET', '/tokens'),
-  createToken: (input: { name: string; role: string; projects: string[]; expiresInDays: number }) =>
-    request<{ id: UUID; token: string }>('POST', '/tokens', { body: input }),
+  createToken: (input: Schemas['CreateTokenRequest']) =>
+    request<Schemas['CreateTokenResponse']>('POST', '/tokens', { body: input }),
   deleteToken: (id: UUID) => request<void>('DELETE', `/tokens/${id}`),
   drills: (id: UUID, environmentId: UUID) =>
     request<RestoreDrill[]>('GET', `/services/${id}/backups/drills`, { query: env(environmentId) }),
@@ -481,18 +484,18 @@ export const api = {
   nodeContents: (id: UUID) => request<NodeContents>('GET', `/nodes/${id}/services`),
   nodeMetrics: (id: UUID, since: string) => request<MetricSeries>('GET', `/nodes/${id}/metrics`, { query: { since } }),
   notifications: () => request<NotificationSettings>('GET', '/settings/notifications'),
-  createNotificationChannel: (input: Record<string, unknown>) =>
-    request<{ channel: NotificationChannel; secret?: string }>('POST', '/settings/notifications', { body: input }),
-  updateNotificationChannel: (id: UUID, input: Record<string, unknown>) =>
+  createNotificationChannel: (input: Schemas['CreateChannelRequest']) =>
+    request<Schemas['CreateChannelResponse']>('POST', '/settings/notifications', { body: input }),
+  updateNotificationChannel: (id: UUID, input: Schemas['UpdateChannelRequest']) =>
     request<NotificationChannel>('PATCH', `/settings/notifications/${id}`, { body: input }),
   deleteNotificationChannel: (id: UUID) => request<void>('DELETE', `/settings/notifications/${id}`),
-  testNotificationChannel: (id: UUID) =>
-    request<{ error: string; problem?: ChannelProblem; durationMs: number }>('POST', `/settings/notifications/${id}/test`),
+  testNotificationChannel: (id: UUID) => request<Schemas['TestChannelResponse']>('POST', `/settings/notifications/${id}/test`),
   /** Sends a test with settings not saved yet (a new channel, or Edit's changes to channelId). */
-  checkNotificationChannel: (input: Record<string, unknown>) =>
-    request<{ error: string; problem?: ChannelProblem }>('POST', '/settings/notifications/check', { body: input }),
-  telegramLookup: (input: { botToken?: string; channelId?: UUID }) => request<TelegramLookup>('POST', '/settings/notifications/telegram', { body: input }),
-  putSMTP: (input: Record<string, unknown>) => request<void>('PUT', '/settings/smtp', { body: input }),
+  checkNotificationChannel: (input: Schemas['CheckChannelRequest']) =>
+    request<Schemas['CheckChannelResponse']>('POST', '/settings/notifications/check', { body: input }),
+  telegramLookup: (input: Schemas['TelegramLookupRequest']) =>
+    request<Schemas['TelegramLookup']>('POST', '/settings/notifications/telegram', { body: input }),
+  putSMTP: (input: Schemas['PutSMTPRequest']) => request<void>('PUT', '/settings/smtp', { body: input }),
   tcpProxies: (id: UUID, environmentId: UUID) =>
     request<TCPProxy[]>('GET', `/services/${id}/tcp-proxies`, { query: env(environmentId) }),
   createTCPProxy: (id: UUID, environmentId: UUID, applicationPort?: number) =>
@@ -500,7 +503,7 @@ export const api = {
       query: env(environmentId),
       body: { applicationPort } satisfies Schemas['CreateTCPProxyRequest'],
     }),
-  updateTCPProxy: (proxyId: UUID, body: { requireTls: boolean }) => request<TCPProxy>('PATCH', `/tcp-proxies/${proxyId}`, { body }),
+  updateTCPProxy: (proxyId: UUID, body: Schemas['UpdateTCPProxyRequest']) => request<TCPProxy>('PATCH', `/tcp-proxies/${proxyId}`, { body }),
   deleteTCPProxy: (proxyId: UUID) => request<void>('DELETE', `/tcp-proxies/${proxyId}`),
   volumes: (id: UUID, environmentId: UUID) =>
     request<Volume[]>('GET', `/services/${id}/volumes`, { query: env(environmentId) }),
@@ -537,7 +540,7 @@ export const api = {
 
   // instance settings (owners only)
   backupTarget: () => request<BackupTargetState>('GET', '/settings/backup-target'),
-  putBackupTarget: (target: BackupTarget) =>
+  putBackupTarget: (target: Schemas['PutBackupTargetRequest']) =>
     request<BackupTargetState>('PUT', '/settings/backup-target', { body: target }),
   deleteBackupTarget: () => request<void>('DELETE', '/settings/backup-target'),
   recoveryKey: () => request<RecoveryKey>('GET', '/settings/recovery-key'),
@@ -550,15 +553,17 @@ export const api = {
   // GitHub App
   github: () => request<GitHubStatus>('GET', '/github'),
   githubManifest: (organization?: string, returnTo?: 'welcome' | 'settings') =>
-    request<GitHubManifest>('POST', '/github/manifest', { body: { organization: organization ?? '', returnTo } }),
+    request<GitHubManifest>('POST', '/github/manifest', {
+      body: { organization: organization ?? '', returnTo } satisfies Schemas['GithubManifestRequest'],
+    }),
   githubDisconnect: () => request<void>('DELETE', '/github'),
   // The GitHub accounts a workspace was given (ADR 0042): its repositories, and a repository's branches.
   githubRepos: (workspace: UUID) => request<GitHubRepo[]>('GET', '/git/repos', { query: { workspace } }),
   githubBranches: (repo: string, workspace: UUID) =>
-    request<{ defaultBranch: string; private: boolean; branches: string[] }>('GET', '/git/branches', { query: { repo, workspace } }),
+    request<Schemas['GitBranchesResponse']>('GET', '/git/branches', { query: { repo, workspace } }),
   // GitLab, Gitea and Forgejo connections (ADR 0044)
   gitConnections: () => request<GitConnection[]>('GET', '/git/connections'),
-  createGitConnection: (input: { kind: 'gitlab' | 'gitea'; baseUrl: string; token: string; workspaces: UUID[] }) =>
+  createGitConnection: (input: Schemas['CreateGitConnectionRequest']) =>
     request<GitConnection>('POST', '/git/connections', { body: input }),
   deleteGitConnection: (id: UUID) => request<void>('DELETE', `/git/connections/${id}`),
   setWorkspaceGitHub: (id: UUID, accounts: string[]) =>
@@ -566,7 +571,7 @@ export const api = {
   stacks: () => request<Stack[]>('GET', '/stacks'),
   createStack: (projectId: UUID, key: string) => request<Service[]>('POST', `/projects/${projectId}/stacks/${key}`),
   composePreview: (input: ComposeRequest) => request<ComposePreview>('POST', '/compose/preview', { body: input }),
-  importCompose: (projectId: UUID, input: ComposeRequest) => request<Service[]>('POST', `/projects/${projectId}/compose`, { body: input }),
+  importCompose: (projectId: UUID, input: Schemas['ImportComposeRequest']) => request<Service[]>('POST', `/projects/${projectId}/compose`, { body: input }),
 
   // The database browser (ADR 0026).
   dbTables: (id: UUID, environmentId: UUID) =>
@@ -664,7 +669,8 @@ export const api = {
   forgetRailwayToken: (projectId: UUID) => request<void>('DELETE', `/projects/${projectId}/migration/token`),
 
   // Railway import. The token is sent with each call; the import keeps it, sealed, with the move.
-  railwayProjects: (token: string) => request<RailwayProject[]>('POST', '/import/railway/projects', { body: { token } }),
+  railwayProjects: (token: string) =>
+    request<RailwayProject[]>('POST', '/import/railway/projects', { body: { token } satisfies Schemas['RailwayProjectsRequest'] }),
   railwayPlan: (input: ImportRequest) => request<ImportPlan>('POST', '/import/railway/plan', { body: input }),
   railwayImport: (input: ImportRequest) => request<ImportResult>('POST', '/import/railway', { body: input }),
 

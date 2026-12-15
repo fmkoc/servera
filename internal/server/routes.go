@@ -17,7 +17,7 @@ import (
 // A described route is declared once, in declaredRoutes: the router mounts it from there and the
 // OpenAPI document (docs/api/openapi.json) is built from the same list (ADR 0046). TestOpenAPI
 // keeps the document in step; TestRoutesDescribed fails on a route under /api/v1 that is neither
-// declared nor on its allowlist.
+// declared nor one of the streams in routesOutOfScope.
 
 // access is who may call a declared route. The handler checks project and workspace roles after
 // loading the resource. It takes the required role from routeAccess(r).
@@ -34,9 +34,10 @@ const (
 )
 
 type route struct {
-	Method string
-	Path   string // under /api/v1
-	Access access
+	OperationID string // only for aliases that share a handler
+	Method      string
+	Path        string // under /api/v1
+	Access      access
 	// Description says what the path does not: a stricter check that depends on the request, an
 	// error a client branches on.
 	Description  string
@@ -47,8 +48,8 @@ type route struct {
 	// Binary bodies list their media types, separated by commas.
 	RequestContentType  string
 	ResponseContentType string
-	WaitStatus          int // a second success when the caller asks for wait=true
-	WaitResponse        any
+	AlternateStatus     int // a second success when the operation has two outcomes
+	AlternateResponse   any
 	Handler             func(*Server, http.ResponseWriter, *http.Request)
 }
 
@@ -59,7 +60,8 @@ func (rt route) status() int {
 	return rt.Status
 }
 
-var declaredRoutes = slices.Concat(serviceRoutes, projectRoutes, projectToolRoutes, observabilityRoutes, workspaceRoutes, registryRoutes, auditRoutes, cronRoutes)
+var declaredRoutes = slices.Concat(serviceRoutes, projectRoutes, projectToolRoutes, observabilityRoutes, workspaceRoutes,
+	registryRoutes, auditRoutes, cronRoutes, accountRoutes, systemRoutes, settingsRoutes, integrationRoutes, resourceRoutes)
 
 var serviceRoutes = []route{
 	{Method: http.MethodGet, Path: "/openapi.json", Access: accessPublic,
@@ -134,7 +136,7 @@ var serviceRoutes = []route{
 	{Method: http.MethodPost, Path: "/services/{serviceID}/backups", Access: accessMember,
 		Description: "Starts a background backup, or returns the completed backup with wait=true.",
 		Request:     serviceWaitParams{}, Response: pendingResponse{}, Status: http.StatusAccepted,
-		WaitStatus: http.StatusCreated, WaitResponse: Backup{}, Handler: (*Server).createBackup},
+		AlternateStatus: http.StatusCreated, AlternateResponse: Backup{}, Handler: (*Server).createBackup},
 	{Method: http.MethodPost, Path: "/services/{serviceID}/import-data", Access: accessAdmin,
 		Description: "Replaces the database with a copy from a connection URL after taking a safety backup.",
 		Request:     importDataRequest{}, Response: protocol.ImportDBResult{}, Handler: (*Server).importData},
@@ -173,7 +175,7 @@ var serviceRoutes = []route{
 	{Method: http.MethodPost, Path: "/services/{serviceID}/base-backups", Access: accessMember,
 		Description: "Starts a Postgres base backup in the background. With wait=true, waits for the backup record.",
 		Request:     serviceWaitParams{}, Response: pendingResponse{}, Status: http.StatusAccepted,
-		WaitResponse: Backup{}, WaitStatus: http.StatusCreated, Handler: (*Server).createBaseBackup},
+		AlternateResponse: Backup{}, AlternateStatus: http.StatusCreated, Handler: (*Server).createBaseBackup},
 	{Method: http.MethodPost, Path: "/services/{serviceID}/pitr", Access: accessAdmin,
 		Description: "Restores a database into a new service at the requested time.",
 		Request:     pitrRequest{}, Response: Service{}, Status: http.StatusCreated, Handler: (*Server).pitr},
@@ -184,7 +186,7 @@ var serviceRoutes = []route{
 	{Method: http.MethodPost, Path: "/services/{serviceID}/backups/drills", Access: accessMember,
 		Description: "Starts a restore drill in the background. With wait=true, waits for the drill record.",
 		Request:     serviceWaitParams{}, Response: drillAccepted{}, Status: http.StatusAccepted,
-		WaitResponse: RestoreDrill{}, WaitStatus: http.StatusOK, Handler: (*Server).createDrill},
+		AlternateResponse: RestoreDrill{}, AlternateStatus: http.StatusOK, Handler: (*Server).createDrill},
 
 	// Database password rotation.
 	{Method: http.MethodPost, Path: "/services/{serviceID}/database/reset-password", Access: accessAdmin,

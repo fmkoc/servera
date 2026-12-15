@@ -23,6 +23,15 @@ var projectRoutes = []route{
 		Description: "Unstars the project for the caller.",
 		Request:     projectParams{}, Status: http.StatusNoContent, Handler: (*Server).unfavoriteProject},
 
+	{Method: http.MethodGet, Path: "/projects/{projectID}/logo", Access: accessViewer,
+		Request: projectLogoParams{}, ResponseContentType: logoContentTypes, Handler: (*Server).projectLogo},
+	{Method: http.MethodPut, Path: "/projects/{projectID}/logo", Access: accessAdmin,
+		Description: "Uploads a square PNG or JPEG, 16 to 1024 pixels per side and at most 256 KiB.",
+		Request:     projectParams{}, RequestContentType: logoContentTypes,
+		Status: http.StatusNoContent, Handler: (*Server).setProjectLogo},
+	{Method: http.MethodDelete, Path: "/projects/{projectID}/logo", Access: accessAdmin,
+		Request: projectParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteProjectLogo},
+
 	{Method: http.MethodPost, Path: "/projects/{projectID}/environments", Access: accessAdmin,
 		Request: createEnvironmentRequest{}, Response: Environment{}, Status: http.StatusCreated, Handler: (*Server).createEnvironment},
 	{Method: http.MethodPatch, Path: "/projects/{projectID}/environments/{environmentID}", Access: accessAdmin,
@@ -38,4 +47,9 @@ var projectRoutes = []route{
 		Request: projectEnvParams{}, Response: sharedVariables{}, Handler: (*Server).getSharedVariables},
 	{Method: http.MethodPatch, Path: "/projects/{projectID}/shared-variables", Access: accessMember,
 		Request: patchSharedVariablesRequest{}, Status: http.StatusNoContent, Handler: (*Server).patchSharedVariables},
+}
+
+type projectLogoParams struct {
+	projectParams
+	Version string `query:"v" json:"-" description:"Version used to cache the logo URL."`
 }

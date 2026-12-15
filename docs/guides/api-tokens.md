@@ -23,10 +23,9 @@ and marks one that expires within a week or has expired; expired ones sit at the
 ## API reference
 
 `GET /api/v1/openapi.json` returns the OpenAPI 3.1 document built into the running version of
-Servera. You can download it without signing in. It covers workspaces, project management,
-environments, services and deployments, including the database browser, backups, logs and metrics.
-Other route groups are being added. Live log streams and the terminal WebSocket are outside the
-document.
+Servera. You can download it without signing in. It covers every HTTP route under `/api/v1`, from
+sign-in to the installation's settings. The change stream, the two live log streams and the terminal
+WebSocket are outside the document.
 
 Each operation's `x-servera-access` gives the minimum project or workspace role, or one of
 `public`, `signed-in` and `instance-admin`. Check the description for additional requirements, such

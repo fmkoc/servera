@@ -4,6 +4,156 @@
  */
 
 export interface paths {
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Starts a session or returns a challenge when the account uses two-step sign-in. */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login/two-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes sign-in with a challenge and an authenticator or recovery code. */
+        post: operations["loginTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{backupID}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Restores the backup in place. A logical database restore takes a safety backup first. */
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cli/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cliLoginStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cli/login-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cliLoginInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cli/login/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. */
+        post: operations["cliLoginApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cli/login/{deviceCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns 202 while approval is pending. An approved login delivers its token once. */
+        get: operations["cliLoginPoll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compose/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Previews a Compose file supplied as content or an HTTPS URL. Supplying a project requires the project's member role. */
+        post: operations["previewCompose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/deployments/{deploymentID}": {
         parameters: {
             query?: never;
@@ -64,6 +214,628 @@ export interface paths {
         put?: never;
         /** @description Restarts a running deployment's containers without building. 409 when it is not running. */
         post: operations["restartDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{domainID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{domainID}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recheckDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{domainID}/cloudflare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows the changes Cloudflare would make to set up a custom domain. Also requires an instance admin. */
+        get: operations["getDomainCloudflare"];
+        put?: never;
+        /** @description Applies the reviewed Cloudflare plan. Also requires an instance admin. 409 if the records changed since review. */
+        post: operations["applyDomainCloudflare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{domainID}/cloudflare/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sets Cloudflare proxying for the records created by Servera. Enabling proxying requires a live domain. Also requires an instance admin. */
+        post: operations["proxyDomainCloudflare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{domainID}/cloudflare/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Restores the Cloudflare records that Servera replaced. Also requires an instance admin. */
+        post: operations["revertDomainCloudflare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists a repository's branches. Requires a member of the given workspace and excludes restricted tokens. */
+        get: operations["githubBranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGitConnections"];
+        put?: never;
+        post: operations["createGitConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/connections/{connectionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteGitConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists repositories accessible to the given workspace. Requires a member of that workspace and excludes restricted tokens. */
+        get: operations["githubRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/{connectionID}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Accepts GitLab, Gitea and Forgejo webhook deliveries. Recognized events require the repository hook's token or signature. Ignored events and events that only refresh previews or CI return 204. */
+        post: operations["gitPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Restricted tokens cannot use this endpoint. Only instance admins receive account and workspace details. */
+        get: operations["githubStatus"];
+        put?: never;
+        post?: never;
+        delete: operations["githubDisconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Alias for GET /git/branches. Requires a member of the given workspace and excludes restricted tokens. */
+        get: operations["githubBranchesLegacy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Returns the GitHub App manifest and the URL to send it to. */
+        post: operations["githubManifest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github/manifest/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Exchanges the manifest code for credentials and redirects the browser to GitHub or back to Servera. */
+        get: operations["githubManifestCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Alias for GET /git/repos. Requires a member of the given workspace and excludes restricted tokens. */
+        get: operations["githubReposLegacy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Refreshes the GitHub App's installations and redirects the browser back to Servera. */
+        get: operations["githubSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/image-updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkImagesNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/railway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a member of the target workspace, which defaults to the caller's first workspace. Restricted Servera tokens cannot import projects. */
+        post: operations["importRailway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/railway/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Previews the services and environments to import without their secret values. Restricted Servera tokens cannot import projects. */
+        post: operations["importRailwayPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/railway/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Lists the projects available to a Railway API token. Restricted Servera tokens cannot import projects. */
+        post: operations["importRailwayProjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description An existing account accepts from its dashboard session, without a body. Creating an account requires a name and password. */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires a dashboard session. Changes the account's name. */
+        patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Signs out the account's other sessions. */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires a dashboard session. */
+        get: operations["getAccountSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions/{sessionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires a dashboard session. */
+        delete: operations["deleteAccountSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/two-step/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Signs out the account's other sessions. */
+        post: operations["disableTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/two-step/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Confirms the pending secret, signs out the account's other sessions and returns recovery codes once. */
+        post: operations["enableTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/two-step/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Replaces all existing recovery codes. */
+        post: operations["newRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/two-step/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Creates a pending authenticator secret. */
+        post: operations["setupTwoStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitors/{monitorID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteMonitor"];
+        options?: never;
+        head?: never;
+        patch: operations["updateMonitor"];
+        trace?: never;
+    };
+    "/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Instance admins receive capacity and workload details. Tokens limited to projects or a role cannot list nodes. */
+        get: operations["listNodes"];
+        put?: never;
+        post: operations["createNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nodes/{nodeID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Returns 409 if the node still runs services, holds volumes or runs the control plane. */
+        delete: operations["deleteNode"];
+        options?: never;
+        head?: never;
+        patch: operations["updateNode"];
+        trace?: never;
+    };
+    "/nodes/{nodeID}/drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Takes the node out of placement and moves stateless services. Lists services whose volumes still need moving. */
+        post: operations["drainNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nodes/{nodeID}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["nodeMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nodes/{nodeID}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the services, other containers and volumes on one node. */
+        get: operations["nodeServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nodes/{nodeID}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replaces the join token and disconnects the node. Returns 409 for the control plane's node. */
+        post: operations["rotateNodeToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -250,6 +1022,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectID}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["projectLogo"];
+        /** @description Uploads a square PNG or JPEG, 16 to 1024 pixels per side and at most 256 KiB. */
+        put: operations["setProjectLogo"];
+        post?: never;
+        delete: operations["deleteProjectLogo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1423,6 +2212,529 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/backup-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shows the off-site backup target with its secrets redacted. */
+        get: operations["getBackupTarget"];
+        /** @description Requires a dashboard session. Saves the target after a write and read-back test. Send `********` in a secret field to keep its stored value. */
+        put: operations["putBackupTarget"];
+        post?: never;
+        /** @description Requires a dashboard session. Previously uploaded backups stay on the target. */
+        delete: operations["deleteBackupTarget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup-target/host-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Reads an SFTP server's host key and fingerprint without signing in to it. */
+        post: operations["fetchSFTPHostKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backups/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Summarizes off-site backup copies and what there is to back up across every project. */
+        get: operations["getBackupOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/cloudflare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCloudflare"];
+        /** @description Saves the token after checking that it can see at least one zone. */
+        put: operations["putCloudflare"];
+        post?: never;
+        /** @description Disconnects Cloudflare. Existing DNS records stay in Cloudflare. */
+        delete: operations["deleteCloudflare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/control-plane-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listControlPlaneBackups"];
+        put?: never;
+        /** @description Takes a backup of the installation's own database. */
+        post: operations["createControlPlaneBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listChannels"];
+        put?: never;
+        /** @description Creates a channel. Provide a URL for webhook, Slack or Discord, a bot token and chat ID for Telegram, or an email address for email. */
+        post: operations["createChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a test notification with settings that are not saved, and reports a delivery failure in the response's error field. */
+        post: operations["checkChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Asks Telegram who the bot is and which chats it can write to, newest first. A token Telegram refuses is reported in the response's problem field. */
+        post: operations["telegramChats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications/{channelID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteChannel"];
+        options?: never;
+        head?: never;
+        patch: operations["updateChannel"];
+        trace?: never;
+    };
+    "/settings/notifications/{channelID}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a test notification and reports a delivery failure in the response's error field. */
+        post: operations["testChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/recovery-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires a dashboard session. Reveals the age identity needed to recover off-site backups independently of this installation. */
+        get: operations["getRecoveryKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/recovery-key/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires a dashboard session. Records that an administrator saved the recovery kit away from this server. */
+        post: operations["markRecoveryKitSaved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description An empty password keeps the stored password when the host and username match. */
+        put: operations["putSMTP"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSetup"];
+        put?: never;
+        /** @description Creates the first owner and starts a session. Requires the installation's setup token. */
+        post: operations["postSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setup/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getChecklist"];
+        put: operations["putChecklist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{key}/icon.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stackIcon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/image-gc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes unused built images from every node. */
+        post: operations["imageGCNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUpgrade"];
+        put?: never;
+        /** @description Starts an upgrade to the newest release. Requires a browser session and the administrator's password. */
+        post: operations["startUpgrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/upgrade/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Upgrades the other nodes' agents in order. Requires a browser session and the administrator's password. */
+        post: operations["startNodeUpgrades"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Release and upgrade details are visible only to instance admins. */
+        get: operations["getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/version/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Checks for a newer release immediately. Returns 409 when update checks are off. */
+        post: operations["postVersionCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/volume-gc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Purges deleted volumes past the grace period. */
+        post: operations["volumeGCNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tcp-proxies/{proxyID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteTCPProxy"];
+        options?: never;
+        head?: never;
+        /** @description Sets whether clients must use TLS. Requiring TLS is available for supported database proxies. */
+        patch: operations["updateTCPProxy"];
+        trace?: never;
+    };
+    "/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires a dashboard session or an unrestricted token. */
+        get: operations["listTokens"];
+        put?: never;
+        /** @description Requires a dashboard session or an unrestricted token. */
+        post: operations["createToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["currentToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes one of the account's tokens. A restricted token can only revoke itself. */
+        delete: operations["deleteToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{webhookID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        patch: operations["updateWebhook"];
+        trace?: never;
+    };
+    "/webhooks/{webhookID}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{webhookID}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a test event and returns its delivery outcome. */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces": {
         parameters: {
             query?: never;
@@ -1615,6 +2927,45 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        APIToken: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            name: string;
+            prefix: string;
+            projects: string[] | null;
+            role: null | string;
+        };
+        AcceptInviteRequest: {
+            name: string;
+            password: string;
+        };
+        AcceptedInvite: {
+            /** Format: uuid */
+            workspaceId: string;
+        };
+        AccountSecurity: {
+            /** Format: date-time */
+            enabledAt: null | string;
+            recoveryCodesLeft: number;
+            sessions: components["schemas"]["AccountSession"][];
+            twoStep: boolean;
+        };
+        AccountSession: {
+            /** Format: date-time */
+            createdAt: string;
+            current: boolean;
+            id: string;
+            ip: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            userAgent: string;
+        };
         AddStandbyRequest: {
             /**
              * Format: uuid
@@ -1625,6 +2976,10 @@ export interface components {
         ApiError: {
             code?: string;
             error: string;
+        };
+        ApplyDomainCloudflareRequest: {
+            /** @description The hash returned by the Cloudflare plan. */
+            hash: string;
         };
         ArrangeCanvasResponse: {
             before: {
@@ -1706,6 +3061,30 @@ export interface components {
             pitrDays?: number;
             retentionDays?: number;
             schedule?: string;
+        };
+        BackupOverview: {
+            buckets: number;
+            configured: boolean;
+            databases: number;
+            failed: number;
+            /** Format: date-time */
+            kitSavedAt?: string;
+            /** Format: date-time */
+            lastOffsite?: string;
+            volumes: number;
+            waiting: number;
+        };
+        BackupTarget: {
+            prefix?: string;
+            recipient: string;
+            s3?: components["schemas"]["S3Config"];
+            sftp?: components["schemas"]["SFTPConfig"];
+            /** @enum {string} */
+            type: "sftp" | "s3";
+        };
+        BackupTargetState: {
+            configured: boolean;
+            target?: components["schemas"]["BackupTarget"];
         };
         Block: {
             description?: string;
@@ -1799,20 +3178,250 @@ export interface components {
             ttl: number;
             type: string;
         };
+        CfZoneDomain: {
+            /** @enum {string} */
+            dnsState: "unchecked" | "local" | "missing" | "elsewhere" | "proxied" | "ready" | "live" | "error";
+            /** Format: uuid */
+            environmentId: string;
+            environmentName: string;
+            hostname: string;
+            /** Format: uuid */
+            projectId: string;
+            projectName: string;
+            repo?: string;
+            serviceIcon: string;
+            /** Format: uuid */
+            serviceId: string;
+            serviceKind: string;
+            serviceName: string;
+            serviceTemplate: string;
+            setUpByServera: boolean;
+            sourceType: string;
+            zone: string;
+        };
+        ChangePasswordRequest: {
+            current: string;
+            new: string;
+        };
         ChannelProblem: {
             fix?: string;
             summary: string;
         };
+        CheckChannelRequest: {
+            botToken?: string;
+            /**
+             * Format: uuid
+             * @description A saved channel to check with these changes. Empty fields keep its settings.
+             */
+            channelId?: string;
+            chatId?: string;
+            /** @description The Telegram chat's title, shown instead of its ID. */
+            chatName?: string;
+            /** @description These settings just passed a check, so the channel starts out as delivered. */
+            checked?: boolean;
+            email?: string;
+            enabled?: boolean;
+            /** @description An empty list or a list containing * subscribes to all events. */
+            events?: string[];
+            /**
+             * @description Required unless channelId is given.
+             * @enum {string}
+             */
+            kind?: "webhook" | "slack" | "discord" | "telegram" | "email";
+            name?: string;
+            /** @description Project IDs. An empty list subscribes to all projects. */
+            projects?: string[];
+            url?: string;
+        };
+        CheckChannelResponse: {
+            /** @description Empty when the message was delivered. */
+            error: string;
+            problem: null | components["schemas"]["ChannelProblem"];
+        };
+        CheckImagesResponse: {
+            updates: number;
+        };
+        Checklist: {
+            dismissed: boolean;
+            items: components["schemas"]["ChecklistItem"][];
+            offsiteNotice: boolean;
+        };
+        ChecklistItem: {
+            done: boolean;
+            /** @enum {string} */
+            id: "two-step" | "backups" | "recovery-key" | "notifications" | "cloudflare" | "github" | "project";
+        };
+        CliLoginApproveRequest: {
+            /** @description True to approve or false to deny. */
+            approve?: boolean;
+            userCode: string;
+        };
+        CliLoginInfoResponse: {
+            approved: boolean;
+            client: string;
+            /** Format: date-time */
+            createdAt: string;
+            ip: string;
+            requestedFromHere: boolean;
+            userAgent: string;
+            userCode: string;
+        };
+        CliLoginStartRequest: {
+            client?: string;
+        };
+        CliLoginStartResponse: {
+            deviceCode: string;
+            /** @description Seconds before the login expires. */
+            expiresIn: number;
+            /** @description Seconds between polls. */
+            interval: number;
+            userCode: string;
+            verifyUrl: string;
+        };
+        CliLoginToken: {
+            token: string;
+        };
         CloudflarePlan: {
-            changes: components["schemas"]["CfChange"][] | null;
+            changes: components["schemas"]["CfChange"][];
             done: boolean;
             hash: string;
             zone: string;
         };
+        CloudflareSettings: {
+            token: string;
+        };
+        CloudflareStatus: {
+            connected: boolean;
+            domains: components["schemas"]["CfZoneDomain"][];
+            error?: string;
+            zones: string[];
+        };
+        ClusterNode: {
+            address: string;
+            capacity: null | components["schemas"]["NodeCapacitySchema"];
+            controlPlane: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            meshEndpoint: string;
+            meshIndex: null | number;
+            name: string;
+            online: boolean;
+            schedulable: boolean;
+            services: number;
+            status: string;
+            version: string;
+            volumes: number;
+            workloads: number;
+        };
+        ComposeBuild: {
+            context: string;
+            dockerfile?: string;
+        };
         ComposeChoice: {
+            /** @description For a database, use a managed database instead of a plain container. */
             managed?: boolean;
-            /** @enum {string} */
+            /**
+             * @description How the service is reached from outside. An empty string keeps it private.
+             * @enum {string}
+             */
             public?: "domain" | "tcp" | "";
+        };
+        ComposeNote: {
+            what: string;
+            why: string;
+        };
+        ComposePlan: {
+            notes?: string[];
+            services: components["schemas"]["ComposeService"][];
+            skipped?: components["schemas"]["ComposeSkipped"][];
+            variables: components["schemas"]["ComposeVariable"][];
+        };
+        ComposePreview: {
+            content: string;
+            plan: components["schemas"]["ComposePlan"];
+            positions: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+        };
+        ComposeRequest: {
+            /** @description Overrides by Compose service name. */
+            choices?: {
+                [key: string]: components["schemas"]["ComposeChoice"];
+            };
+            /** @description The Compose file. If omitted, the file is fetched from url. */
+            content?: string;
+            /**
+             * Format: uuid
+             * @description For a preview, the project where the services' names must be available.
+             */
+            projectId?: string;
+            /** @description HTTPS URL of the Compose file. */
+            url?: string;
+            /** @description Values for the file's variables. */
+            values?: {
+                [key: string]: string;
+            };
+        };
+        ComposeRewrite: {
+            from: string;
+            to: string;
+            variable: string;
+            why: string;
+        };
+        ComposeService: {
+            build?: components["schemas"]["ComposeBuild"];
+            command?: string[];
+            /** Format: double */
+            cpus?: number;
+            database?: string;
+            drainSeconds?: number;
+            entrypoint?: string[];
+            healthcheckPath?: string;
+            image: string;
+            managed: boolean;
+            memoryMB?: number;
+            name: string;
+            notCarried?: components["schemas"]["ComposeNote"][];
+            port?: number;
+            /** @enum {string} */
+            public: "domain" | "tcp" | "";
+            published?: number[];
+            replicas?: number;
+            restart?: string;
+            rewrites?: components["schemas"]["ComposeRewrite"][];
+            settings?: string[];
+            slug: string;
+            startCommand?: string;
+            title?: string;
+            uses?: string[];
+            variables: {
+                [key: string]: string;
+            };
+            version?: string;
+            volumes?: components["schemas"]["ComposeVolume"][];
+        };
+        ComposeSkipped: {
+            name: string;
+            reason: string;
+        };
+        ComposeVariable: {
+            default?: string;
+            name: string;
+            required: boolean;
+            secret?: boolean;
+            usedBy: string[];
+        };
+        ComposeVolume: {
+            bind?: boolean;
+            path: string;
+            source?: string;
         };
         Connection: {
             /** Format: uuid */
@@ -1821,6 +3430,41 @@ export interface components {
             keys: string[];
             /** Format: uuid */
             to: string;
+        };
+        ControlPlaneBackup: {
+            /** Format: date-time */
+            createdAt: string;
+            error?: string;
+            location: string;
+            /** @enum {string} */
+            offsite: "none" | "uploaded" | "failed";
+            offsiteKey?: string;
+            sha256: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        CreateChannelRequest: {
+            botToken?: string;
+            chatId?: string;
+            /** @description The Telegram chat's title, shown instead of its ID. */
+            chatName?: string;
+            /** @description These settings just passed a check, so the channel starts out as delivered. */
+            checked?: boolean;
+            email?: string;
+            enabled?: boolean;
+            /** @description An empty list or a list containing * subscribes to all events. */
+            events?: string[];
+            /** @enum {string} */
+            kind: "webhook" | "slack" | "discord" | "telegram" | "email";
+            name?: string;
+            /** @description Project IDs. An empty list subscribes to all projects. */
+            projects?: string[];
+            url?: string;
+        };
+        CreateChannelResponse: {
+            channel: components["schemas"]["NotificationChannel"];
+            /** @description The signing secret, shown once when a webhook channel is created. */
+            secret?: string;
         };
         CreateDomainRequest: {
             /** @description Leave empty for a Servera-generated hostname. */
@@ -1834,6 +3478,15 @@ export interface components {
              */
             from?: string;
             name: string;
+        };
+        CreateGitConnectionRequest: {
+            baseUrl: string;
+            /** @enum {string} */
+            kind: "gitlab" | "gitea";
+            name?: string;
+            token: string;
+            /** @description Workspaces given access to the connection when it is created. */
+            workspaces?: string[];
         };
         CreateInviteRequest: {
             /** Format: email */
@@ -1865,6 +3518,9 @@ export interface components {
             /** @description Defaults to a name using the metric, comparison and threshold. */
             name?: string;
             threshold: number;
+        };
+        CreateNodeRequest: {
+            name: string;
         };
         CreateProjectRequest: {
             description?: string;
@@ -1899,6 +3555,28 @@ export interface components {
             /** @description The service port. For a service template, zero or omission uses its default port. */
             applicationPort?: number;
         };
+        CreateTokenRequest: {
+            /** @description Zero means the token never expires. */
+            expiresInDays?: number;
+            name: string;
+            /** @description Project IDs, names or slugs. Empty allows all the user's projects. */
+            projects?: string[];
+            /**
+             * @description Maximum project role. Empty uses the user's role.
+             * @enum {string}
+             */
+            role?: "viewer" | "member" | "admin" | "";
+        };
+        CreateTokenResponse: {
+            /** Format: date-time */
+            expiresAt: null | string;
+            /** Format: uuid */
+            id: string;
+            projects: string[] | null;
+            role: null | string;
+            /** @description Secret shown only when the token is created. */
+            token: string;
+        };
         CreateVolumeRequest: {
             /** @description An absolute path within the container. */
             mountPath: string;
@@ -1907,6 +3585,7 @@ export interface components {
             enabled?: boolean;
             environmentIds?: string[];
             events?: string[];
+            /** @description A value adds or replaces a header. Null removes it. Omitted names stay unchanged. */
             headers?: {
                 [key: string]: null | string;
             };
@@ -1921,6 +3600,11 @@ export interface components {
             /** @description GitHub logins, Git connection identifiers, @token, or *; defaults to no accounts. */
             github?: string[];
             name: string;
+        };
+        CreatedInviteAccount: {
+            user: components["schemas"]["User"];
+            /** Format: uuid */
+            workspaceId: string;
         };
         CronRun: {
             /** Format: uuid */
@@ -1952,6 +3636,20 @@ export interface components {
             nextRunAt?: string;
             runs: components["schemas"]["CronRun"][];
         };
+        CurrentAPITokenResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "token";
+            projects: string[] | null;
+            /** @enum {string} */
+            role: "viewer" | "member" | "admin" | "";
+        };
+        CurrentSessionResponse: {
+            /** @enum {string} */
+            kind: "session";
+        };
+        CurrentTokenResponse: components["schemas"]["CurrentSessionResponse"] | components["schemas"]["CurrentAPITokenResponse"];
         Cutover: {
             domains: components["schemas"]["CutoverDomain"][];
             error?: string;
@@ -2169,11 +3867,23 @@ export interface components {
         };
         /** @enum {string} */
         DeploymentStatus: "waiting" | "queued" | "building" | "deploying" | "active" | "failed" | "crashed" | "removed" | "cancelled" | "skipped";
+        DisableTwoStepRequest: {
+            /** @description Authenticator or recovery code, required while two-step sign-in is enabled. */
+            code?: string;
+            password: string;
+        };
         DiscardServiceChangesRequest: {
             /** @default true */
             settings?: boolean;
             /** @default true */
             variables?: boolean;
+        };
+        DiskHealth: {
+            device: string;
+            model?: string;
+            passed: boolean;
+            problem?: string;
+            wearPercent?: number;
         };
         Domain: {
             cloudflare?: components["schemas"]["DomainCloudflare"];
@@ -2215,6 +3925,10 @@ export interface components {
             provider?: string;
             /** @enum {string} */
             state: "unchecked" | "local" | "missing" | "elsewhere" | "proxied" | "ready" | "live" | "error";
+        };
+        DrainNodeResponse: {
+            moved: string[];
+            needsVolumeMove: string[];
         };
         DrillAccepted: {
             /** @enum {string} */
@@ -2280,6 +3994,117 @@ export interface components {
             /** @enum {string} */
             level: "good" | "info" | "warning" | "critical";
             title: string;
+        };
+        GitBranchesResponse: {
+            branches: string[];
+            defaultBranch: string;
+            private: boolean;
+        };
+        GitConnection: {
+            account: string;
+            baseUrl: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            flavor?: "forgejo";
+            hookError?: string;
+            /** Format: uuid */
+            id: string;
+            insecure: boolean;
+            /** @enum {string} */
+            kind: "gitlab" | "gitea";
+            name: string;
+        };
+        GitPushFiles: {
+            added?: string[];
+            modified?: string[];
+            removed?: string[];
+        };
+        GitPushProject: {
+            default_branch?: string;
+            path_with_namespace: string;
+        };
+        GitPushRepository: {
+            default_branch?: string;
+            full_name: string;
+        };
+        GitPushRequest: {
+            after?: string;
+            commits?: components["schemas"]["GitPushFiles"][];
+            project?: components["schemas"]["GitPushProject"];
+            ref?: string;
+            repository?: components["schemas"]["GitPushRepository"];
+            total_commits_count?: number;
+        };
+        GitPushResponse: {
+            deployments: number;
+        };
+        GitRepo: {
+            cloneUrl: string;
+            connection?: string;
+            /** Format: uuid */
+            connectionId?: string;
+            defaultBranch: string;
+            fullName: string;
+            htmlUrl: string;
+            private: boolean;
+            /** @enum {string} */
+            provider: "github" | "gitlab" | "gitea" | "forgejo";
+            /** Format: date-time */
+            pushedAt: string;
+        };
+        GithubAppManifest: {
+            default_events?: string[];
+            default_permissions: {
+                [key: string]: string;
+            } | null;
+            hook_attributes?: components["schemas"]["GithubManifestWebhook"];
+            name: string;
+            public: boolean;
+            redirect_url: string;
+            setup_on_update: boolean;
+            setup_url: string;
+            url: string;
+        };
+        GithubAppSummary: {
+            htmlUrl: string;
+            name: string;
+            owner: string;
+            slug: string;
+        };
+        GithubInstallation: {
+            account: string;
+            accountType: string;
+            htmlUrl: string;
+            /** Format: int64 */
+            id: number;
+            repositorySelection: string;
+        };
+        GithubManifestRequest: {
+            organization?: string;
+            /** @description The page to return to after setup, welcome or settings. */
+            returnTo?: string;
+        };
+        GithubManifestResponse: {
+            manifest: components["schemas"]["GithubAppManifest"];
+            url: string;
+            webhooks: boolean;
+        };
+        GithubManifestWebhook: {
+            active: boolean;
+            url: string;
+        };
+        GithubStatusResponse: {
+            app?: components["schemas"]["GithubAppSummary"];
+            configured: boolean;
+            error?: string;
+            installUrl?: string;
+            installations?: components["schemas"]["GithubInstallation"][];
+            publicUrl: string;
+            staticToken?: boolean;
+            /** @description Whether GitHub can reach the installation at its public HTTPS URL. */
+            webhooks: boolean;
+            workspaces?: components["schemas"]["WorkspaceGitHub"][];
         };
         HTTPLogEntry: {
             /** Format: int64 */
@@ -2365,6 +4190,14 @@ export interface components {
             rows: number;
             schema: string;
         };
+        ImageGCOutcome: {
+            /** Format: int64 */
+            bytes: number;
+            error?: string;
+            kept: number;
+            node: string;
+            removed: number;
+        };
         ImageUpdate: {
             currentDigest: string;
             currentVersion: string;
@@ -2379,13 +4212,20 @@ export interface components {
             serviceId: string;
         };
         ImportComposeRequest: {
+            /** @description Overrides by Compose service name. */
             choices?: {
                 [key: string]: components["schemas"]["ComposeChoice"];
             };
+            /** @description The Compose file. If omitted, the file is fetched from url. */
             content?: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description For a preview, the project where the services' names must be available.
+             */
             projectId?: string;
+            /** @description HTTPS URL of the Compose file. */
             url?: string;
+            /** @description Values for the file's variables. */
             values?: {
                 [key: string]: string;
             };
@@ -2404,6 +4244,74 @@ export interface components {
         ImportDataRequest: {
             /** @description Connection URL of the database to copy. */
             sourceUrl: string;
+        };
+        ImportDomain: {
+            cloudflare: boolean;
+            dnsHost?: string;
+            environment: string;
+            hostname: string;
+            provider?: string;
+            service: string;
+            /** @enum {string} */
+            state: "unchecked" | "local" | "missing" | "elsewhere" | "proxied" | "ready" | "live" | "error";
+        };
+        ImportEnvPlan: {
+            checklist: string[];
+            name: string;
+            railwayId: string;
+            services: components["schemas"]["ImportServicePlan"][];
+            sharedVariables: string[];
+        };
+        ImportPlan: {
+            checklist: string[];
+            domains: components["schemas"]["ImportDomain"][] | null;
+            environments: components["schemas"]["ImportEnvPlan"][];
+            projectName: string;
+        };
+        ImportRequest: {
+            copyData?: boolean;
+            deploy?: boolean;
+            environmentId?: string;
+            environmentIds?: string[];
+            projectId: string;
+            token: string;
+            /** Format: uuid */
+            workspaceId?: string;
+        };
+        ImportResult: {
+            copyingData: string[] | null;
+            deployed: string[] | null;
+            environment: components["schemas"]["Environment"];
+            environments: components["schemas"]["Environment"][];
+            plan: components["schemas"]["ImportPlan"];
+            project: components["schemas"]["Project"];
+        };
+        ImportServicePlan: {
+            config: components["schemas"]["ServiceConfig"];
+            customDomains: string[];
+            domainPort?: number;
+            generateDomain: boolean;
+            kind: string;
+            name: string;
+            railwayId: string;
+            tcpProxyPorts?: number[];
+            template?: string;
+            variables: string[];
+            volumeMount?: string;
+            warnings: string[];
+        };
+        Invitation: {
+            /** @description Whether an account exists for the invited address. */
+            account: boolean;
+            email: string;
+            /** Format: date-time */
+            expiresAt: string;
+            invitedBy: string;
+            /** @enum {string} */
+            role: "owner" | "admin" | "member" | "viewer";
+            /** @enum {string} */
+            state: "pending" | "accepted" | "revoked" | "expired";
+            workspace: string;
         };
         Invite: {
             /** Format: date-time */
@@ -2476,12 +4384,31 @@ export interface components {
         LogRecordAttributes: {
             [key: string]: unknown;
         };
+        LoginChallenge: {
+            challenge: string;
+            /** @enum {boolean} */
+            twoStep: true;
+        };
+        LoginRequest: {
+            email: string;
+            password: string;
+        };
+        LoginResponse: components["schemas"]["User"] | components["schemas"]["LoginChallenge"];
+        LoginTwoStepRequest: {
+            challenge: string;
+            code: string;
+        };
         LongOp: {
             id: string;
             query: string;
             /** Format: int64 */
             seconds: number;
             state: string;
+        };
+        MeResponse: {
+            baseDomain: string;
+            user: components["schemas"]["User"];
+            workspaces: components["schemas"]["Workspace"][];
         };
         Member: {
             email: string;
@@ -2647,6 +4574,143 @@ export interface components {
         NetworkingConfig: {
             aliases?: string[];
             port?: number;
+        };
+        NewRecoveryCodesRequest: {
+            /** @description Authenticator or unused recovery code. */
+            code: string;
+            password: string;
+        };
+        Node: {
+            address: string;
+            capacity: null | components["schemas"]["NodeCapacitySchema"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            meshEndpoint: string;
+            meshIndex: null | number;
+            name: string;
+            schedulable: boolean;
+            status: string;
+            version: string;
+        };
+        NodeCapacitySchema: {
+            arch?: string;
+            /** Format: double */
+            cpuPercent?: number;
+            cpus?: number;
+            diskBytes?: number;
+            diskFree?: number;
+            docker?: string;
+            /** Format: double */
+            load1?: number;
+            memoryBytes?: number;
+            memoryUsed?: number;
+            os?: string;
+            storage?: components["schemas"]["StorageHealth"];
+        };
+        NodeContainer: {
+            /** Format: double */
+            cpuPercent: number;
+            memoryBytes: number;
+            name: string;
+            state: string;
+        };
+        NodeContents: {
+            others: components["schemas"]["NodeContainer"][];
+            reported: boolean;
+            services: components["schemas"]["NodeService"][];
+            volumes: components["schemas"]["NodeVolume"][];
+        };
+        NodeJoin: {
+            joinCommand: string;
+            node: components["schemas"]["Node"];
+            token: string;
+        };
+        NodeService: {
+            containers: number;
+            /** Format: double */
+            cpuPercent: number;
+            /** Format: uuid */
+            environmentId: string;
+            environmentName: string;
+            healthy: number;
+            memoryBytes: number;
+            /** Format: uuid */
+            projectId: string;
+            projectName: string;
+            repo?: string;
+            restarts: number;
+            serviceIcon: string;
+            /** Format: uuid */
+            serviceId: string;
+            serviceKind: string;
+            serviceName: string;
+            serviceTemplate: string;
+            sourceType: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** @enum {string} */
+            state: "healthy" | "starting" | "exited" | "failed";
+        };
+        NodeSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            online: boolean;
+            schedulable: boolean;
+            status: string;
+        };
+        NodeUpgradeOutcome: {
+            detail?: string;
+            node: string;
+            ok: boolean;
+        };
+        NodeVolume: {
+            /** Format: uuid */
+            environmentId: string;
+            environmentName: string;
+            /** Format: uuid */
+            id: string;
+            mountPath: string;
+            name: string;
+            /** Format: uuid */
+            projectId: string;
+            projectName: string;
+            /** Format: uuid */
+            serviceId: null | string;
+            serviceName: string;
+            /** Format: int64 */
+            usedBytes: number;
+        };
+        NotificationChannel: {
+            chatId?: string;
+            chatName?: string;
+            /** Format: date-time */
+            createdAt: string;
+            enabled: boolean;
+            events: string[];
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "webhook" | "slack" | "discord" | "telegram" | "email";
+            /** Format: date-time */
+            lastDeliveryAt: null | string;
+            lastError: string;
+            lastProblem?: components["schemas"]["ChannelProblem"];
+            lastStatus: string;
+            name: string;
+            projects: string[] | null;
+            target: string;
+        };
+        NotificationSettings: {
+            activeAlerts: components["schemas"]["PlatformAlert"][];
+            channels: components["schemas"]["NotificationChannel"][];
+            events: string[];
+            platformEvents: string[];
+            smtp: components["schemas"]["SmtpStatus"];
         };
         ObservabilityHTTPLogsResponse: {
             entries: components["schemas"]["HTTPLogRow"][];
@@ -2824,6 +4888,12 @@ export interface components {
             /** Format: date-time */
             targetTime: string;
         };
+        PlatformAlert: {
+            key: string;
+            message: string;
+            /** Format: date-time */
+            since: string;
+        };
         Preview: {
             author: string;
             baseRef: string;
@@ -2928,6 +4998,23 @@ export interface components {
             previousVolume: string;
             replayed: string;
         };
+        ProxyDomainCloudflareRequest: {
+            /** @default false */
+            proxied?: boolean;
+        };
+        PutBackupTargetRequest: {
+            prefix?: string;
+            /** @description The installation supplies its own backup encryption key. */
+            recipient?: string;
+            s3?: components["schemas"]["S3Config"];
+            sftp?: components["schemas"]["SFTPConfig"];
+            /** @enum {string} */
+            type: "sftp" | "s3";
+        };
+        PutChecklistRequest: {
+            dismissed?: boolean;
+            offsiteNoticeDismissed?: boolean;
+        };
         PutConfigRequest: {
             backup: components["schemas"]["BackupConfig"];
             build: components["schemas"]["BuildConfig"];
@@ -2945,6 +5032,45 @@ export interface components {
             baseEnvironmentId?: string;
             enabled: boolean;
             limit?: number;
+        };
+        PutSMTPRequest: {
+            from: string;
+            host: string;
+            password?: string;
+            port: number;
+            /**
+             * @default starttls
+             * @enum {string}
+             */
+            tls?: "starttls" | "tls" | "none" | "";
+            username?: string;
+        };
+        RAIDArray: {
+            active: number;
+            devices: number;
+            level: string;
+            name: string;
+            sync?: string;
+        };
+        RailwayEnvironment: {
+            id: string;
+            name: string;
+        };
+        RailwayProject: {
+            environments: components["schemas"]["RailwayEnvironment"][];
+            id: string;
+            name: string;
+            services: number;
+        };
+        RailwayProjectsRequest: {
+            copyData?: boolean;
+            deploy?: boolean;
+            environmentId?: string;
+            environmentIds?: string[];
+            projectId?: string;
+            token: string;
+            /** Format: uuid */
+            workspaceId?: string;
         };
         Rebuild: {
             /** Format: date-time */
@@ -2993,6 +5119,9 @@ export interface components {
             toPrefix: string;
             toVersion?: string;
         };
+        RecoveryCodesResponse: {
+            recoveryCodes: string[];
+        };
         RecoveryInfo: {
             /** @description Postgres: whether the running deployment archives WAL. */
             archiving?: boolean;
@@ -3012,6 +5141,14 @@ export interface components {
             /** @description Postgres: whether point-in-time recovery is enabled in the settings. */
             pitrSetting?: boolean;
             walShipping?: null | components["schemas"]["WALStatus"];
+        };
+        RecoveryKey: {
+            identity: string;
+            recipient: string;
+        };
+        RecoveryKitSavedResponse: {
+            /** Format: date-time */
+            kitSavedAt: string;
         };
         RedisHealth: {
             findings: components["schemas"]["Finding"][];
@@ -3115,6 +5252,14 @@ export interface components {
             usedBy: number;
             username: string;
         };
+        Release: {
+            notes: string;
+            prerelease: boolean;
+            /** Format: date-time */
+            publishedAt: string;
+            url: string;
+            version: string;
+        };
         RenameEnvironmentRequest: {
             name: string;
         };
@@ -3191,6 +5336,24 @@ export interface components {
         RunCronResponse: {
             /** @enum {string} */
             status: "started";
+        };
+        S3Config: {
+            accessKey: string;
+            bucket: string;
+            endpoint: string;
+            insecure?: boolean;
+            pathStyle?: boolean;
+            region?: string;
+            secretKey: string;
+        };
+        SFTPConfig: {
+            host: string;
+            hostKey?: string;
+            insecureIgnoreHostKey?: boolean;
+            password?: string;
+            port: number;
+            privateKey?: string;
+            user: string;
         };
         SaveRegistryRequest: {
             /** @description The password or an access token; never returned. */
@@ -3296,8 +5459,37 @@ export interface components {
             /** @description GitHub logins, Git connection identifiers, @token, or *; defaults to no accounts. */
             accounts?: string[];
         };
+        SetupRequest: {
+            email: string;
+            name?: string;
+            password: string;
+            setupToken: string;
+        };
+        SetupStatus: {
+            needsSetup: boolean;
+            setupTokenRequired: boolean;
+        };
+        SftpHostKey: {
+            fingerprint: string;
+            hostKey: string;
+            type: string;
+        };
+        SftpHostKeyRequest: {
+            host: string;
+            /** @description 22 when left out. */
+            port?: number;
+        };
         SharedVariables: {
             variables: components["schemas"]["Variable"][];
+        };
+        SmtpStatus: {
+            configured: boolean;
+            from?: string;
+            host?: string;
+            port?: number;
+            /** @enum {string} */
+            tls?: "starttls" | "tls" | "none" | "";
+            username?: string;
         };
         SourceConfig: {
             autoDeploy: boolean;
@@ -3310,6 +5502,30 @@ export interface components {
             type: "repo" | "image" | "";
             waitForCI?: boolean;
             watchPaths?: string[];
+        };
+        Stack: {
+            category: string;
+            description: string;
+            icon: string;
+            key: string;
+            license: string;
+            mark: components["schemas"]["StackMark"];
+            name: string;
+            services: components["schemas"]["StackService"][];
+            website: string;
+        };
+        StackMark: {
+            color?: string;
+            full?: boolean;
+        };
+        StackService: {
+            database?: string;
+            domain?: boolean;
+            image?: string;
+            name: string;
+            port?: number;
+            ref: string;
+            version?: string;
         };
         StandbyStatus: {
             canAdd: boolean;
@@ -3327,6 +5543,23 @@ export interface components {
             /** @enum {string} */
             sync?: "sync" | "async";
             takeover: null | components["schemas"]["TakeoverView"];
+        };
+        StartNodeUpgradesRequest: {
+            /** @description Authenticator or recovery code, required while two-step sign-in is enabled. */
+            code?: string;
+            password: string;
+        };
+        StartUpgradeRequest: {
+            /** @description Authenticator or recovery code, required while two-step sign-in is enabled. */
+            code?: string;
+            password: string;
+            version: string;
+        };
+        StorageHealth: {
+            arrays?: components["schemas"]["RAIDArray"][];
+            disks?: components["schemas"]["DiskHealth"][];
+            /** Format: date-time */
+            smartCheckedAt?: string;
         };
         Support: {
             cycle: string;
@@ -3375,6 +5608,95 @@ export interface components {
             reason?: string;
             voting: boolean;
         };
+        TelegramBot: {
+            name: string;
+            username: string;
+        };
+        TelegramChat: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            type: "private" | "group" | "supergroup" | "channel";
+        };
+        TelegramLookup: {
+            bot: null | components["schemas"]["TelegramBot"];
+            chats: components["schemas"]["TelegramChat"][];
+            /** @description The bot has a webhook set elsewhere, so its chats cannot be listed. */
+            listUnavailable?: boolean;
+            problem?: components["schemas"]["ChannelProblem"];
+        };
+        TelegramLookupRequest: {
+            botToken?: string;
+            /**
+             * Format: uuid
+             * @description A saved channel whose bot token to use when botToken is empty.
+             */
+            channelId?: string;
+        };
+        Template: {
+            description: string;
+            icon: string;
+            image: string;
+            key: string;
+            license: string;
+            mountPath: string;
+            name: string;
+            port: number;
+            versions?: string[];
+        };
+        TestChannelResponse: {
+            /** Format: int64 */
+            durationMs: number;
+            /** @description Empty when the message was delivered. */
+            error: string;
+            problem: null | components["schemas"]["ChannelProblem"];
+        };
+        TwoStepCodeRequest: {
+            code: string;
+        };
+        TwoStepSetup: {
+            account: string;
+            /** @description QR code as SVG. */
+            qr: string;
+            secret: string;
+            /** @description Authenticator otpauth URI. */
+            uri: string;
+        };
+        UpdateChannelRequest: {
+            botToken?: string;
+            chatId?: string;
+            /** @description The Telegram chat's title, shown instead of its ID. */
+            chatName?: string;
+            /** @description These settings just passed a check, so the channel starts out as delivered. */
+            checked?: boolean;
+            email?: string;
+            enabled?: boolean;
+            /** @description An empty list or a list containing * subscribes to all events. */
+            events?: string[];
+            /** @description Accepted for compatibility. The channel kind stays the same. */
+            kind?: string;
+            name?: string;
+            /** @description Project IDs. An empty list subscribes to all projects. */
+            projects?: string[];
+            url?: string;
+        };
+        UpdateMeRequest: {
+            name: string;
+        };
+        UpdateMonitorRequest: {
+            /** @enum {string} */
+            comparison?: "above" | "below" | "";
+            /** @description Zero leaves the duration unchanged. */
+            durationMinutes?: number;
+            enabled?: boolean;
+            /** @description A metric from the list monitors response. */
+            metric?: string;
+            name?: string;
+            threshold?: number;
+        };
+        UpdateNodeRequest: {
+            schedulable?: boolean;
+        };
         UpdateProjectRequest: {
             description?: string;
             name?: string;
@@ -3390,11 +5712,55 @@ export interface components {
             icon?: string;
             name?: string;
         };
+        UpdateTCPProxyRequest: {
+            requireTls: boolean;
+        };
+        UpdateWebhookRequest: {
+            enabled?: boolean;
+            environmentIds?: string[];
+            events?: string[];
+            /** @description A value adds or replaces a header. Null removes it. Omitted names stay unchanged. */
+            headers?: {
+                [key: string]: null | string;
+            };
+            name?: string;
+            url?: string;
+        };
         UpdateWindow: {
             /** @description 0 is Sunday, 6 Saturday; empty is every day. */
             days?: number[];
             endHour: number;
             startHour: number;
+        };
+        UpgradeInfo: {
+            available: boolean;
+            nodes: components["schemas"]["UpgradeNode"][];
+            nodesCurrent?: string;
+            nodesDone: components["schemas"]["NodeUpgradeOutcome"][];
+            nodesRunning: boolean;
+            reason?: string;
+            runningDeploys: number;
+            stale: boolean;
+            status?: components["schemas"]["UpgradeStatus"];
+        };
+        UpgradeNode: {
+            canUpgrade: boolean;
+            controlPlane: boolean;
+            name: string;
+            online: boolean;
+            version: string;
+        };
+        UpgradeStatus: {
+            detail: string;
+            from: string;
+            log: string;
+            running: boolean;
+            startedAt: string;
+            /** @enum {string} */
+            state: "running" | "succeeded" | "rolled-back" | "failed";
+            step: string;
+            updatedAt: string;
+            version: string;
         };
         Usage: {
             /** Format: double */
@@ -3411,6 +5777,16 @@ export interface components {
             requests: number;
             running: number;
             services: number;
+        };
+        User: {
+            admin: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            twoStep: boolean;
         };
         Variable: {
             /** Format: uuid */
@@ -3431,6 +5807,16 @@ export interface components {
             change: "added" | "edited" | "removed";
             key: string;
         };
+        VersionInfo: {
+            checkEnabled: boolean;
+            checkError?: string;
+            /** Format: date-time */
+            checkedAt?: string;
+            command?: string;
+            current: string;
+            latest?: components["schemas"]["Release"];
+            updateAvailable: boolean;
+        };
         Volume: {
             /** Format: date-time */
             createdAt: string;
@@ -3450,6 +5836,16 @@ export interface components {
             serviceId: null | string;
             /** Format: int64 */
             usedBytes: number;
+        };
+        VolumeGCOutcome: {
+            /** Format: int64 */
+            bytes: number;
+            error?: string;
+            failed?: {
+                [key: string]: string;
+            };
+            node: string;
+            removed: number;
         };
         WALStatus: {
             archiveBytes: null | number;
@@ -3480,6 +5876,17 @@ export interface components {
             projectId: string;
             url: string;
         };
+        WebhookDelivery: {
+            attempts: number;
+            /** Format: date-time */
+            createdAt: string;
+            durationMs: number;
+            error: string;
+            event: string;
+            /** Format: uuid */
+            id: string;
+            statusCode: number;
+        };
         WorkloadStatus: {
             /** Format: double */
             cpuPercent: number;
@@ -3506,6 +5913,12 @@ export interface components {
             role?: "owner" | "admin" | "member" | "viewer";
             slug: string;
         };
+        WorkspaceGitHub: {
+            accounts: string[];
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         WorkspaceMembersResponse: {
             invites: components["schemas"]["Invite"][];
             members: components["schemas"]["Member"][];
@@ -3519,6 +5932,287 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    loginTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginTwoStepRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cliLoginStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CliLoginStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliLoginStartResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cliLoginInfo: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliLoginInfoResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cliLoginApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CliLoginApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cliLoginPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliLoginToken"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    previewCompose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComposeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposePreview"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     getDeployment: {
         parameters: {
             query?: never;
@@ -3627,6 +6321,1376 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    recheckDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getDomainCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudflarePlan"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    applyDomainCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyDomainCloudflareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    proxyDomainCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProxyDomainCloudflareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    revertDomainCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubBranches: {
+        parameters: {
+            query: {
+                workspace: string;
+                /** @description A GitHub owner/name or the repository's HTTPS URL. */
+                repo: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitBranchesResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listGitConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnection"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createGitConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGitConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnection"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteGitConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubRepos: {
+        parameters: {
+            query: {
+                workspace: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitRepo"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    gitPush: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Gitlab-Event"?: string;
+                "X-Gitlab-Token"?: string;
+                "X-Gitea-Event"?: string;
+                "X-Gitea-Signature"?: string;
+                "X-Forgejo-Event"?: string;
+                "X-Forgejo-Signature"?: string;
+            };
+            path: {
+                connectionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GitPushRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitPushResponse"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GithubStatusResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubDisconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubBranchesLegacy: {
+        parameters: {
+            query: {
+                workspace: string;
+                /** @description A GitHub owner/name or the repository's HTTPS URL. */
+                repo: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitBranchesResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GithubManifestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GithubManifestResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubManifestCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubReposLegacy: {
+        parameters: {
+            query: {
+                workspace: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitRepo"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    githubSetup: {
+        parameters: {
+            query?: {
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    checkImagesNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckImagesResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    importRailway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    importRailwayPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPlan"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    importRailwayProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RailwayProjectsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RailwayProject"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret from the invitation link. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Secret from the invitation link. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedInvite"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedInviteAccount"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getAccountSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteAccountSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session ID or others to sign out all other sessions. */
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    disableTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisableTwoStepRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    enableTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    newRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecoveryCodesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setupTwoStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepSetup"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMonitorRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Monitor"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeSummary"][] | components["schemas"]["ClusterNode"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeJoin"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    drainNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrainNodeResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    nodeMetrics: {
+        parameters: {
+            query?: {
+                /** @description An RFC 3339 timestamp or a duration ago, like 24h. Limited to seven days of history. */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                nodeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricSeries"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    nodeServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeContents"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rotateNodeToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeJoin"];
+                };
             };
             default: {
                 headers: {
@@ -4167,6 +8231,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ImageUpdate"][];
                 };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    projectLogo: {
+        parameters: {
+            query?: {
+                /** @description Version used to cache the logo URL. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setProjectLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteProjectLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: {
                 headers: {
@@ -7333,6 +11492,1305 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTargetState"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutBackupTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTargetState"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    fetchSFTPHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpHostKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpHostKey"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getBackupOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupOverview"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudflareStatus"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudflareSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudflareStatus"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listControlPlaneBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackup"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createControlPlaneBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlPlaneBackup"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateChannelResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    checkChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckChannelResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    telegramChats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramLookupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLookup"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannel"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    testChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestChannelResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getRecoveryKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKey"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    markRecoveryKitSaved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKitSavedResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putSMTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutSMTPRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutChecklistRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listStacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stack"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    stackIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    imageGCNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageGCOutcome"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeInfo"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    startUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartUpgradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    startNodeUpgrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartNodeUpgradesRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postVersionCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    volumeGCNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VolumeGCOutcome"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteTCPProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proxyID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateTCPProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proxyID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTCPProxyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TCPProxy"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIToken"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateTokenResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    currentToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentTokenResponse"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listWebhookDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"][];
+                };
+            };
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"];
+                };
             };
             default: {
                 headers: {

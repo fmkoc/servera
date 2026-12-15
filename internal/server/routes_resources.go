@@ -1,0 +1,71 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/google/uuid"
+)
+
+var resourceRoutes = []route{
+	{Method: http.MethodDelete, Path: "/domains/{domainID}", Access: accessMember,
+		Request: domainParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteDomain},
+	{Method: http.MethodPost, Path: "/domains/{domainID}/check", Access: accessViewer,
+		Request: domainParams{}, Response: Domain{}, Handler: (*Server).recheckDomain},
+	{Method: http.MethodGet, Path: "/domains/{domainID}/cloudflare", Access: accessAdmin,
+		Description: "Shows the changes Cloudflare would make to set up a custom domain. Also requires an instance admin.",
+		Request:     domainParams{}, Response: CloudflarePlan{}, Handler: (*Server).getDomainCloudflare},
+	{Method: http.MethodPost, Path: "/domains/{domainID}/cloudflare", Access: accessAdmin,
+		Description: "Applies the reviewed Cloudflare plan. Also requires an instance admin. 409 if the records changed since review.",
+		Request:     applyDomainCloudflareRequest{}, Response: Domain{}, Handler: (*Server).applyDomainCloudflare},
+	{Method: http.MethodPost, Path: "/domains/{domainID}/cloudflare/revert", Access: accessAdmin,
+		Description: "Restores the Cloudflare records that Servera replaced. Also requires an instance admin.",
+		Request:     domainParams{}, Response: Domain{}, Handler: (*Server).revertDomainCloudflare},
+	{Method: http.MethodPost, Path: "/domains/{domainID}/cloudflare/proxy", Access: accessAdmin,
+		Description: "Sets Cloudflare proxying for the records created by Servera. Enabling proxying requires a live domain. Also requires an instance admin.",
+		Request:     proxyDomainCloudflareRequest{}, Response: Domain{}, Handler: (*Server).proxyDomainCloudflare},
+
+	{Method: http.MethodPatch, Path: "/webhooks/{webhookID}", Access: accessAdmin,
+		Request: updateWebhookRequest{}, Response: Webhook{}, Handler: (*Server).updateWebhook},
+	{Method: http.MethodDelete, Path: "/webhooks/{webhookID}", Access: accessAdmin,
+		Request: webhookParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteWebhook},
+	{Method: http.MethodPost, Path: "/webhooks/{webhookID}/test", Access: accessMember,
+		Description: "Sends a test event and returns its delivery outcome.",
+		Request:     webhookParams{}, Response: WebhookDelivery{}, Handler: (*Server).testWebhook},
+	{Method: http.MethodGet, Path: "/webhooks/{webhookID}/deliveries", Access: accessViewer,
+		Request: webhookParams{}, Response: []WebhookDelivery{}, Handler: (*Server).listWebhookDeliveries},
+
+	{Method: http.MethodPatch, Path: "/monitors/{monitorID}", Access: accessMember,
+		Request: updateMonitorRequest{}, Response: Monitor{}, Handler: (*Server).updateMonitor},
+	{Method: http.MethodDelete, Path: "/monitors/{monitorID}", Access: accessMember,
+		Request: monitorParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteMonitor},
+
+	{Method: http.MethodPatch, Path: "/tcp-proxies/{proxyID}", Access: accessMember,
+		Description: "Sets whether clients must use TLS. Requiring TLS is available for supported database proxies.",
+		Request:     updateTCPProxyRequest{}, Response: TCPProxy{}, Handler: (*Server).updateTCPProxy},
+	{Method: http.MethodDelete, Path: "/tcp-proxies/{proxyID}", Access: accessMember,
+		Request: tcpProxyParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteTCPProxy},
+
+	{Method: http.MethodPost, Path: "/backups/{backupID}/restore", Access: accessAdmin,
+		Description: "Restores the backup in place. A logical database restore takes a safety backup first.",
+		Request:     backupParams{}, Status: http.StatusNoContent, Handler: (*Server).restore},
+}
+
+type domainParams struct {
+	DomainID uuid.UUID `path:"domainID" json:"-"`
+}
+
+type webhookParams struct {
+	WebhookID uuid.UUID `path:"webhookID" json:"-"`
+}
+
+type monitorParams struct {
+	MonitorID uuid.UUID `path:"monitorID" json:"-"`
+}
+
+type tcpProxyParams struct {
+	ProxyID uuid.UUID `path:"proxyID" json:"-"`
+}
+
+type backupParams struct {
+	BackupID uuid.UUID `path:"backupID" json:"-"`
+}

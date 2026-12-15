@@ -77,10 +77,20 @@ func userCode() string {
 	return string(out)
 }
 
+type cliLoginStartRequest struct {
+	Client string `json:"client,omitempty"`
+}
+
+type cliLoginStartResponse struct {
+	DeviceCode string `json:"deviceCode"`
+	ExpiresIn  int    `json:"expiresIn" description:"Seconds before the login expires."`
+	Interval   int    `json:"interval" description:"Seconds between polls."`
+	UserCode   string `json:"userCode"`
+	VerifyURL  string `json:"verifyUrl"`
+}
+
 func (s *Server) cliLoginStart(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Client string `json:"client"`
-	}
+	var in cliLoginStartRequest
 	_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in)
 	if !s.loginLimiter.allow(s.clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
@@ -92,13 +102,21 @@ func (s *Server) cliLoginStart(w http.ResponseWriter, r *http.Request) {
 	s.cli.gc()
 	s.cli.byCode[l.deviceCode] = l
 	s.cli.mu.Unlock()
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"deviceCode": l.deviceCode, "userCode": l.userCode,
+	writeJSON(w, http.StatusCreated, cliLoginStartResponse{
+		DeviceCode: l.deviceCode, UserCode: l.userCode,
 		// No code in the link: the person types the code shown in their terminal, so a link
 		// sent by someone else cannot get their own CLI approved.
-		"verifyUrl": s.publicURL() + "/cli-login",
-		"interval":  2, "expiresIn": int(cliLoginTTL.Seconds()),
+		VerifyURL: s.publicURL() + "/cli-login",
+		Interval:  2, ExpiresIn: int(cliLoginTTL.Seconds()),
 	})
+}
+
+type cliLoginPollParams struct {
+	DeviceCode string `path:"deviceCode" json:"-"`
+}
+
+type cliLoginToken struct {
+	Token string `json:"token"`
 }
 
 func (s *Server) cliLoginPoll(w http.ResponseWriter, r *http.Request) {
@@ -113,15 +131,29 @@ func (s *Server) cliLoginPoll(w http.ResponseWriter, r *http.Request) {
 		delete(s.cli.byCode, code)
 		writeError(w, http.StatusForbidden, "login was denied")
 	case l.token == "":
-		writeJSON(w, http.StatusAccepted, map[string]string{"status": "pending"})
+		writeJSON(w, http.StatusAccepted, pendingResponse{Status: "pending"})
 	case l.delivered:
 		writeError(w, http.StatusGone, "token already delivered")
 	default:
 		l.delivered = true
 		tok := l.token
 		delete(s.cli.byCode, code)
-		writeJSON(w, http.StatusOK, map[string]string{"token": tok})
+		writeJSON(w, http.StatusOK, cliLoginToken{Token: tok})
 	}
+}
+
+type cliLoginInfoRequest struct {
+	Code string `query:"code" required:"true" json:"-"`
+}
+
+type cliLoginInfoResponse struct {
+	Approved          bool      `json:"approved"`
+	Client            string    `json:"client"`
+	CreatedAt         time.Time `json:"createdAt"`
+	IP                string    `json:"ip"`
+	RequestedFromHere bool      `json:"requestedFromHere"`
+	UserAgent         string    `json:"userAgent"`
+	UserCode          string    `json:"userCode"`
 }
 
 // cliLoginInfo lets the approval page show what is being approved.
@@ -133,15 +165,19 @@ func (s *Server) cliLoginInfo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "this login code is unknown or expired")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"userCode": l.userCode, "client": l.client, "createdAt": l.created,
-		"ip": l.ip, "userAgent": l.userAgent, "requestedFromHere": l.ip == s.clientIP(r), "approved": l.token != ""})
+	writeJSON(w, http.StatusOK, cliLoginInfoResponse{
+		UserCode: l.userCode, Client: l.client, CreatedAt: l.created,
+		IP: l.ip, UserAgent: l.userAgent, RequestedFromHere: l.ip == s.clientIP(r), Approved: l.token != "",
+	})
+}
+
+type cliLoginApproveRequest struct {
+	UserCode string `json:"userCode"`
+	Approve  bool   `json:"approve,omitempty" description:"True to approve or false to deny."`
 }
 
 func (s *Server) cliLoginApprove(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		UserCode string `json:"userCode"`
-		Approve  bool   `json:"approve"`
-	}
+	var in cliLoginApproveRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

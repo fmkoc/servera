@@ -632,8 +632,35 @@ func (s *Server) isInstanceAdmin(r *http.Request) bool {
 	return err == nil && admin
 }
 
+type backupTargetOptions struct {
+	Type   string              `json:"type" enum:"sftp,s3"`
+	SFTP   *offsite.SFTPConfig `json:"sftp,omitempty"`
+	S3     *offsite.S3Config   `json:"s3,omitempty"`
+	Prefix string              `json:"prefix,omitempty"`
+}
+
+type putBackupTargetRequest struct {
+	backupTargetOptions
+	Recipient string `json:"recipient,omitempty" description:"The installation supplies its own backup encryption key."`
+}
+
+type backupTarget struct {
+	backupTargetOptions
+	Recipient string `json:"recipient"`
+}
+
+type backupTargetState struct {
+	Configured bool          `json:"configured"`
+	Target     *backupTarget `json:"target,omitempty"`
+}
+
+type recoveryKey struct {
+	Identity  string `json:"identity"`
+	Recipient string `json:"recipient"`
+}
+
 // redactedTarget hides secrets when a target is shown in the UI.
-func redactedTarget(t offsite.Target) offsite.Target {
+func redactedTarget(t offsite.Target) *backupTarget {
 	if t.SFTP != nil {
 		c := *t.SFTP
 		if c.Password != "" {
@@ -649,41 +676,37 @@ func redactedTarget(t offsite.Target) offsite.Target {
 		c.SecretKey = "********"
 		t.S3 = &c
 	}
-	return t
+	return &backupTarget{
+		backupTargetOptions: backupTargetOptions{Type: t.Type, SFTP: t.SFTP, S3: t.S3, Prefix: t.Prefix},
+		Recipient:           t.Recipient,
+	}
 }
 
 func (s *Server) getBackupTarget(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	t, err := s.backupTarget(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	if t == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
+		writeJSON(w, http.StatusOK, backupTargetState{})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"configured": true, "target": redactedTarget(*t)})
+	writeJSON(w, http.StatusOK, backupTargetState{Configured: true, Target: redactedTarget(*t)})
 }
 
 // putBackupTarget saves the target after proving it works (write, read back, delete).
 // Secrets left as "********" keep their stored value.
 func (s *Server) putBackupTarget(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
-	var in offsite.Target
-	if err := decode(r, &in); err != nil {
+	var req putBackupTargetRequest
+	if err := decode(r, &req); err != nil {
 		s.fail(w, err)
 		return
 	}
+	in := offsite.Target{Type: req.Type, SFTP: req.SFTP, S3: req.S3, Prefix: req.Prefix}
 	if cur, _ := s.backupTarget(r.Context()); cur != nil {
 		if in.SFTP != nil && cur.SFTP != nil {
 			if in.SFTP.Password == "********" {
@@ -718,7 +741,7 @@ func (s *Server) putBackupTarget(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, nil, "settings.backup_target.update", "settings", nil, map[string]string{"type": in.Type})
 	// Existing local backups get uploaded by the retry loop.
 	_, _ = s.store.db.Exec(r.Context(), `UPDATE backups SET offsite_status='pending' WHERE status='succeeded' AND offsite_status='none' AND created_at > now() - interval '14 days'`)
-	writeJSON(w, http.StatusOK, map[string]any{"configured": true, "target": redactedTarget(in)})
+	writeJSON(w, http.StatusOK, backupTargetState{Configured: true, Target: redactedTarget(in)})
 }
 
 // testTarget writes, reads back and deletes a small encrypted object.
@@ -750,10 +773,6 @@ func (s *Server) testTarget(ctx context.Context, t offsite.Target) error {
 }
 
 func (s *Server) deleteBackupTarget(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
@@ -768,10 +787,6 @@ func (s *Server) deleteBackupTarget(w http.ResponseWriter, r *http.Request) {
 // getRecoveryKey reveals the age identity needed to decrypt off-site backups without
 // this installation (e.g. after losing the server). Owners only; audited.
 func (s *Server) getRecoveryKey(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
@@ -781,7 +796,7 @@ func (s *Server) getRecoveryKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, nil, "settings.recovery_key.reveal", "settings", nil, nil)
-	writeJSON(w, http.StatusOK, map[string]string{"identity": identity, "recipient": recipient})
+	writeJSON(w, http.StatusOK, recoveryKey{Identity: identity, Recipient: recipient})
 }
 
 func (s *Server) createBaseBackup(w http.ResponseWriter, r *http.Request) {
@@ -899,7 +914,7 @@ const settingControlPlaneBackups = "control_plane_backups"
 type controlPlaneBackup struct {
 	Location   string    `json:"location"`
 	OffsiteKey string    `json:"offsiteKey,omitempty"`
-	Offsite    string    `json:"offsite"` // none | uploaded | failed
+	Offsite    string    `json:"offsite" enum:"none,uploaded,failed"`
 	SizeBytes  int64     `json:"sizeBytes"`
 	SHA256     string    `json:"sha256"`
 	CreatedAt  time.Time `json:"createdAt"`
@@ -986,20 +1001,12 @@ func (s *Server) runControlPlaneBackups(ctx context.Context) {
 }
 
 func (s *Server) listControlPlaneBackups(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	list := []controlPlaneBackup{}
 	_ = s.store.GetSetting(r.Context(), settingControlPlaneBackups, &list)
 	writeJSON(w, http.StatusOK, list)
 }
 
 func (s *Server) createControlPlaneBackup(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	s.audit(r, nil, "control_plane.backup", "settings", nil, nil)
 	b, err := s.controlPlaneBackup(r.Context())
 	if err != nil {

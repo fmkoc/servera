@@ -18,6 +18,8 @@ import (
 	"github.com/swaggest/jsonschema-go"
 	openapi "github.com/swaggest/openapi-go"
 	"github.com/swaggest/openapi-go/openapi31"
+
+	"github.com/tayfunerbilen/servera/internal/compose"
 )
 
 // openAPIFile is the committed document: TestOpenAPI fails when it differs from declaredRoutes,
@@ -117,7 +119,7 @@ func openAPIDocument() ([]byte, error) {
 	r.SpecEns().Info.
 		WithTitle("Servera API").
 		WithVersion("v1").
-		WithDescription("The routes described so far (ADR 0046). Each operation's x-servera-access identifies public, signed-in, instance-admin or role-based access.")
+		WithDescription("The HTTP API excluding streams and the terminal WebSocket (ADR 0046). Each operation's x-servera-access identifies public, signed-in, instance-admin or role-based access.")
 	r.SpecEns().WithServers(openapi31.Server{URL: "/api/v1"})
 	// UUIDs: a string with format uuid, written in place.
 	r.JSONSchemaReflector().AddTypeMapping(uuid.UUID{}, uuidSchema(""))
@@ -125,9 +127,15 @@ func openAPIDocument() ([]byte, error) {
 	// Log attributes and MongoDB documents carry arbitrary JSON object fields.
 	r.JSONSchemaReflector().AddTypeMapping(mongoDocumentResponse{}, jsonObjectSchema{})
 	r.JSONSchemaReflector().AddTypeMapping(logRecordAttributes{}, jsonObjectSchema{})
+	r.JSONSchemaReflector().AddTypeMapping(nodeCapacity{}, nodeCapacitySchema{})
+	r.JSONSchemaReflector().AddTypeMapping(listNodesResponse{}, jsonschema.AnyOf([]nodeSummary{}, []clusterNode{}))
 	r.DefaultOptions = append(r.DefaultOptions,
 		// Names: a schema is named after its Go type, without the package, starting upper case.
 		jsonschema.InterceptDefName(func(t reflect.Type, _ string) string {
+			// Compose has its own Service, Variable and Volume types.
+			if t.PkgPath() == reflect.TypeOf(compose.Plan{}).PkgPath() {
+				return "Compose" + t.Name()
+			}
 			first, size := utf8.DecodeRuneInString(t.Name())
 			return string(unicode.ToUpper(first)) + t.Name()[size:]
 		}),
@@ -177,7 +185,11 @@ func openAPIDocument() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		oc.SetID(handlerName(rt.Handler))
+		id := rt.OperationID
+		if id == "" {
+			id = handlerName(rt.Handler)
+		}
+		oc.SetID(id)
 		oc.SetDescription(rt.Description)
 		oc.AddReqStructure(rt.Request)
 		if rt.RequestContentType != "" {
@@ -192,7 +204,11 @@ func openAPIDocument() ([]byte, error) {
 				response := c.(*openapi31.ResponseOrReference).Response
 				response.Content = make(map[string]openapi31.MediaType)
 				for _, mime := range strings.Split(rt.ResponseContentType, ",") {
-					response.Content[mime] = openapi31.MediaType{Schema: map[string]any{"type": "string", "format": "binary"}}
+					schema := map[string]any{"type": "string"}
+					if mime != "text/html" && mime != "image/svg+xml" {
+						schema["format"] = "binary"
+					}
+					response.Content[mime] = openapi31.MediaType{Schema: schema}
 				}
 				return
 			}
@@ -204,8 +220,8 @@ func openAPIDocument() ([]byte, error) {
 				content["application/json"] = media
 			}
 		}))
-		if rt.WaitStatus != 0 {
-			oc.AddRespStructure(rt.WaitResponse, openapi.WithHTTPStatus(rt.WaitStatus))
+		if rt.AlternateStatus != 0 {
+			oc.AddRespStructure(rt.AlternateResponse, openapi.WithHTTPStatus(rt.AlternateStatus))
 		}
 		oc.AddRespStructure(apiError{}, func(cu *openapi.ContentUnit) { cu.IsDefault = true })
 		op := oc.(openapi31.OperationExposer).Operation()
@@ -274,7 +290,7 @@ func TestOpenAPIOperations(t *testing.T) {
 		if op.Access != rt.Access {
 			t.Errorf("%s has access %q, want %q", key, op.Access, rt.Access)
 		}
-		for _, status := range []int{rt.status(), rt.WaitStatus} {
+		for _, status := range []int{rt.status(), rt.AlternateStatus} {
 			if _, ok := op.Responses[strconv.Itoa(status)]; status != 0 && !ok {
 				t.Errorf("%s is missing status %d", key, status)
 			}
@@ -289,7 +305,7 @@ func TestOpenAPIOperations(t *testing.T) {
 	}
 }
 
-func TestOpenAPIWorkspaceLogos(t *testing.T) {
+func TestOpenAPILogos(t *testing.T) {
 	document, err := openAPIDocument()
 	if err != nil {
 		t.Fatal(err)
@@ -310,21 +326,23 @@ func TestOpenAPIWorkspaceLogos(t *testing.T) {
 	if err := json.Unmarshal(document, &spec); err != nil {
 		t.Fatal(err)
 	}
-	logo := spec.Paths["/workspaces/{workspaceID}/logo"]
-	upload := logo["put"].RequestBody
-	if !upload.Required {
-		t.Error("the logo upload body must be required")
-	}
-	for name, content := range map[string]map[string]mediaType{
-		"upload":   upload.Content,
-		"download": logo["get"].Responses["200"].Content,
-	} {
-		if len(content) != 2 {
-			t.Errorf("logo %s lists %d media types, want 2", name, len(content))
+	for _, path := range []string{"/workspaces/{workspaceID}/logo", "/projects/{projectID}/logo"} {
+		logo := spec.Paths[path]
+		upload := logo["put"].RequestBody
+		if !upload.Required {
+			t.Errorf("%s: the upload body must be required", path)
 		}
-		for _, mime := range []string{"image/png", "image/jpeg"} {
-			if schema := content[mime].Schema; schema.Type != "string" || schema.Format != "binary" {
-				t.Errorf("logo %s must describe %s as binary data, got %+v", name, mime, schema)
+		for name, content := range map[string]map[string]mediaType{
+			"upload":   upload.Content,
+			"download": logo["get"].Responses["200"].Content,
+		} {
+			if len(content) != 2 {
+				t.Errorf("%s: the %s lists %d media types, want 2", path, name, len(content))
+			}
+			for _, mime := range []string{"image/png", "image/jpeg"} {
+				if schema := content[mime].Schema; schema.Type != "string" || schema.Format != "binary" {
+					t.Errorf("%s: the %s must describe %s as binary data, got %+v", path, name, mime, schema)
+				}
 			}
 		}
 	}

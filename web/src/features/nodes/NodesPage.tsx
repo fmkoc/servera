@@ -24,7 +24,7 @@ export function NodesPage() {
   const nodes = useNodes()
   const isAdmin = useIsAdmin()
   const [adding, setAdding] = useState(false)
-  const list = [...(nodes.data ?? [])].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+  const list = (nodes.data ?? []).filter((n) => 'capacity' in n).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
 
   // Servers are the installation's: someone else who follows a link here is told whose they are.
   if (!isAdmin) {

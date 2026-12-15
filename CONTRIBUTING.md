@@ -87,7 +87,8 @@ check and a vulnerability scan on every pull request.
   the role they need, which the handler takes with `routeAccess(r)`
   ([ADR 0046](docs/adr/0046-openapi-from-declared-routes.md)). `make openapi` rebuilds
   `docs/api/openapi.json` and the dashboard's `web/src/lib/openapi.gen.ts` from them; tests fail when
-  either is out of date, or when a route is neither declared nor on the list of those still to move.
+  either is out of date or a route is missing. Only the event streams and terminal WebSocket
+  listed in [routes_test.go](internal/server/routes_test.go) are outside the document.
 - **API errors** that a client tells apart get a code (`snake_case`, for what went wrong) in
   [`internal/server/api.go`](internal/server/api.go), listed under
   [Errors](docs/guides/api-tokens.md#errors). Clients branch on the code, never on the text.

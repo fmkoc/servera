@@ -51,6 +51,9 @@ How to write an entry:
   laptop: no zoom when a field takes focus, nothing scrolling sideways, a tab bar at the bottom of
   a project and a full-screen inspector on a phone, and a layout that follows a folding phone as it
   opens, closes or turns ([ADR 0049](docs/adr/0049-phones-and-tablets.md)).
+- **The whole HTTP API in the API reference.** `/api/v1/openapi.json` now also describes sign-in,
+  accounts, API tokens, servers, domains, imports, Git providers and the installation's settings.
+  Only the live streams and the terminal are left out.
 - **Workspace management in the API reference.** Look up how to manage members, invitations, logos
   and Git access, and move projects between workspaces in `/api/v1/openapi.json`.
 - **Project logos.** Project → Settings → General takes a logo (any image, cropped to a square), shown

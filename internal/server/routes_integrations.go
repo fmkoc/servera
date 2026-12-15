@@ -1,0 +1,68 @@
+package server
+
+import "net/http"
+
+var integrationRoutes = []route{
+	// GitHub App.
+	{Method: http.MethodGet, Path: "/github", Access: accessSignedIn,
+		Description: "Restricted tokens cannot use this endpoint. Only instance admins receive account and workspace details.",
+		Response:    githubStatusResponse{}, Handler: (*Server).githubStatus},
+	{Method: http.MethodPost, Path: "/github/manifest", Access: accessInstanceAdmin,
+		Description: "Returns the GitHub App manifest and the URL to send it to.",
+		Request:     githubManifestRequest{}, OptionalBody: true, Response: githubManifestResponse{}, Handler: (*Server).githubManifest},
+	{Method: http.MethodGet, Path: "/github/manifest/callback", Access: accessInstanceAdmin,
+		Description: "Exchanges the manifest code for credentials and redirects the browser to GitHub or back to Servera.",
+		Request:     githubManifestCallbackRequest{}, Response: githubRedirectResponse{}, ResponseContentType: "text/html",
+		Status: http.StatusFound, Handler: (*Server).githubManifestCallback},
+	{Method: http.MethodGet, Path: "/github/setup", Access: accessSignedIn,
+		Description: "Refreshes the GitHub App's installations and redirects the browser back to Servera.",
+		Request:     githubSetupRequest{}, Response: githubRedirectResponse{}, ResponseContentType: "text/html",
+		Status: http.StatusFound, Handler: (*Server).githubSetup},
+	{Method: http.MethodDelete, Path: "/github", Access: accessInstanceAdmin,
+		Status: http.StatusNoContent, Handler: (*Server).githubDisconnect},
+
+	// Git providers. The /github paths remain for older clients.
+	{Method: http.MethodGet, Path: "/git/repos", Access: accessMember,
+		Description: "Lists repositories accessible to the given workspace. Requires a member of that workspace and excludes restricted tokens.",
+		Request:     gitReposRequest{}, Response: []gitRepo{}, Handler: (*Server).githubRepos},
+	{Method: http.MethodGet, Path: "/github/repos", Access: accessMember, OperationID: "githubReposLegacy",
+		Description: "Alias for GET /git/repos. Requires a member of the given workspace and excludes restricted tokens.",
+		Request:     gitReposRequest{}, Response: []gitRepo{}, Handler: (*Server).githubRepos},
+	{Method: http.MethodGet, Path: "/git/branches", Access: accessMember,
+		Description: "Lists a repository's branches. Requires a member of the given workspace and excludes restricted tokens.",
+		Request:     gitBranchesRequest{}, Response: gitBranchesResponse{}, Handler: (*Server).githubBranches},
+	{Method: http.MethodGet, Path: "/github/branches", Access: accessMember, OperationID: "githubBranchesLegacy",
+		Description: "Alias for GET /git/branches. Requires a member of the given workspace and excludes restricted tokens.",
+		Request:     gitBranchesRequest{}, Response: gitBranchesResponse{}, Handler: (*Server).githubBranches},
+	{Method: http.MethodGet, Path: "/git/connections", Access: accessInstanceAdmin,
+		Response: []GitConnection{}, Handler: (*Server).listGitConnections},
+	{Method: http.MethodPost, Path: "/git/connections", Access: accessInstanceAdmin,
+		Request: createGitConnectionRequest{}, Response: GitConnection{}, Status: http.StatusCreated, Handler: (*Server).createGitConnection},
+	{Method: http.MethodDelete, Path: "/git/connections/{connectionID}", Access: accessInstanceAdmin,
+		Request: gitConnectionParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteGitConnection},
+	{Method: http.MethodPost, Path: "/git/{connectionID}/push", Access: accessPublic,
+		Description: "Accepts GitLab, Gitea and Forgejo webhook deliveries. Recognized events require the repository hook's token or signature. Ignored events and events that only refresh previews or CI return 204.",
+		Request:     gitPushRequest{}, OptionalBody: true, Response: gitPushResponse{}, AlternateStatus: http.StatusNoContent, Handler: (*Server).gitPush},
+
+	// Import.
+	{Method: http.MethodPost, Path: "/import/railway/projects", Access: accessSignedIn,
+		Description: "Lists the projects available to a Railway API token. Restricted Servera tokens cannot import projects.",
+		Request:     railwayProjectsRequest{}, Response: []railwayProject{}, Handler: (*Server).importRailwayProjects},
+	{Method: http.MethodPost, Path: "/import/railway/plan", Access: accessSignedIn,
+		Description: "Previews the services and environments to import without their secret values. Restricted Servera tokens cannot import projects.",
+		Request:     importRequest{}, Response: ImportPlan{}, Handler: (*Server).importRailwayPlan},
+	{Method: http.MethodPost, Path: "/import/railway", Access: accessMember,
+		Description: "Requires a member of the target workspace, which defaults to the caller's first workspace. Restricted Servera tokens cannot import projects.",
+		Request:     importRequest{}, Response: ImportResult{}, Status: http.StatusCreated, Handler: (*Server).importRailway},
+	{Method: http.MethodPost, Path: "/compose/preview", Access: accessSignedIn,
+		Description: "Previews a Compose file supplied as content or an HTTPS URL. Supplying a project requires the project's member role.",
+		Request:     composeRequest{}, Response: composePreview{}, Handler: (*Server).previewCompose},
+
+	// Catalogs.
+	{Method: http.MethodGet, Path: "/stacks", Access: accessSignedIn,
+		Response: []Stack{}, Handler: (*Server).listStacks},
+	{Method: http.MethodGet, Path: "/stacks/{key}/icon.svg", Access: accessPublic,
+		Request: stackIconRequest{}, Response: stackIconResponse{}, ResponseContentType: "image/svg+xml", Handler: (*Server).stackIcon},
+	{Method: http.MethodGet, Path: "/templates", Access: accessSignedIn,
+		Response: []Template{}, Handler: (*Server).listTemplates},
+}

@@ -28,7 +28,7 @@ export function NodePage() {
   const nodes = useNodes()
   const isAdmin = useIsAdmin()
   const navigate = useNavigate()
-  const node = nodes.data?.find((n) => n.id === nodeId)
+  const node = nodes.data?.filter((n) => 'capacity' in n).find((n) => n.id === nodeId)
 
   if (!isAdmin) {
     return (

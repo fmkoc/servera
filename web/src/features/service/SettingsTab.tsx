@@ -1003,8 +1003,9 @@ function ScaleSettings({ ctx, draft }: { ctx: ServicePanelContext; draft: Draft 
   const { c, set, setRes } = draft
   const nodes = useNodes(30_000)
   const node = nodes.data?.find((n) => n.id === ctx.node.deployment?.nodeId)
-  const maxCpu = Math.max(1, node?.capacity?.cpus ?? 8)
-  const maxMem = Math.max(512, Math.floor((node?.capacity?.memoryBytes ?? 16 * 2 ** 30) / 2 ** 20 / 128) * 128)
+  const capacity = node && 'capacity' in node ? node.capacity : undefined
+  const maxCpu = Math.max(1, capacity?.cpus ?? 8)
+  const maxMem = Math.max(512, Math.floor((capacity?.memoryBytes ?? 16 * 2 ** 30) / 2 ** 20 / 128) * 128)
   const limited = !!(c.deploy.resources.cpus || c.deploy.resources.memoryMB)
   const isDatabase = ctx.node.service.kind === 'database'
   const hasVolume = ctx.node.volumes.length > 0
@@ -1084,7 +1085,7 @@ function NodeSetting({ ctx }: { ctx: ServicePanelContext }) {
         <span className={cn('size-2 shrink-0 rounded-full', current?.online ? 'bg-success' : 'bg-fg-subtle')} />
         <span className="min-w-0 flex-1 truncate text-lead">
           {current ? current.name : 'Not running'}
-          {current?.meshIndex != null && <span className="ml-2 font-mono text-caption text-fg-muted">10.127.0.{current.meshIndex}</span>}
+          {current && 'meshIndex' in current && current.meshIndex != null && <span className="ml-2 font-mono text-caption text-fg-muted">10.127.0.{current.meshIndex}</span>}
         </span>
         {candidates.length > 0 && (
           <div className="flex items-center gap-1.5">

@@ -133,15 +133,15 @@ func TestLookupTelegram(t *testing.T) {
 	srv := fakeTelegram(t, &sent)
 	s := &Server{outbound: srv.Client()}
 	out := s.lookupTelegram(context.Background(), "123456:AAHabcdefghijklmnopqrstuvwxyz")
-	if b, _ := out["bot"].(map[string]string); b["username"] != "ops_bot" {
+	if out.Bot == nil || out.Bot.Username != "ops_bot" {
 		t.Fatalf("bot: %+v", out)
 	}
-	chats, _ := out["chats"].([]telegramChat)
+	chats := out.Chats
 	want := []telegramChat{{ID: "-100777", Title: "Ops", Type: "supergroup"}, {ID: "42", Title: "Ada L", Type: "private"}}
 	if !slices.Equal(chats, want) {
 		t.Fatalf("chats: got %+v, want %+v", chats, want)
 	}
-	if out := s.lookupTelegram(context.Background(), "not a token"); out["problem"] == nil || out["bot"] != nil {
+	if out := s.lookupTelegram(context.Background(), "not a token"); out.Problem == nil || out.Bot != nil {
 		t.Errorf("a malformed token was looked up: %+v", out)
 	}
 }

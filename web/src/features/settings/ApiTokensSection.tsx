@@ -217,7 +217,7 @@ function TokenRow({ t, now, projectName, onRevoke }: { t: APIToken; now: number;
 function CreateTokenDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const projects = useProjects()
   const [name, setName] = useState('')
-  const [role, setRole] = useState('')
+  const [role, setRole] = useState<(typeof ACCESS)[number]['role']>('')
   const [scope, setScope] = useState<string[]>([])
   const [onlySome, setOnlySome] = useState(false)
   const [days, setDays] = useState('90')

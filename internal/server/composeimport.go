@@ -25,26 +25,23 @@ import (
 // what the same plan says, with the person's choices. The plan is always made again on the server.
 
 type composeRequest struct {
-	Content string `json:"content,omitempty"`
-	URL     string `json:"url,omitempty"`
-	// Values are the file's ${VAR}s.
-	Values map[string]string `json:"values,omitempty"`
-	// Choices change the plan per Compose service.
-	Choices map[string]composeChoice `json:"choices,omitempty"`
-	// ProjectID, for a preview, is the project the services would join (their names must be free).
-	ProjectID *uuid.UUID `json:"projectId,omitempty"`
+	Content   string                   `json:"content,omitempty" description:"The Compose file. If omitted, the file is fetched from url."`
+	URL       string                   `json:"url,omitempty" description:"HTTPS URL of the Compose file."`
+	Values    map[string]string        `json:"values,omitempty" description:"Values for the file's variables."`
+	Choices   map[string]composeChoice `json:"choices,omitempty" description:"Overrides by Compose service name."`
+	ProjectID *uuid.UUID               `json:"projectId,omitempty" description:"For a preview, the project where the services' names must be available."`
 }
 
 type composeChoice struct {
-	Managed *bool   `json:"managed,omitempty"`                   // a database: a managed database, or a plain container
-	Public  *string `json:"public,omitempty" enum:"domain,tcp,"` // "domain", "tcp" or "" (private)
+	Managed *bool   `json:"managed,omitempty" description:"For a database, use a managed database instead of a plain container."`
+	Public  *string `json:"public,omitempty" enum:"domain,tcp," description:"How the service is reached from outside. An empty string keeps it private."`
 }
 
 type composePreview struct {
-	Content string        `json:"content"`
-	Plan    *compose.Plan `json:"plan"`
+	Content string       `json:"content"`
+	Plan    compose.Plan `json:"plan"`
 	// Positions are where the services' cards go on the canvas, by Compose name.
-	Positions map[string][2]float64 `json:"positions"`
+	Positions map[string][2]float64 `json:"positions" nullable:"false"`
 }
 
 // githubBlob is a GitHub page of a file, which has a raw form.
@@ -172,7 +169,7 @@ func (s *Server) planCompose(ctx context.Context, in composeRequest, existing []
 			edges = append(edges, [2]string{sv.Name, u})
 		}
 	}
-	return &composePreview{Content: content, Plan: plan, Positions: layeredLayout(nodes, edges)}, nil
+	return &composePreview{Content: content, Plan: *plan, Positions: layeredLayout(nodes, edges)}, nil
 }
 
 // readImages asks the registries for what the file leaves to the images: the entrypoint a command
