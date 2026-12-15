@@ -159,7 +159,7 @@ function HealthButton() {
             {offline.length > 0 && (
               <IssueGroup title="Servers">
                 {offline.map((n) => (
-                  <Link key={n.id} to="/nodes" className="flex items-center gap-3 rounded-control px-3 py-2 hover:bg-surface-2">
+                  <Link key={n.id} to="/nodes/$nodeId" params={{ nodeId: n.id }} className="flex items-center gap-3 rounded-control px-3 py-2 hover:bg-surface-2">
                     <Server className="size-4 text-fg-muted" />
                     <span className="flex-1 text-body font-medium">{n.name}</span>
                     <span className="text-caption text-danger">Offline</span>

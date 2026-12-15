@@ -22,9 +22,13 @@ Set up once, in the dashboard (Settings → Notifications) or through the API
 | Email | an address, plus SMTP settings (STARTTLS on 587, TLS on 465, or none for a local relay) |
 | Webhook | a URL; receives the signed JSON described below, with its own signing secret |
 
-Each channel gets platform alerts and, by default, every project's events (it can be limited to
-platform alerts or to some projects through the API). *Send a test* checks it end to end; the list
-shows each channel's last delivery. Bot tokens, URLs and SMTP passwords are stored encrypted.
+Each channel gets platform alerts and, by default, every project's events: **Everything**, or
+**Server alerts only** (its menu switches between the two; limiting it to some projects is done
+through the API). **Test** checks it end to end. The pane leads with whether problems reach anyone
+(no channel, every channel paused, or a channel whose last message failed, with the error), and each
+channel shows how its last message went. A channel can be paused instead of deleted. The email
+server, used by email channels and for member invitations, is set up from the same pane. Bot tokens,
+URLs and SMTP passwords are stored encrypted.
 
 Platform alerts are checked every minute and announced once when they start and once when they end:
 

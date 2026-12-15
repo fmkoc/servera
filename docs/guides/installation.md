@@ -83,8 +83,8 @@ done, Projects shows them as a short checklist.
    storage). See [backups](backups.md).
 4. **Settings → Git:** create the GitHub App so private repositories build and pushes deploy
    instantly ([GitHub](github.md)).
-5. **Save the recovery key** shown on the Backups section. Off-site backups are encrypted with it; it is
-   the one thing you need to restore them on a brand-new server.
+5. **Save the recovery kit** (Settings → Backups → Download Kit). Off-site backups are encrypted with
+   its key; it is the one thing you need to restore them on a brand-new server.
 
 ## Files and directories
 

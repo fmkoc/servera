@@ -14,17 +14,24 @@ servera token revoke 01a2b3c4 -y
 Use a token with `SERVERA_URL` and `SERVERA_TOKEN`, or `servera login <url> --token <token>`.
 The value is shown once; Servera stores only its SHA-256 hash.
 
+In the dashboard, **Create Token** asks for a name, an expiry (90 days unless you choose otherwise),
+the access and the projects. The list shows each token's reach and access, when it was last used,
+and marks one that expires within a week or has expired; expired ones sit at the bottom. Each
+`servera login` makes a token of its own: they are listed apart, one line per machine, where
+**Revoke All** signs the CLI out on that machine.
+
 ## API reference
 
 `GET /api/v1/openapi.json` returns the OpenAPI 3.1 document built into the running version of
-Servera. You can download it without signing in. It covers workspace management and project
-moves, as well as services and deployments, including the database browser, backups and metrics.
+Servera. You can download it without signing in. It covers workspaces, project management,
+environments, services and deployments, including the database browser, backups, logs and metrics.
 Other route groups are being added. Live log streams and the terminal WebSocket are outside the
 document.
 
 Each operation's `x-servera-access` gives the minimum project or workspace role, or one of
-`public`, `signed-in` and `instance-admin`. Check the description for additional requirements,
-such as the admin role in both workspaces when moving a project.
+`public`, `signed-in` and `instance-admin`. Check the description for additional requirements, such
+as a workspace member role to create a project, the admin role in both workspaces to move one, or
+instance administrator access to enable writes in a database query.
 
 ## Scopes
 
@@ -37,9 +44,10 @@ such as the admin role in both workspaces when moving a project.
 | `--expires-in N` | the token stops working after N days |
 
 The role is a ceiling: a token never has more rights than its user. A token with any restriction
-also cannot create projects, import from Railway, create or list other tokens, approve CLI logins,
-or see or change installation settings (nodes and their metrics, backups, GitHub and its
-repository list). It can revoke itself.
+also cannot create projects or move them between workspaces, manage workspaces or see their
+members, import from Railway, create or list other tokens, approve CLI logins, or see or change
+installation settings (nodes and their metrics, backups, GitHub and its repository list). It can
+revoke itself.
 
 A token limited to projects can still deploy any GitHub repository the installation can read (its
 GitHub App or `SERVERA_GITHUB_TOKEN`), which an agent needs to add services. Give the installation

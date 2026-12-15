@@ -1,43 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Cloud, ExternalLink, Globe, KeyRound } from 'lucide-react'
-import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight, ExternalLink, Globe } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ServiceIcon } from '@/components/ServiceIcon'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DoneButton } from '@/components/ui/DoneButton'
 import { ErrorState } from '@/components/ui/EmptyState'
+import { InfoTip } from '@/components/ui/InfoTip'
 import { Field, Input } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
+import { cn } from '@/lib/cn'
 import { useFlash } from '@/lib/motion'
 import { keys } from '@/lib/queries'
+import type { CloudflareZoneDomain, SourceConfig } from '@/lib/types'
 
 const cloudflareKey = keys.cloudflare
 // Every service's domain list (keys.domains): zones decide which show Set Up with Cloudflare.
 const isDomainsQuery = (q: { queryKey: readonly unknown[] }) => q.queryKey[0] === 'service' && q.queryKey[3] === 'domains'
-const card = 'rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)]'
 
 /**
- * The Cloudflare API token that lets Servera set up custom domains (ADR 0023): its zones when
- * connected, how to create one when not.
+ * The Cloudflare API token that lets Servera set up custom domains (ADR 0023). Connected, it lists
+ * each zone the token can edit with the custom domains Servera serves in it, and where each is
+ * used; not connected, how to make a token.
  */
 export function CloudflareSection() {
   const qc = useQueryClient()
   const status = useQuery({ queryKey: cloudflareKey, queryFn: api.cloudflare })
-  const [token, setToken] = useState('')
   const [replacing, setReplacing] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
-  const [saved, flashSaved] = useFlash()
-  const save = useMutation({
-    mutationFn: () => api.saveCloudflare(token),
-    meta: { silent: true },
-    onSuccess: (st) => {
-      qc.setQueryData(cloudflareKey, st)
-      void qc.invalidateQueries({ predicate: isDomainsQuery })
-      setToken('')
-      setReplacing(false)
-      flashSaved()
-    },
-  })
   const disconnect = useMutation({
     mutationFn: api.disconnectCloudflare,
     onSuccess: () => {
@@ -50,134 +42,49 @@ export function CloudflareSection() {
   if (status.isPending) return <SkeletonRows rows={3} />
   if (status.error) return <ErrorState message={errorMessage(status.error)} />
   const st = status.data
-  const showForm = !st.connected || replacing
+  const domains = st.domains ?? []
 
   return (
-    <section className="flex flex-col gap-5">
-      <div className="sr-only">Cloudflare</div>
-      <div className={card}>
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-card bg-surface-2 text-fg-muted">
-            <Cloud className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-lead font-semibold">{st.connected ? 'Connected' : 'Set up domains in one step'}</h3>
-            <p className="mt-0.5 text-body text-fg-muted">
-              {st.connected
-                ? 'Custom domains in these zones show Set Up with Cloudflare: Servera shows the change, you confirm, and it can be moved back.'
-                : 'With a Cloudflare API token, Servera creates the DNS records for custom domains on Cloudflare after you confirm the change, and can put the old records back.'}
-            </p>
-          </div>
-          {st.connected && !replacing && (
-            <span className="flex shrink-0 gap-2">
-              <Button size="sm" icon={<KeyRound className="size-3.5" />} onClick={() => setReplacing(true)}>
-                Replace Token
-              </Button>
-              <Button size="sm" variant="destructive" onClick={() => setConfirmDisconnect(true)}>
-                Disconnect
-              </Button>
-            </span>
-          )}
+    <div className="flex flex-col gap-10">
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2.5 text-title font-semibold tracking-[-0.01em]">
+            <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', !st.connected ? 'bg-fg-subtle' : st.error ? 'bg-warning' : 'bg-success')} />
+            {!st.connected ? 'Not connected' : st.error ? 'Cloudflare does not answer' : 'Connected to Cloudflare'}
+          </p>
+          <p className="mt-1.5 pl-5 text-body text-fg-muted">
+            {!st.connected
+              ? 'Connect a token and custom domains on Cloudflare are set up from Servera, in one step you confirm.'
+              : st.error
+                ? st.error
+                : `${st.zones.length} ${st.zones.length === 1 ? 'domain' : 'domains'} on Cloudflare, with ${domains.length === 0 ? 'none' : domains.length} of your custom domains in ${st.zones.length === 1 ? 'it' : 'them'}.`}
+          </p>
         </div>
-
-        {st.connected && (
-          <div className="mt-4 border-t border-border pt-4">
-            {st.error ? (
-              <p className="text-body text-warning">Cloudflare did not answer: {st.error}</p>
-            ) : (
-              <>
-                <p className="mb-2 text-caption font-medium text-fg-subtle">
-                  {st.zones.length === 1 ? 'Can edit DNS of 1 domain' : `Can edit DNS of ${st.zones.length} domains`}
-                </p>
-                <ul className="flex flex-wrap gap-1.5">
-                  {st.zones.map((z) => (
-                    <li
-                      key={z}
-                      className="inline-flex h-7 items-center gap-1.5 rounded-control bg-surface-3/70 px-2.5 font-mono text-caption"
-                    >
-                      <Globe className="size-3 text-fg-subtle" />
-                      {z}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+        {st.connected && !replacing && (
+          <div className="flex shrink-0 gap-1">
+            <Button size="sm" onClick={() => setReplacing(true)}>
+              Replace Token
+            </Button>
+            <Button size="sm" variant="ghost" className="text-fg-muted" onClick={() => setConfirmDisconnect(true)}>
+              Disconnect
+            </Button>
           </div>
         )}
       </div>
 
-      {showForm && (
-        <div className={card}>
-          <h3 className="text-lead font-semibold">{replacing ? 'Replace the token' : 'Connect Cloudflare'}</h3>
-          <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-body text-fg-muted marker:text-fg-subtle">
-            <li>
-              In Cloudflare, open{' '}
-              <a
-                href="https://dash.cloudflare.com/profile/api-tokens"
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-flex items-center gap-0.5 text-fg underline underline-offset-2"
-              >
-                My Profile → API Tokens
-                <ExternalLink className="size-3" />
-              </a>{' '}
-              and choose <span className="font-medium text-fg">Create Token</span> → Create Custom Token.
-            </li>
-            <li>
-              Permissions: <span className="font-medium text-fg">Zone → Zone → Read</span> and{' '}
-              <span className="font-medium text-fg">Zone → DNS → Edit</span>.
-            </li>
-            <li>Zone Resources: only the domains you serve from Servera.</li>
-            <li>Create it and paste it here. Servera stores it encrypted and never shows it again.</li>
-          </ol>
-          <form
-            className="mt-4 flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              save.mutate()
-            }}
-          >
-            <Field label="API token" htmlFor="cf-token" className="flex-1">
-              <Input
-                id="cf-token"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Paste the token"
-                className="font-mono"
-              />
-            </Field>
-            {replacing && (
-              <Button
-                type="button"
-                onClick={() => {
-                  setReplacing(false)
-                  setToken('')
-                  save.reset()
-                }}
-              >
-                Cancel
-              </Button>
-            )}
-            <DoneButton
-              type="submit"
-              variant="primary"
-              done={saved}
-              doneLabel="Connected"
-              loading={save.isPending}
-              disabled={!token.trim()}
-            >
-              Connect
-            </DoneButton>
-          </form>
-          {save.error && (
-            <p className="mt-2 text-caption text-danger" role="alert">
-              {errorMessage(save.error)}
-            </p>
-          )}
-        </div>
+      {(!st.connected || replacing) && <TokenForm replacing={replacing} onDone={() => setReplacing(false)} />}
+
+      {st.connected && !st.error && st.zones.length > 0 && (
+        <Section
+          title="Domains"
+          info="A domain's row opens its service. Set up by Servera: Servera made its DNS records on Cloudflare and can put the old ones back from the service's settings."
+        >
+          <div className="flex flex-col gap-6">
+            {st.zones.map((z) => (
+              <Zone key={z} zone={z} domains={domains.filter((d) => d.zone === z)} />
+            ))}
+          </div>
+        </Section>
       )}
 
       <ConfirmDialog
@@ -189,6 +96,153 @@ export function CloudflareSection() {
         loading={disconnect.isPending}
         onConfirm={() => disconnect.mutate()}
       />
+    </div>
+  )
+}
+
+function Section({ title, info, children }: { title: string; info: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <header className="flex min-h-8 items-center gap-1.5">
+        <h3 className="text-subtitle font-semibold">{title}</h3>
+        <InfoTip>{info}</InfoTip>
+      </header>
+      {children}
     </section>
+  )
+}
+
+/** One zone: its name, then each custom domain in it and the service that answers on it. */
+function Zone({ zone, domains }: { zone: string; domains: CloudflareZoneDomain[] }) {
+  return (
+    <div>
+      <div className="flex items-baseline gap-2 pb-1">
+        <Globe className="size-3.5 shrink-0 translate-y-0.5 text-fg-subtle" />
+        <span className="text-body font-medium">{zone}</span>
+        <span className="text-caption text-fg-subtle">{domains.length === 0 ? 'not used here yet' : domains.length === 1 ? '1 domain' : `${domains.length} domains`}</span>
+      </div>
+      {domains.length > 0 && (
+        <ul className="-mx-3 flex flex-col">
+          {domains.map((d) => (
+            <li key={`${d.hostname}-${d.environmentId}`}>
+              <Link
+                to="/projects/$projectId"
+                params={{ projectId: d.projectId }}
+                search={{ env: d.environmentId, service: d.serviceId, tab: 'settings' }}
+                className="group flex items-center gap-3 rounded-control px-3 py-2 transition-colors hover:bg-surface-2"
+              >
+                <span className="min-w-0 flex-1 truncate font-mono text-body">{d.hostname}</span>
+                <span className="flex min-w-0 items-center gap-2 text-caption text-fg-muted">
+                  <ServiceIcon
+                    service={{ kind: d.serviceKind as never, template: d.serviceTemplate, icon: d.serviceIcon }}
+                    source={{ type: d.sourceType, repo: d.repo } as SourceConfig}
+                    size="xs"
+                  />
+                  <span className="truncate">
+                    {d.projectName} / {d.serviceName}
+                    {d.environmentName !== 'production' && <span className="text-fg-subtle"> · {d.environmentName}</span>}
+                  </span>
+                </span>
+                <DomainState d={d} />
+                <ChevronRight className="size-4 shrink-0 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Where the domain stands, in words: what was found the last time its DNS was checked. */
+function DomainState({ d }: { d: CloudflareZoneDomain }) {
+  const live = d.dnsState === 'live' || d.dnsState === 'ready' || d.dnsState === 'proxied'
+  const [label, tone] = live
+    ? [d.setUpByServera ? 'Live, set up by Servera' : 'Live', 'bg-success']
+    : d.setUpByServera
+      ? ['Set up by Servera, waiting for DNS', 'bg-change animate-pulse-dot']
+      : d.dnsState === 'elsewhere'
+        ? ['Points elsewhere', 'bg-warning']
+        : d.dnsState === 'missing'
+          ? ['No DNS record yet', 'bg-warning']
+          : d.dnsState === 'error'
+            ? ['Could not be checked', 'bg-danger']
+            : ['Not checked yet', 'bg-fg-subtle']
+  return (
+    <span className="flex w-56 shrink-0 items-center justify-end gap-2 text-caption text-fg-muted">
+      {label}
+      <span aria-hidden className={cn('size-2 rounded-full', tone)} />
+    </span>
+  )
+}
+
+/** Connecting (or replacing) the token: the four steps to make one, then the field. */
+function TokenForm({ replacing, onDone }: { replacing: boolean; onDone: () => void }) {
+  const qc = useQueryClient()
+  const [token, setToken] = useState('')
+  const [saved, flashSaved] = useFlash()
+  const save = useMutation({
+    mutationFn: () => api.saveCloudflare(token),
+    meta: { silent: true },
+    onSuccess: (st) => {
+      qc.setQueryData(cloudflareKey, st)
+      void qc.invalidateQueries({ predicate: isDomainsQuery })
+      setToken('')
+      flashSaved()
+      onDone()
+    },
+  })
+  return (
+    <Section
+      title={replacing ? 'Replace the token' : 'Connect'}
+      info="Servera stores the token encrypted and never shows it again. It needs only these two permissions, on the domains you serve from Servera."
+    >
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-body text-fg-muted marker:text-fg-subtle">
+        <li>
+          In Cloudflare, open{' '}
+          <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 text-fg underline underline-offset-2">
+            API Tokens
+            <ExternalLink className="size-3" />
+          </a>{' '}
+          → <span className="text-fg">Create Custom Token</span>.
+        </li>
+        <li>
+          Permissions: <span className="text-fg">Zone → Zone → Read</span> and <span className="text-fg">Zone → DNS → Edit</span>.
+        </li>
+        <li>Zone Resources: the domains you serve from Servera.</li>
+      </ol>
+      <form
+        className="mt-2 flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate()
+        }}
+      >
+        <Field label="API token" htmlFor="cf-token" className="flex-1">
+          <Input id="cf-token" type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} className="font-mono" />
+        </Field>
+        {replacing && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setToken('')
+              save.reset()
+              onDone()
+            }}
+          >
+            Cancel
+          </Button>
+        )}
+        <DoneButton type="submit" variant="primary" done={saved} doneLabel="Connected" loading={save.isPending} disabled={!token.trim()}>
+          {replacing ? 'Replace' : 'Connect'}
+        </DoneButton>
+      </form>
+      {save.error && (
+        <p className="text-caption text-danger" role="alert">
+          {errorMessage(save.error)}
+        </p>
+      )}
+    </Section>
   )
 }

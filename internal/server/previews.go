@@ -53,7 +53,7 @@ type Preview struct {
 	HeadRef       string     `json:"headRef"`
 	HeadSHA       string     `json:"headSha"`
 	BaseRef       string     `json:"baseRef"`
-	State         string     `json:"state"` // active, waiting, fork, dismissed
+	State         string     `json:"state" enum:"active,waiting,fork,dismissed"`
 	EnvironmentID *uuid.UUID `json:"environmentId,omitempty"`
 	UpdatedAt     time.Time  `json:"updatedAt"`
 	commentID     *int64
@@ -535,29 +535,36 @@ func (s *Server) kickPreviews() {
 type previewsOut struct {
 	Settings PreviewSettings `json:"settings"`
 	Base     *Environment    `json:"base,omitempty"`
-	Previews []Preview       `json:"previews"`
+	Previews []Preview       `json:"previews" nullable:"false"`
 	// Repos are the repositories the base environment builds: their change requests get previews.
-	Repos []string `json:"repos"`
+	Repos []string `json:"repos" nullable:"false"`
 	// Apps are the base environment's app services and where they come from, so the dashboard can
 	// point at the one to connect to a repository when none is.
-	Apps []PreviewApp `json:"apps"`
+	Apps []PreviewApp `json:"apps" nullable:"false"`
 	// GitHub says how pull requests are found: by webhook, or by polling (with a token or without).
-	GitHub struct {
-		App      bool `json:"app"`
-		Webhooks bool `json:"webhooks"`
-		Token    bool `json:"token"`
-	} `json:"github"`
+	GitHub previewGitHub `json:"github"`
 	// Unread are the repositories Servera cannot list change requests of: a host no connection
 	// given to the workspace reaches (ADR 0045). GitHub.Token is also true when a connection reads
 	// one of Repos.
-	Unread []string `json:"unread"`
+	Unread []string `json:"unread" nullable:"false"`
+}
+
+type previewGitHub struct {
+	App      bool `json:"app"`
+	Webhooks bool `json:"webhooks"`
+	Token    bool `json:"token"`
+}
+
+type putPreviewsRequest struct {
+	projectParams
+	PreviewSettings
 }
 
 // PreviewApp is an app service of the base environment and its source.
 type PreviewApp struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
-	Source string    `json:"source"` // repo, image or "" (none yet)
+	Source string    `json:"source" enum:"repo,image,"` // empty when no source is configured
 	Repo   string    `json:"repo,omitempty"`
 }
 
@@ -613,7 +620,7 @@ func (s *Server) previewsOf(ctx context.Context, projectID uuid.UUID) (previewsO
 
 // GET /projects/{id}/previews
 func (s *Server) getPreviews(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -629,12 +636,12 @@ func (s *Server) getPreviews(w http.ResponseWriter, r *http.Request) {
 // PUT /projects/{id}/previews {enabled, baseEnvironmentId, limit}: change the settings and
 // reconcile at once (turning previews off deletes the open ones).
 func (s *Server) putPreviews(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in PreviewSettings
+	var in putPreviewsRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -654,11 +661,11 @@ func (s *Server) putPreviews(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.store.setPreviewSettings(r.Context(), p.ID, in); err != nil {
+	if err := s.store.setPreviewSettings(r.Context(), p.ID, in.PreviewSettings); err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.audit(r, &p.ID, "previews.update", "project", &p.ID, in)
+	s.audit(r, &p.ID, "previews.update", "project", &p.ID, in.PreviewSettings)
 	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 	defer cancel()
 	if err := s.reconcilePreviews(ctx, p.ID, true); err != nil {
@@ -674,7 +681,7 @@ func (s *Server) putPreviews(w http.ResponseWriter, r *http.Request) {
 
 // POST /projects/{id}/previews/sync: look at the pull requests now.
 func (s *Server) syncPreviews(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "member")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

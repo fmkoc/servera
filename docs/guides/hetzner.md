@@ -66,10 +66,10 @@ hourly disk health check ([Disks](disks.md)), and prints the **setup token**.
 
 1. Open `https://servera.example.com`, create the owner with the setup token. The welcome steps
    that follow cover the items below; anything skipped stays on Projects as a checklist.
-2. **Settings → Backups:** off-site target = the Storage Box over SFTP, port 23 (enable SSH support
-   on the Storage Box in Robot first; a sub-account limited to one folder is best). Pin the host key
-   as the [backups guide](backups.md#off-site-storage) shows.
-3. **Settings → Backups → Recovery key:** reveal it and store it in a password manager, not on the
+2. **Settings → Backups → Add Destination → Hetzner Storage Box** (enable SSH support on the Storage
+   Box in Robot first; a sub-account limited to one folder is best). Compare the host key's
+   fingerprint with Robot's before **Trust and Save** ([backups](backups.md#off-site-storage)).
+3. **Settings → Backups → Download Kit:** store the recovery kit in a password manager, not on the
    server.
 4. **Settings → Cloudflare:** a token for the zones you serve, so domains are set up from the
    dashboard ([Domains](domains.md#setting-up-with-cloudflare)).

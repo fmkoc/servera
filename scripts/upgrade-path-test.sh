@@ -252,7 +252,7 @@ wait_upgrade() { # VERSION → the final state
 }
 
 step "Upgrade $V2 → $V4 with the button"
-check "a wrong password is refused" "password is not correct" "curl -sk --resolve servera.test:443:127.0.0.1 -c /tmp/jar -b /tmp/jar -H Content-Type:application/json -H Origin:https://servera.test https://servera.test/api/v1/system/upgrade -d '{\"version\":\"$V4\",\"password\":\"wrong\"}'"
+check "a wrong password is refused" "password is not" "curl -sk --resolve servera.test:443:127.0.0.1 -c /tmp/jar -b /tmp/jar -H Content-Type:application/json -H Origin:https://servera.test https://servera.test/api/v1/system/upgrade -d '{\"version\":\"$V4\",\"password\":\"wrong\"}'"
 probe_start
 vmsh "$API/system/upgrade -d '{\"version\":\"$V4\",\"password\":\"path-test-password-123\"}'" >/dev/null || fail "the Upgrade button's request was refused"
 check "a second start is refused while it runs" "already running" "curl -sk --resolve servera.test:443:127.0.0.1 -c /tmp/jar -b /tmp/jar -H Content-Type:application/json -H Origin:https://servera.test https://servera.test/api/v1/system/upgrade -d '{\"version\":\"$V4\",\"password\":\"path-test-password-123\"}'"

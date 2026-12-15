@@ -6,15 +6,13 @@ import { InfoTip } from '@/components/ui/InfoTip'
 import { cn } from '@/lib/cn'
 import { meQuery } from '@/lib/queries'
 import { useWorkspace } from '@/lib/workspace'
+import { BackupsPane } from './backups/BackupsPane'
 import { AccountSection } from './AccountSection'
 import { ApiTokensSection } from './ApiTokensSection'
-import { BackupTargetSection } from './BackupTargetSection'
 import { CloudflareSection } from './CloudflareSection'
-import { ControlPlaneBackupsCard } from './ControlPlaneBackupsCard'
 import { GitHubSection } from './GitHubSection'
 import { MembersSection } from './MembersSection'
 import { NotificationsSection } from './NotificationsSection'
-import { RecoveryKeyCard } from './RecoveryKeyCard'
 import { UpdatesSection } from './UpdatesSection'
 import { WorkspaceSection } from './WorkspaceSection'
 
@@ -172,11 +170,7 @@ export function SettingsPage() {
                 {current.id === 'workspace' && workspace && <WorkspaceSection key={workspace.id} workspace={workspace} />}
                 {current.id === 'members' && workspace && <MembersSection key={workspace.id} workspace={workspace} />}
                 {current.id === 'backups' && (
-                  <div className="flex flex-col gap-5">
-                    <RecoveryKeyCard />
-                    <BackupTargetSection />
-                    <ControlPlaneBackupsCard />
-                  </div>
+                  <BackupsPane />
                 )}
                 {current.id === 'github' && <GitHubSection />}
                 {current.id === 'cloudflare' && <CloudflareSection />}

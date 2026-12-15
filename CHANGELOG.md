@@ -15,12 +15,19 @@ How to write an entry:
 
 ### Added
 
-- **Run the database tests locally** with `scripts/test-db.sh`. Each test applies the migrations
-  to a fresh Postgres database, without starting the development stack.
-- **Download the API reference** from `/api/v1/openapi.json` on your installation. It matches
-  the version you run and covers services, deployments and database operations.
 - **Workspace management in the API reference.** Look up how to manage members, invitations, logos
   and Git access, and move projects between workspaces in `/api/v1/openapi.json`.
+
+## v0.1.0-rc.15 (2026-12-14)
+
+### Added
+
+- **Run the database tests locally** with `scripts/test-db.sh`. Each test applies the migrations
+  to a fresh Postgres database, without starting the development stack.
+- **Projects in the API reference.** Look up how to manage environments, query logs and metrics,
+  and configure previews and webhooks in `/api/v1/openapi.json`.
+- **Download the API reference** from `/api/v1/openapi.json` on your installation. It matches
+  the version you run and covers services, deployments and database operations.
 - **HedgeDoc template.** Collaborative Markdown notes edited together in real time, in one step:
   HedgeDoc on Postgres, closed to anonymous notes and sign-ups until you open them.
 - **Actual Budget template.** Personal budgeting with envelope budgets, synced across your
@@ -44,9 +51,66 @@ How to write an entry:
 - **Matomo template.** Web analytics that keeps the data on your own server, with goals and
   ecommerce reports, and funnels or heatmaps through plugins, in one step: Matomo on MariaDB 11.8,
   installed with its superuser's password generated, so its setup wizard is never open.
+- **Baserow template.** A no-code database and Airtable alternative, in one step: Baserow on
+  Postgres and Redis, with its first admin's password generated and sign-up off.
+- **Vikunja template.** Tasks and projects as lists, boards, Gantt charts and tables, in one step:
+  Vikunja on Postgres, with sign-up off until you open it.
 
 ### Changed
 
+- **A new entrance.** Signing in, two-step sign-in, the first setup, invitations and the CLI's
+  sign-in are two halves: the Servera mark rising as a field of dots with one line on the left,
+  the form on its own on the right; on a narrow screen the dots rise behind the form.
+- **General, Members, Account and API Tokens, redesigned.** No cards: titled sections with the
+  details in their (i), rows with their state in words.
+  - **General**: the logo and the name on one line (click the logo to change it); deleting the
+    workspace says what stands in the way and asks for its name.
+  - **Members**: **Invite People** opens a dialog with the roles as choices and the link at the end;
+    removing a member is confirmed first, as leaving is.
+  - **Account**: a new **Profile** changes your name (`PATCH /me`); two-step sign-in, the password
+    and the sessions follow.
+  - **API Tokens**: **Create Token** opens a dialog and new tokens expire in 90 days unless chosen
+    otherwise; the list marks tokens that expire soon or have expired (those last), and shows a
+    deleted project as such; `servera login` sign-ins are one line per machine, with **Revoke All**.
+- **The notices on Projects, in the new form.** "Finish setting up" lists only the steps left, with
+  the finished ones in one line; the off-site backups notice is one line, "Backups stay on this
+  server only", whose **Add Destination** opens Settings → Backups. Neither is a card any more.
+- **Servers, redesigned, and a page for each server.** The Servers tab opens with whether every
+  server is well, or the problem that matters most (offline, a disk problem, waiting to join, not
+  taking new services), then the servers as meter rows, problems first. A server's page shows its
+  facts, usage over 1 hour, 24 hours or 7 days, the services running on it (each with its CPU,
+  memory and state, a link to the service), the volumes kept on it and its disks; a server waiting
+  to join gets a new join command there. Adding a server now waits with you for the machine to
+  connect. `GET /nodes/{id}/services` returns what runs on a server; `GET /nodes` adds each server's
+  services, volumes and whether Servera runs on it.
+- **Upgrading asks for the two-step code too.** With two-step sign-in on, Upgrade and Upgrade
+  Servers ask for a current code (or a recovery code) as well as the password, as turning two-step
+  sign-in off does; wrong attempts count toward the account's limit (20 in 15 minutes) like the
+  rest. Before, a stolen session with the password was enough, and the password could be tried
+  without limit.
+- **Settings → Updates, redesigned.** One line says where the installation stands (up to date, a
+  release available, upgrading, the last upgrade failed) with the action that fits: Check Now,
+  Upgrade or Try Again. The release notes fold to their start; every server is listed with its
+  agent's version, so an agent left behind shows before it matters; the last upgrade stays visible
+  with its log, not only for a day.
+- **Settings → Notifications, redesigned.** It opens with whether problems reach anyone (no
+  channel, every channel paused, a channel that failed, with its error). Channels are rows with
+  their mark, what they get and how their last message went; a menu pauses or resumes one, switches
+  it between everything and server alerts only, or deletes it (now asked first). Adding a channel
+  and the email server moved into dialogs; a webhook's signing secret is shown once in the dialog.
+- **Settings → Cloudflare lists where each domain is used.** Under each domain the token can edit
+  are the custom domains in it, with the project and service that answer on each and where its DNS
+  stands (live, set up by Servera, waiting for DNS, points elsewhere); a row opens the service.
+- **Settings → Backups, redesigned.** One line says whether backups are copied off this server,
+  when last, and what they cover. **Add Destination** starts from the provider (Hetzner Storage
+  Box, Backblaze B2, Cloudflare R2, Amazon S3, Wasabi, or any SFTP or S3-compatible storage) and asks
+  only for what it needs; for SFTP, Servera reads the host key and shows its fingerprint to trust,
+  instead of asking for `ssh-keyscan`'s output. The recovery key comes as a **recovery kit** file
+  with where `SERVERA_SECRET_KEY` is and how to restore, and the page remembers when it was saved.
+- **A one-time code is entered in six boxes**, three and three, when signing in with two-step
+  sign-in and when turning it on: each digit moves to the next box, pasting fills them all, the
+  phone's and the browser's code autofill work, the sixth digit signs in, and a refused code
+  turns the boxes red.
 - **The dashboard's text sizes and corner radii follow one scale** (#85): nine text sizes and five
   radii instead of 21 and 17, so the same kind of text has the same size everywhere. Most screens
   look the same; secondary text that was 12.5 px is 12 px, and buttons and fields share a 10 px
@@ -54,6 +118,17 @@ How to write an entry:
 
 ### Fixed
 
+- **Settings the guides describe now take effect.** `SERVERA_UPDATE_CHECK`, `SERVERA_LOG_RETENTION`,
+  `SERVERA_VOLUME_GC_GRACE`, `SERVERA_IMAGE_GC_MIN_AGE`, `SERVERA_PUBLIC_IPS`, `SERVERA_DNS_RESOLVERS`,
+  `SERVERA_TCP_PROXY_DOMAIN` and `SERVERA_TCP_PROXY_PORTS` set in `/opt/servera/.env` never reached the
+  control plane: its compose file did not pass them, so it ran with the defaults. A test now keeps
+  every documented setting in the compose file.
+- **The migration panel no longer breaks when a MySQL or MariaDB copy finishes.** The copy's
+  summary had no entry for MySQL's row counts, so the panel failed to show the finished copy.
+- **A registry's passing refusal no longer fails a deployment.** Pulling an image that a registry
+  refused for a moment (its rate limit, an error on its side, a dropped connection) failed the
+  deployment at once; the pull is now tried again for about a minute and a half, and the deploy
+  log says so. A missing image or tag, or a refused login, still fails at once.
 - **A one-shot service that finishes quickly no longer fails its deployment.** A service that
   runs once and exits (a template's admin setup) took the port its image exposes, and when it
   finished within its first five seconds, before it counted as running, the deployment was marked
@@ -71,6 +146,14 @@ How to write an entry:
   of that name (`firefly-iii` instead of `firefly`), so another service that called it by its
   Compose name could not find it. Paperless-ngx and Wiki.js are now `paperless` and `wikijs` on
   the private network. Services that already exist keep their names.
+
+### Upgrade notes
+
+- A script that starts an upgrade through the API (`POST /api/v1/system/upgrade` or
+  `/system/upgrade/nodes`) must now send `code` as well as `password` when the account has two-step
+  sign-in on: a current code from the app, or a recovery code.
+- Tokens created in the dashboard now expire after 90 days unless you choose otherwise. Existing
+  tokens, and tokens made with `servera token create`, are unchanged.
 
 ## v0.1.0-rc.14 (2026-12-13)
 

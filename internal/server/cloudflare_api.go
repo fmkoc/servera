@@ -17,6 +17,74 @@ type cloudflareStatus struct {
 	Connected bool     `json:"connected"`
 	Zones     []string `json:"zones"`
 	Error     string   `json:"error,omitempty"`
+	// Domains are the custom domains of services that fall in one of the zones, with the service
+	// they belong to, so the settings can say what each zone serves.
+	Domains []cfZoneDomain `json:"domains"`
+}
+
+// cfZoneDomain is a custom domain in one of the token's zones, and where it is used.
+type cfZoneDomain struct {
+	Zone            string    `json:"zone"`
+	Hostname        string    `json:"hostname"`
+	DNSState        string    `json:"dnsState"`
+	SetUpByServera  bool      `json:"setUpByServera"`
+	ProjectID       uuid.UUID `json:"projectId"`
+	ProjectName     string    `json:"projectName"`
+	EnvironmentID   uuid.UUID `json:"environmentId"`
+	EnvironmentName string    `json:"environmentName"`
+	ServiceID       uuid.UUID `json:"serviceId"`
+	ServiceName     string    `json:"serviceName"`
+	ServiceKind     string    `json:"serviceKind"`
+	ServiceTemplate string    `json:"serviceTemplate"`
+	ServiceIcon     string    `json:"serviceIcon"`
+	SourceType      string    `json:"sourceType"`
+	Repo            string    `json:"repo,omitempty"`
+}
+
+// zoneDomains returns the custom domains that fall in one of zones (the longest zone wins).
+func (s *Server) zoneDomains(ctx context.Context, zones []string) ([]cfZoneDomain, error) {
+	out := []cfZoneDomain{}
+	if len(zones) == 0 {
+		return out, nil
+	}
+	rows, err := s.store.db.Query(ctx, `SELECT d.hostname, coalesce(d.dns_state,''), d.cf_state IS NOT NULL,
+		p.id, p.name, e.id, e.name, sv.id, sv.name, sv.kind, sv.template, sv.icon,
+		coalesce(si.config->'source'->>'type',''), coalesce(si.config->'source'->>'repo','')
+		FROM domains d
+		JOIN services sv ON sv.id=d.service_id AND sv.deleted_at IS NULL
+		JOIN projects p ON p.id=sv.project_id AND p.deleted_at IS NULL
+		JOIN environments e ON e.id=d.environment_id AND e.deleted_at IS NULL
+		LEFT JOIN service_instances si ON si.service_id=sv.id AND si.environment_id=d.environment_id
+		WHERE d.kind='custom' ORDER BY d.hostname`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d cfZoneDomain
+		if err := rows.Scan(&d.Hostname, &d.DNSState, &d.SetUpByServera, &d.ProjectID, &d.ProjectName, &d.EnvironmentID,
+			&d.EnvironmentName, &d.ServiceID, &d.ServiceName, &d.ServiceKind, &d.ServiceTemplate, &d.ServiceIcon,
+			&d.SourceType, &d.Repo); err != nil {
+			return nil, err
+		}
+		if d.Zone = zoneOf(d.Hostname, zones); d.Zone != "" {
+			out = append(out, d)
+		}
+	}
+	return out, rows.Err()
+}
+
+// zoneOf is the longest of zones that host is, or is under; "" for none.
+func zoneOf(host string, zones []string) string {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	best := ""
+	for _, z := range zones {
+		z = strings.ToLower(z)
+		if (host == z || strings.HasSuffix(host, "."+z)) && len(z) > len(best) {
+			best = z
+		}
+	}
+	return best
 }
 
 func zoneNames(zs []cfZone) []string {
@@ -33,7 +101,7 @@ func (s *Server) getCloudflare(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errForbidden)
 		return
 	}
-	st := cloudflareStatus{Zones: []string{}}
+	st := cloudflareStatus{Zones: []string{}, Domains: []cfZoneDomain{}}
 	c, err := s.cloudflare(r.Context())
 	if err != nil {
 		s.fail(w, err)
@@ -45,6 +113,10 @@ func (s *Server) getCloudflare(w http.ResponseWriter, r *http.Request) {
 			st.Error = err.Error()
 		} else {
 			st.Zones = zoneNames(zs)
+			if st.Domains, err = s.zoneDomains(r.Context(), st.Zones); err != nil {
+				s.fail(w, err)
+				return
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, st)
@@ -84,7 +156,12 @@ func (s *Server) putCloudflare(w http.ResponseWriter, r *http.Request) {
 	s.cfCache.token, s.cfCache.zones, s.cfCache.fetched = in.Token, zs, time.Now()
 	s.cfCache.mu.Unlock()
 	s.audit(r, nil, "settings.cloudflare.save", "settings", nil, map[string]any{"zones": zoneNames(zs)})
-	writeJSON(w, http.StatusOK, cloudflareStatus{Connected: true, Zones: zoneNames(zs)})
+	st := cloudflareStatus{Connected: true, Zones: zoneNames(zs)}
+	if st.Domains, err = s.zoneDomains(r.Context(), st.Zones); err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }
 
 // DELETE /settings/cloudflare. Records already set up stay in Cloudflare; Move Back needs the token.

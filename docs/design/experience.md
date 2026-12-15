@@ -210,8 +210,10 @@ Under the Settings tab, in the same centred column as the home bar: a side list 
 whose settings they are (**Installation**: Backups, GitHub, Notifications; **Your account**: API
 Tokens), and the selected pane as grouped forms. Following Apple's settings guidance (minimal text,
 a description only where the label is not enough) each pane has a title and an (i) for what it
-controls, no paragraph. Every group is the same card (18 px corners, hairline) with a short title
-("Add a channel", "Email server" with its state), its submit button at the bottom right. API tokens
+controls, no paragraph. Backups, Cloudflare and Notifications open with one status line that
+answers the pane's question (do backups survive the server, does anyone hear about problems), a
+coloured dot and a line of detail, then titled sections without cards: rows with a hover background,
+state in words beside a dot, and adding or changing something in a dialog. API tokens
 made by `servera login` ("CLI on …") fold under their own line, so the tokens someone made on
 purpose stay in view. A new token asks for its reach as GitHub's fine-grained tokens do: **All
 projects** (including later ones) or **Only selected**, and only then a searchable list with the
@@ -222,13 +224,23 @@ email server only while none is set up).
 
 ### Servers
 
-Under the Servers tab: one line for the fleet ("2 of 2 servers online"), four tiles for its CPU,
-memory, disk and workloads (value, a meter and its total), then one row per server as a meter list
-(the dataviz form for several ratios, each against its own limit): state and mesh address, CPU,
-memory and disk meters with their figures, workloads, actions. Meters are neutral and turn red only
-past 90 %, with the figure red too. Problems come first (offline, waiting to join, not taking new
-services). A row opens its details: the facts (endpoint, system, Docker, agent, load, last seen) and
-the last 24 hours of CPU, memory and disk as one chart, since they share a unit.
+Under the Servers tab, the settings panes' form: one status line for the servers as a whole, the
+problem that matters most or that all are healthy ("node3 is offline", "local has a disk problem",
+"All 3 servers are healthy"), with **Add Server**; with more than one server, their CPU, memory and
+disk together (value, total, a meter; no cards); then one row per server as a meter list (the dataviz
+form for several ratios, each against its own limit): its state in words when it is not simply
+online, "runs Servera" on the server Servera runs on, its address, CPU, memory and disk meters, and
+how many services run on it. Meters are neutral and turn red only past 90 %, with the figure red too.
+Problems come first (offline, waiting to join, a disk problem, not taking new services).
+
+A row opens the server's own page (`/nodes/:id`): its name, state and role, its actions (a menu, and
+**Take New Services** in view when it takes none); its facts (public and private address, system,
+size, Docker, agent, joined, load); usage now and over 1 hour, 24 hours or 7 days as one chart, since
+the three share a unit; the services running on it, each with its CPU, memory and state, opening the
+service (while the server is offline they show as last reported, their state unknown); the volumes
+kept on it, which hold it until they are moved; its RAID arrays and disks. A server waiting to join
+shows a new join command instead. Adding a server shows the join command and then whether the
+machine has connected.
 
 ## Flows
 

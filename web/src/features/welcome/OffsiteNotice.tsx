@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { CloudOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { InfoTip } from '@/components/ui/InfoTip'
 import { api } from '@/lib/api'
 import { keys, useIsAdmin } from '@/lib/queries'
 
@@ -26,28 +26,24 @@ export function OffsiteNotice() {
   if (setupShows) return null
 
   return (
-    <section
-      aria-label="Off-site backups"
-      className="mb-8 flex items-start gap-4 rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)] animate-rise"
-    >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning-soft text-warning" aria-hidden>
-        <CloudOff className="size-4.5" />
-      </span>
+    <section aria-label="Off-site backups" className="mb-10 flex items-center gap-4 animate-rise">
       <div className="min-w-0 flex-1">
-        <h2 className="text-subtitle font-semibold">Your databases are backed up only on this server</h2>
-        <p className="mt-0.5 max-w-[68ch] text-body text-fg-muted">
-          If the server is lost, the backups go with it. An off-site target (S3-compatible storage or SFTP) keeps encrypted
-          copies elsewhere, and for Postgres every minute of changes.
+        <p className="flex items-center gap-2.5 text-lead font-semibold">
+          <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-warning" />
+          Backups stay on this server only
+          <InfoTip>
+            Servera backs up every database each day, on this server. An off-site destination (S3-compatible storage or SFTP)
+            gets encrypted copies, and for Postgres every minute of changes, so they survive losing the server.
+          </InfoTip>
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => void navigate({ to: '/welcome', search: { step: 'backups' } })}>
-            Set up off-site backups
-          </Button>
-          <Button size="sm" variant="ghost" loading={dismiss.isPending} onClick={() => dismiss.mutate()}>
-            I keep backups another way
-          </Button>
-        </div>
+        <p className="mt-1 pl-5 text-body text-fg-muted">If this server is lost, its backups go with it.</p>
       </div>
+      <Button variant="ghost" className="shrink-0 text-fg-muted" loading={dismiss.isPending} onClick={() => dismiss.mutate()}>
+        I Back Up Elsewhere
+      </Button>
+      <Button className="shrink-0" onClick={() => void navigate({ to: '/settings', hash: 'backups' })}>
+        Add Destination
+      </Button>
     </section>
   )
 }

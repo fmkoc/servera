@@ -747,13 +747,7 @@ func (r *Runtime) InspectImage(ctx context.Context, ref string, pull bool, logf 
 	if pull && !strings.Contains(ref, "@") && !localOnly(ref) {
 		// The newest image the tag names, even if the node has an older one (ADR 0029).
 		logf("system", "Pulling "+ref)
-		err := func() error {
-			resp, err := r.docker.ImagePull(ctx, ref, client.ImagePullOptions{})
-			if err != nil {
-				return err
-			}
-			return resp.Wait(ctx)
-		}()
+		err := r.pullImage(ctx, ref, func(msg string) { logf("system", msg) })
 		if err != nil {
 			// An image that is in no registry (built here, or loaded from an offline bundle) runs
 			// as the node has it.

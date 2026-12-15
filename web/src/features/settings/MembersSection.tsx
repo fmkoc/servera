@@ -1,18 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Link2, Mail, UserPlus, X } from 'lucide-react'
+import { Ellipsis, LogOut, UserMinus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
+import { Choice } from '@/components/ui/Choice'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyField } from '@/components/ui/CopyField'
-import { Input, Select } from '@/components/ui/Input'
+import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
+import { ErrorState } from '@/components/ui/EmptyState'
+import { IconButton } from '@/components/ui/IconButton'
+import { Field, Input, Select } from '@/components/ui/Input'
+import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/Menu'
+import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { relativeTime } from '@/lib/format'
+import { absoluteTime, relativeTime } from '@/lib/format'
 import { keys, meQuery } from '@/lib/queries'
-import type { Invite, Member, Role, Workspace } from '@/lib/types'
+import type { Member, Role, Workspace } from '@/lib/types'
 import { setCurrentWorkspace, useWorkspace } from '@/lib/workspace'
+import { Dot, Initials, Section } from './Pane'
 
 const ROLES: Array<{ role: Role; label: string; hint: string }> = [
   {
@@ -39,8 +46,8 @@ const ROLES: Array<{ role: Role; label: string; hint: string }> = [
 const roleLabel = (r: Role) => ROLES.find((x) => x.role === r)?.label ?? r
 
 /**
- * Settings → Workspace → Members: a workspace's members and invitations (ADR 0043). Owners and admins invite by email address and
- * change roles; everyone sees who is in it and can leave it.
+ * Settings → Workspace → Members (ADR 0043): who is in the workspace and with what role, and the
+ * invitations waiting. Owners and admins invite and change roles; everyone can leave.
  */
 export function MembersSection({ workspace }: { workspace: Workspace }) {
   const navigate = useNavigate()
@@ -50,12 +57,10 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
   const isOwner = workspace.role === 'owner'
   const qc = useQueryClient()
   const key = ['workspace', workspace.id, 'members']
-  const data = useQuery({
-    queryKey: key,
-    queryFn: () => api.members(workspace.id),
-  })
+  const data = useQuery({ queryKey: key, queryFn: () => api.members(workspace.id) })
   const reload = () => qc.invalidateQueries({ queryKey: key })
-  const [leaving, setLeaving] = useState(false)
+  const [inviting, setInviting] = useState(false)
+  const [removing, setRemoving] = useState<Member | null>(null)
   const { workspaces } = useWorkspace()
 
   const setRole = useMutation({
@@ -66,6 +71,7 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
   const remove = useMutation({
     mutationFn: (userId: string) => api.removeMember(workspace.id, userId),
     onSuccess: async (_, userId) => {
+      setRemoving(null)
       if (userId === myId) {
         const next = workspaces.find((w) => w.id !== workspace.id)
         if (next) setCurrentWorkspace(next.id)
@@ -85,152 +91,96 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
     onError: (e) => toast.error(errorMessage(e)),
   })
 
-  const members = data.data?.members ?? []
+  if (data.isPending) return <SkeletonRows rows={3} />
+  if (data.isError) return <ErrorState message={errorMessage(data.error)} onRetry={() => void data.refetch()} />
+  const members = data.data.members
+  const invites = data.data.invites ?? []
   // The last owner stays: no Leave for them, as the server would refuse it.
   const owners = members.filter((m) => m.role === 'owner').length
-  const invites = data.data?.invites ?? []
-  return (
-    // One level deeper than other panes, as Account: its sections keep their headings.
-    <div>
-      <div className="flex flex-col gap-10">
-        {canManage && (
-          <section>
-            <Heading title="Invite People">They get a link for their email address; it makes their account or adds this workspace to it.</Heading>
-            <InviteForm workspace={workspace} isOwner={isOwner} onInvited={reload} />
-          </section>
-        )}
+  const self = removing?.userId === myId
 
-        <section>
-          <Heading title={data.isSuccess ? `${members.length} ${members.length === 1 ? 'Member' : 'Members'}` : 'Members'} />
-          <ul className="flex flex-col divide-y divide-border rounded-panel bg-surface-2/60 shadow-[inset_0_0_0_1px_var(--border)]">
-            {members.map((m) => (
-              <MemberRow
-                key={m.userId}
-                member={m}
-                self={m.userId === myId}
-                // Owners manage everyone; admins everyone but owners, and never make one.
-                canChange={canManage && m.userId !== myId && (isOwner || m.role !== 'owner')}
-                isOwner={isOwner}
-                busy={(setRole.isPending && setRole.variables?.userId === m.userId) || (remove.isPending && remove.variables === m.userId)}
-                onRole={(role) => setRole.mutate({ userId: m.userId, role })}
-                onRemove={() => remove.mutate(m.userId)}
-                onLeave={m.role === 'owner' && owners === 1 ? undefined : () => setLeaving(true)}
-              />
+  return (
+    <div className="flex flex-col gap-10">
+      <Section
+        title="Members"
+        count={members.length}
+        info={
+          <span className="flex flex-col gap-1">
+            {ROLES.map((r) => (
+              <span key={r.role}>
+                <span className="font-medium">{r.label}:</span> {r.hint}
+              </span>
             ))}
-            {data.isPending && <li className="px-4 py-3 text-body text-fg-muted">Loading…</li>}
-          </ul>
-        </section>
-
-        {canManage && invites.length > 0 && (
-          <section>
-            <Heading title="Invitations">Waiting to be accepted. Each works for 7 days.</Heading>
-            <ul className="flex flex-col divide-y divide-border rounded-panel bg-surface-2/60 shadow-[inset_0_0_0_1px_var(--border)]">
-              {invites.map((i) => (
-                <InviteRow key={i.id} invite={i} busy={revoke.isPending && revoke.variables === i.id} onRevoke={() => revoke.mutate(i.id)} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <ConfirmDialog
-          open={leaving}
-          onOpenChange={setLeaving}
-          title={`Leave ${workspace.name}?`}
-          description="Its projects disappear from your list. An owner or admin can invite you back."
-          confirmLabel="Leave"
-          danger
-          loading={remove.isPending}
-          onConfirm={() => myId && remove.mutate(myId)}
-        />
-      </div>
-    </div>
-  )
-}
-
-function Heading({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <h3 className="text-subtitle font-semibold tracking-tight">{title}</h3>
-      {children && <p className="mt-1 text-body text-fg-muted">{children}</p>}
-    </div>
-  )
-}
-
-function InviteForm({ workspace, isOwner, onInvited }: { workspace: Workspace; isOwner: boolean; onInvited: () => void }) {
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<Role>('member')
-  const [sent, setSent] = useState<{
-    email: string
-    link: string
-    emailed: boolean
-    emailError?: string
-  }>()
-  const invite = useMutation({
-    mutationFn: () => api.createInvite(workspace.id, email.trim(), role),
-    onSuccess: (res) => {
-      setSent({
-        email: res.invite.email,
-        link: `${window.location.origin}/invite/${res.token}`,
-        emailed: res.emailed,
-        emailError: res.emailError,
-      })
-      setEmail('')
-      onInvited()
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  })
-  const choices = ROLES.filter((r) => isOwner || r.role !== 'owner')
-  return (
-    <div className="flex flex-col gap-3 rounded-panel bg-surface-2/60 p-5 shadow-[inset_0_0_0_1px_var(--border)]">
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (email.trim()) invite.mutate()
-        }}
+          </span>
+        }
+        action={
+          canManage && (
+            <Button variant="primary" onClick={() => setInviting(true)}>
+              Invite People
+            </Button>
+          )
+        }
       >
-        {/* Fields fill their wrapper (w-full), so the wrappers size them. */}
-        <div className="min-w-0 flex-1">
-          <Input
-            type="email"
-            aria-label="Email address to invite"
-            placeholder="name@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="w-32 shrink-0">
-          <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {choices.map((r) => (
-              <option key={r.role} value={r.role}>
-                {r.label}
-              </option>
+        <ul className="-mx-3 flex flex-col">
+          {members.map((m) => (
+            <MemberRow
+              key={m.userId}
+              member={m}
+              self={m.userId === myId}
+              // Owners manage everyone; admins everyone but owners, and never make one.
+              canChange={canManage && m.userId !== myId && (isOwner || m.role !== 'owner')}
+              isOwner={isOwner}
+              busy={(setRole.isPending && setRole.variables?.userId === m.userId) || (remove.isPending && remove.variables === m.userId)}
+              onRole={(role) => setRole.mutate({ userId: m.userId, role })}
+              onRemove={() => setRemoving(m)}
+              canLeave={!(m.role === 'owner' && owners === 1)}
+            />
+          ))}
+        </ul>
+      </Section>
+
+      {canManage && invites.length > 0 && (
+        <Section title="Invitations" count={invites.length} info="Waiting to be accepted. Each link works for 7 days, and only for its email address.">
+          <ul className="-mx-3 flex flex-col">
+            {invites.map((i) => (
+              <li key={i.id} className={cn('flex items-center gap-3.5 rounded-control px-3 py-2.5', revoke.isPending && revoke.variables === i.id && 'opacity-60')}>
+                <Initials name={i.email} className="bg-transparent shadow-[inset_0_0_0_1.5px_var(--border-strong)]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body font-medium">{i.email}</span>
+                  <span className="block truncate text-caption text-fg-muted">
+                    Invited {relativeTime(i.createdAt)}
+                    {i.invitedBy ? ` by ${i.invitedBy}` : ''}
+                  </span>
+                </span>
+                <span className="w-28 shrink-0 text-caption text-fg-muted">{roleLabel(i.role)}</span>
+                <span className="flex w-40 shrink-0 items-center justify-end gap-2 text-caption text-fg-muted" title={absoluteTime(i.expiresAt)}>
+                  Expires {relativeTime(i.expiresAt)}
+                  <Dot tone="change" />
+                </span>
+                <Button size="sm" variant="ghost" loading={revoke.isPending && revoke.variables === i.id} onClick={() => revoke.mutate(i.id)}>
+                  Revoke
+                </Button>
+              </li>
             ))}
-          </Select>
-        </div>
-        <Button type="submit" variant="primary" icon={<UserPlus className="size-4" />} loading={invite.isPending} disabled={!email.trim()}>
-          Invite
-        </Button>
-      </form>
-      <p className="text-caption text-fg-subtle">{ROLES.find((r) => r.role === role)?.hint}</p>
-      {sent && (
-        <div className="mt-1 flex flex-col gap-2 rounded-card bg-surface-3/50 p-4">
-          <p className="flex items-center gap-2 text-body">
-            {sent.emailed ? <Mail className="size-4 text-success" /> : <Link2 className="size-4 text-fg-muted" />}
-            {sent.emailed ? (
-              <span>
-                Emailed to <span className="font-medium">{sent.email}</span>. The link works for 7 days.
-              </span>
-            ) : (
-              <span>
-                Send this link to <span className="font-medium">{sent.email}</span>; it works for 7 days and only for that address.
-              </span>
-            )}
-          </p>
-          {sent.emailError && <p className="text-caption text-warning">The email could not be sent: {sent.emailError}</p>}
-          <CopyField value={sent.link} label="Copy invitation link" />
-        </div>
+          </ul>
+        </Section>
       )}
+
+      <InviteDialog open={inviting} onOpenChange={setInviting} workspace={workspace} isOwner={isOwner} onInvited={reload} />
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={self ? `Leave ${workspace.name}?` : `Remove ${removing?.name || removing?.email} from ${workspace.name}?`}
+        description={
+          self
+            ? 'Its projects disappear from your list. An owner or admin can invite you back.'
+            : 'They lose access to its projects at once. Their account stays, and they can be invited again.'
+        }
+        confirmLabel={self ? 'Leave' : 'Remove'}
+        danger
+        loading={remove.isPending}
+        onConfirm={() => removing && remove.mutate(removing.userId)}
+      />
     </div>
   )
 }
@@ -243,7 +193,7 @@ function MemberRow({
   busy,
   onRole,
   onRemove,
-  onLeave,
+  canLeave,
 }: {
   member: Member
   self: boolean
@@ -252,65 +202,157 @@ function MemberRow({
   busy: boolean
   onRole: (r: Role) => void
   onRemove: () => void
-  onLeave?: () => void
+  canLeave: boolean
 }) {
   const choices = ROLES.filter((r) => isOwner || r.role !== 'owner')
+  const who = m.name || m.email
   return (
-    <li className={cn('flex items-center gap-3 px-4 py-3', busy && 'opacity-60')}>
+    <li className={cn('flex items-center gap-3.5 rounded-control px-3 py-2.5 transition-colors hover:bg-surface-2', busy && 'opacity-60')}>
+      <Initials name={who} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-body font-medium">
-          <span className="truncate">{m.name || m.email}</span>
-          {self && <span className="rounded-full bg-surface-3 px-1.5 py-px text-micro font-medium text-fg-muted">You</span>}
+          <span className="truncate">{who}</span>
+          {self && <span className="text-caption font-normal text-fg-subtle">you</span>}
         </span>
-        {m.name && <span className="block truncate text-caption text-fg-muted">{m.email}</span>}
+        <span className="block truncate text-caption text-fg-muted">
+          {m.name ? `${m.email} · ` : ''}joined {relativeTime(m.joinedAt)}
+        </span>
       </span>
-      {canChange ? (
-        <div className="w-28 shrink-0">
-          <Select aria-label={`Role of ${m.name || m.email}`} value={m.role} disabled={busy} onChange={(e) => onRole(e.target.value as Role)}>
+      <span className="w-32 shrink-0">
+        {canChange ? (
+          <Select aria-label={`Role of ${who}`} value={m.role} disabled={busy} onChange={(e) => onRole(e.target.value as Role)} className="h-8">
             {choices.map((r) => (
               <option key={r.role} value={r.role}>
                 {r.label}
               </option>
             ))}
           </Select>
-        </div>
-      ) : (
-        <span className="text-caption text-fg-muted">{roleLabel(m.role)}</span>
-      )}
-      {self && onLeave ? (
-        <Button size="sm" variant="ghost" onClick={onLeave}>
-          Leave
-        </Button>
-      ) : !self && canChange ? (
-        <button
-          type="button"
-          aria-label={`Remove ${m.name || m.email}`}
-          onClick={onRemove}
-          disabled={busy}
-          className="flex size-7 items-center justify-center rounded-xs text-fg-subtle transition-colors hover:bg-surface-3 hover:text-danger"
-        >
-          <X className="size-4" />
-        </button>
-      ) : (
-        <span className="size-7" aria-hidden />
-      )}
+        ) : (
+          <span className="pl-3 text-body text-fg-muted">{roleLabel(m.role)}</span>
+        )}
+      </span>
+      <span className="flex w-8 shrink-0 justify-end">
+        {(self ? canLeave : canChange) && (
+          <MenuRoot>
+            <MenuTrigger asChild>
+              <IconButton size="sm" label={`More for ${who}`}>
+                <Ellipsis className="size-4" />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent align="end">
+              {self ? (
+                <MenuItem danger icon={<LogOut />} onSelect={onRemove}>
+                  Leave Workspace…
+                </MenuItem>
+              ) : (
+                <MenuItem danger icon={<UserMinus />} onSelect={onRemove}>
+                  Remove from Workspace…
+                </MenuItem>
+              )}
+            </MenuContent>
+          </MenuRoot>
+        )}
+      </span>
     </li>
   )
 }
 
-function InviteRow({ invite: i, busy, onRevoke }: { invite: Invite; busy: boolean; onRevoke: () => void }) {
+/** Inviting someone: their email address and a role, then the link (and whether it was emailed). */
+function InviteDialog({
+  open,
+  onOpenChange,
+  workspace,
+  isOwner,
+  onInvited,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  workspace: Workspace
+  isOwner: boolean
+  onInvited: () => void
+}) {
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<Role>('member')
+  const invite = useMutation({
+    mutationFn: () => api.createInvite(workspace.id, email.trim(), role),
+    meta: { silent: true },
+    onSuccess: () => onInvited(),
+  })
+  const close = () => {
+    onOpenChange(false)
+    setTimeout(() => {
+      setEmail('')
+      setRole('member')
+      invite.reset()
+    }, 200)
+  }
+  const sent = invite.data
+  const link = sent ? `${window.location.origin}/invite/${sent.token}` : ''
   return (
-    <li className={cn('flex items-center gap-3 px-4 py-3', busy && 'opacity-60')}>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-medium">{i.email}</span>
-        <span className="block text-caption text-fg-muted">
-          {roleLabel(i.role)} · invited {relativeTime(i.createdAt)}
-          {i.invitedBy ? ` by ${i.invitedBy}` : ''} · expires {relativeTime(i.expiresAt)}
-        </span>
-      </span>
-      <Button size="sm" variant="ghost" loading={busy} onClick={onRevoke}>
-        Revoke
-      </Button>
-    </li>
+    <DialogRoot open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
+      <DialogContent size="lg" title={sent ? (sent.emailed ? 'Invitation sent' : 'Send the invitation link') : `Invite people to ${workspace.name}`}>
+        {sent ? (
+          <div className="flex flex-col gap-4">
+            <p className="text-body text-fg-muted">
+              {sent.emailed ? (
+                <>
+                  Emailed to <span className="font-medium text-fg">{sent.invite.email}</span>. The link below is the same, if they need it again.
+                </>
+              ) : (
+                <>
+                  Send this link to <span className="font-medium text-fg">{sent.invite.email}</span> however you like. It works for 7 days, and
+                  only for that address.
+                </>
+              )}
+            </p>
+            {sent.emailError && <p className="text-caption text-warning">The email could not be sent: {sent.emailError}</p>}
+            <CopyField value={link} label="Copy invitation link" />
+            <DialogFooter>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEmail('')
+                  invite.reset()
+                }}
+              >
+                Invite Someone Else
+              </Button>
+              <Button variant="primary" onClick={close}>
+                Done
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (email.trim()) invite.mutate()
+            }}
+          >
+            <Field label="Email address" htmlFor="invite-email">
+              <Input id="invite-email" type="email" required autoFocus placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <div className="flex flex-col gap-2">
+              <span className="text-body font-medium">Role</span>
+              <div role="radiogroup" aria-label="Role" className="grid grid-cols-2 gap-2">
+                {ROLES.filter((r) => isOwner || r.role !== 'owner').map((r) => (
+                  <Choice key={r.role} on={role === r.role} onSelect={() => setRole(r.role)} title={r.label} text={r.hint} />
+                ))}
+              </div>
+            </div>
+            {invite.error && <ErrorState message={errorMessage(invite.error)} />}
+            <DialogFooter>
+              <Button variant="ghost" onClick={close}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={invite.isPending} disabled={!email.trim()}>
+                Invite
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </DialogRoot>
   )
 }

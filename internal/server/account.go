@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -550,6 +551,37 @@ func (s *Server) newRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(ctx, nil, &p.UserID, "user", "auth.recovery_codes.renew", "user", &p.UserID, nil)
 	writeJSON(w, http.StatusOK, map[string][]string{"recoveryCodes": codes})
+}
+
+// PATCH /me {"name"}: the name the account shows to the people it works with. Only a dashboard
+// session changes it, as with the password.
+func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.sessionPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := decode(r, &in); err != nil {
+		s.fail(w, err)
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" || utf8.RuneCountInString(name) > 80 {
+		writeError(w, http.StatusUnprocessableEntity, "a name of 1 to 80 characters")
+		return
+	}
+	if _, err := s.store.db.Exec(r.Context(), `UPDATE users SET name=$2, updated_at=now() WHERE id=$1`, p.UserID, name); err != nil {
+		s.fail(w, err)
+		return
+	}
+	u, err := s.store.UserByID(r.Context(), p.UserID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
 }
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {

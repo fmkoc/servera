@@ -8,10 +8,21 @@ const GAP = 9 // px between dots
 const DOT = 2 // px, a dot's side
 
 /**
- * The new-project page's backdrop: the Servera mark as a field of dots, rising like a planet from
+ * The backdrop of the entrance and of a new project: the Servera mark as a field of dots, rising like a planet from
  * the bottom of the screen, dithered so it fades into the dot grid of the canvas. A slow band of
  * light crosses it; it stands still for reduced motion and while the tab is hidden.
  */
+/** The mark rising with the faint light under it: the backdrop as a page places it, filling its parent. */
+export function MarkBackdrop() {
+  return (
+    <>
+      {/* A faint light where the mark rises, under its dots. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%] bg-[radial-gradient(60%_70%_at_50%_100%,color-mix(in_srgb,var(--fg)_6%,transparent),transparent)]" />
+      <MarkField className="pointer-events-none absolute inset-0 size-full" />
+    </>
+  )
+}
+
 export function MarkField({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -23,6 +34,7 @@ export function MarkField({ className }: { className?: string }) {
     let dots: Array<{ x: number; y: number; level: number }> = []
     let base: HTMLCanvasElement | null = null
     let ink = '255,255,255'
+    let boost = 1
     let frame = 0
     let width = 0
     let height = 0
@@ -31,11 +43,19 @@ export function MarkField({ className }: { className?: string }) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       width = canvas.clientWidth
       height = canvas.clientHeight
+      // Hidden (display: none, or not laid out yet): nothing to draw until it has a size.
+      if (width === 0 || height === 0) {
+        dots = []
+        base = null
+        return
+      }
       canvas.width = Math.round(width * dpr)
       canvas.height = Math.round(height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const fg = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#ffffff'
       ink = toRGB(fg)
+      // Light dots on a dark page read weaker than dark dots on a light one at the same alpha.
+      boost = ink.split(',').reduce((a, v) => a + Number(v), 0) > 382 ? 1.5 : 1
 
       // The mark, large and low: its circle's top third shows above the bottom edge.
       const mask = document.createElement('canvas')
@@ -64,7 +84,7 @@ export function MarkField({ className }: { className?: string }) {
           const level = inside * (0.55 + 0.45 * glow) + (1 - inside) * glow * 0.18
           const t = BAYER[(gy % 4) * 4 + (gx % 4)]
           const on = level > t * 0.9
-          b.fillStyle = `rgba(${ink},${on ? 0.07 + level * 0.3 : 0.055})`
+          b.fillStyle = `rgba(${ink},${(on ? 0.07 + level * 0.3 : 0.055) * boost})`
           b.fillRect(x - DOT / 2, y - DOT / 2, DOT, DOT)
           if (on && inside > 0.5) dots.push({ x, y, level })
         }
@@ -81,7 +101,7 @@ export function MarkField({ className }: { className?: string }) {
         const along = (d.x / width) * 0.7 + (d.y / height) * 0.3
         const lit = Math.max(0, 1 - Math.abs(along - phase) / 0.12)
         if (lit > 0.02) {
-          ctx.fillStyle = `rgba(${ink},${lit * 0.32 * d.level})`
+          ctx.fillStyle = `rgba(${ink},${lit * 0.32 * d.level * boost})`
           ctx.fillRect(d.x - DOT / 2, d.y - DOT / 2, DOT, DOT)
         }
       }

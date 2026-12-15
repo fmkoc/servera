@@ -3,7 +3,8 @@
 #   setup refused without a code and turned on with one; sign-in asks for a code, refuses a wrong
 #   one and a replayed one, takes a current one and a recovery code (once); other sessions signed
 #   out when it is turned on; an API token is not asked for a code and cannot change sign-in;
-#   new recovery codes; a password change signs out other sessions; the server's recovery commands
+#   upgrades ask for a code as well as the password; new recovery codes; a password change signs
+#   out other sessions; the server's recovery commands
 #   (reset-two-step, reset-password) open the account again.
 #
 # The dev stack has one account, so the test leaves it as it found it: two-step sign-in off and the
@@ -55,7 +56,11 @@ wait_next_step() { sleep $((31 - $(date +%s) % 30)); }
 cleanup() {
   docker exec "$SERVER" servera-server account reset-two-step "$EMAIL" >/dev/null 2>&1 || true
   if [ -n "${NEWPW:-}" ]; then
-    curl -s -o /dev/null -c "$WORK/c" -b "$WORK/c" -X POST "$URL/api/v1/auth/login" -H "Content-Type: application/json" -H "Origin: $URL" -d "$(js email "$EMAIL" password "$NEWPW")" || true
+    # The sign-in limit may be reached by now: wait it out, or the account keeps the test's password.
+    for _ in 1 2 3; do
+      [ "$(curl -s -o /dev/null -w '%{http_code}' -c "$WORK/c" -b "$WORK/c" -X POST "$URL/api/v1/auth/login" -H "Content-Type: application/json" -H "Origin: $URL" -d "$(js email "$EMAIL" password "$NEWPW")")" = 429 ] || break
+      sleep 61
+    done
     curl -s -o /dev/null -b "$WORK/c" -X POST "$URL/api/v1/me/password" -H "Content-Type: application/json" -H "Origin: $URL" -d "$(js current "$NEWPW" new "$PASSWORD")" || true
   fi
   [ -n "$TOKEN" ] && curl -s -o /dev/null -b "$A" -X DELETE "$URL/api/v1/tokens/$TOKEN" -H "Origin: $URL" || true
@@ -109,6 +114,19 @@ step "API tokens"
 TOK=(-H "Authorization: Bearer $SECRET_TOKEN")
 expect "a token is not asked for a code" "$(curl -s -o /dev/null -w '%{http_code}' "${TOK[@]}" "$URL/api/v1/projects")" "200"
 expect "but cannot change how the account signs in" "$(curl -s -o "$WORK/body" -w '%{http_code}' "${TOK[@]}" -X POST "$URL/api/v1/me/two-step/disable" -H "Content-Type: application/json" -d "$(js password "$PASSWORD" code 000000)")" "403"
+expect "nor rename it" "$(curl -s -o "$WORK/body" -w '%{http_code}' "${TOK[@]}" -X PATCH "$URL/api/v1/me" -H "Content-Type: application/json" -d "$(js name Mallory)")" "403"
+NAME=$(req "$A" GET /me >/dev/null; body 'd["user"]["name"]')
+expect "a session renames the account" "$(req "$A" PATCH /me "$(js name 'Two Step Test')" >/dev/null; body 'd["name"]')" "Two Step Test"
+expect "and puts the name back" "$(req "$A" PATCH /me "$(js name "$NAME")" >/dev/null; body 'd["name"]')" "$NAME"
+expect "an empty name is refused" "$(req "$A" PATCH /me "$(js name '  ')")" "422"
+# Revoked now, while this browser is signed in: the server's recovery at the end signs out everywhere.
+expect "the token is revoked" "$(req "$A" DELETE "/tokens/$TOKEN")" "204"
+TOKEN=""
+
+step "Upgrades"
+expect "upgrading needs the code too, not only the password" "$(req "$A" POST /system/upgrade/nodes "$(js password "$PASSWORD")")" "422"
+wait_next_step
+expect "and gets past it with one (a dev build then refuses to upgrade the servers)" "$(req "$A" POST /system/upgrade/nodes "$(js password "$PASSWORD" code "$(totp "$SECRET")")")" "409"
 
 step "Recovery codes and turning it off"
 expect "new codes need the password" "$(req "$A" POST /me/two-step/recovery-codes "$(js password wrong-password code "$(totp "$SECRET")")")" "422"

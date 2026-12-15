@@ -29,7 +29,7 @@ function ChartBlock({ metric, services, ctx, height }: { metric: ObsMetric; serv
   return (
     <>
       <TimeChart
-        times={q.data.times}
+        times={q.data.times ?? []}
         series={q.data.series.map((s) => ({ ...s, slot: ctx.slotOf(s.id) }))}
         format={formats[metric]}
         height={height}

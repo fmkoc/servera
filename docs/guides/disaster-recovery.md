@@ -8,7 +8,7 @@ Practice it once before you need it.
 | Item | Where it comes from | Why |
 |---|---|---|
 | `/opt/servera/.env` (at least `SERVERA_SECRET_KEY`) | the installer created it | decrypts every variable in the control-plane database |
-| The **recovery key** (`AGE-SECRET-KEY-1…`) | Settings → Backups → Recovery key | decrypts off-site backups |
+| The **recovery key** (`AGE-SECRET-KEY-1…`) | Settings → Backups → Recovery kit | decrypts off-site backups |
 | Access to the off-site storage | your Storage Box / S3 account | holds the encrypted backups |
 
 Without `SERVERA_SECRET_KEY`, the configuration can be restored but variable values (passwords, API

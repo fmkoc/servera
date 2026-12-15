@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { CodeBlock } from '@/components/ui/CopyField'
@@ -7,13 +6,14 @@ import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
-import { keys } from '@/lib/queries'
+import { cn } from '@/lib/cn'
+import { keys, useNodes } from '@/lib/queries'
 import type { NodeJoin } from '@/lib/types'
 
 export function AddNodeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Add a Server" description="Join another server to this installation." size="xl">
+      <DialogContent title="Add a server" size="xl">
         {/* Mounted only while open, so the one-time token is forgotten when the dialog closes. */}
         <AddNodeForm onDone={() => onOpenChange(false)} />
       </DialogContent>
@@ -52,7 +52,7 @@ function AddNodeForm({ onDone }: { onDone: () => void }) {
         create.mutate()
       }}
     >
-      <Field label="Server name" htmlFor="node-name" hint="Lowercase letters, digits and dashes work best, e.g. worker-2.">
+      <Field label="Name" htmlFor="node-name" hint="Lowercase letters, digits and dashes">
         <Input id="node-name" required maxLength={63} spellCheck={false} placeholder="worker-2" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Requirements />
@@ -71,30 +71,40 @@ function AddNodeForm({ onDone }: { onDone: () => void }) {
 
 function Requirements() {
   return (
-    <div className="rounded-card bg-surface-2 px-3 py-2.5 text-body">
-      <p className="font-medium">Server requirements</p>
-      <ul className="mt-1 list-disc pl-5 text-fg-muted">
-        <li>Ubuntu 24.04 or 26.04, fresh install, root or sudo access</li>
-        <li>UDP 51820 open between all nodes (WireGuard mesh)</li>
-        <li>TCP 80 and 443 open to the internet (every server can serve domains)</li>
+    <div className="text-body">
+      <p className="font-medium">The machine needs</p>
+      <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5 text-fg-muted marker:text-fg-subtle">
+        <li>Ubuntu 24.04 or 26.04, freshly installed, with root or sudo</li>
+        <li>UDP 51820 open to the other servers, for the private network</li>
+        <li>TCP 80 and 443 open to the internet, so it can serve domains</li>
       </ul>
     </div>
   )
 }
 
+/** The join command, shown once, and whether the machine has connected with it yet. */
 export function JoinCommand({ join }: { join: NodeJoin }) {
+  const nodes = useNodes(3000)
+  const joined = nodes.data?.find((n) => n.id === join.node.id)?.online
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2.5 text-body text-warning">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-        <p>
-          The token in this command is shown only once. Copy it now and run it on <span className="font-medium">{join.node.name}</span>{' '}
-          as root. It lets that machine join as this server.
-        </p>
+    <div className="flex flex-col gap-5">
+      <p className="flex items-center gap-2.5 text-lead">
+        <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', joined ? 'bg-success' : 'animate-pulse bg-change')} />
+        {joined ? (
+          <span>
+            <span className="font-medium">{join.node.name}</span> connected.
+          </span>
+        ) : (
+          <span>
+            Waiting for <span className="font-medium">{join.node.name}</span> to connect
+          </span>
+        )}
+      </p>
+      <div className="flex flex-col gap-2">
+        <CodeBlock title="Run as root on the machine" code={join.joinCommand} wrap />
+        <p className="text-caption text-fg-muted">The command holds a token that is shown only now; it lets that machine join as {join.node.name}.</p>
       </div>
-      <CodeBlock title="Run as root on the new server" code={join.joinCommand} wrap />
-      <Requirements />
-      <p className="text-xs text-fg-muted">The server shows as online here once its agent connects.</p>
+      {!joined && <Requirements />}
     </div>
   )
 }

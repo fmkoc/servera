@@ -556,14 +556,55 @@ func (r *Runtime) ensureImage(ctx context.Context, ref string) error {
 			"(on an installation built from source, build this server from the control plane's commit)", ref)
 	}
 	r.log.Info("pulling image", "image", ref)
-	resp, err := r.docker.ImagePull(ctx, ref, client.ImagePullOptions{})
-	if err == nil {
-		err = resp.Wait(ctx)
-	}
-	if err != nil {
+	if err := r.pullImage(ctx, ref, nil); err != nil {
 		return pullError(ref, err)
 	}
 	return nil
+}
+
+// pullBackoff is how long a pull waits before each new try after a registry's passing refusal:
+// about a minute and a half in all, then the pull fails as it would have.
+var pullBackoff = []time.Duration{3 * time.Second, 7 * time.Second, 15 * time.Second, 30 * time.Second, 30 * time.Second}
+
+// pullImage pulls ref, trying again when the registry refuses for a moment (a rate limit, a 5xx,
+// a dropped connection): registries limit pulls per minute, and a deploy that pulls several images
+// at once, or a CI run, meets that limit for a second. An image or tag that does not exist, or a
+// refused login, fails at once. note, when set, tells the deploy log about each wait.
+func (r *Runtime) pullImage(ctx context.Context, ref string, note func(string)) error {
+	for attempt := 0; ; attempt++ {
+		resp, err := r.docker.ImagePull(ctx, ref, client.ImagePullOptions{})
+		if err == nil {
+			err = resp.Wait(ctx)
+		}
+		if err == nil || ctx.Err() != nil || !transientPullError(err) || attempt >= len(pullBackoff) {
+			return err
+		}
+		wait := pullBackoff[attempt]
+		r.log.Warn("pull refused for now, trying again", "image", ref, "in", wait, "err", err)
+		if note != nil {
+			note(fmt.Sprintf("The registry refused the pull for now (%v); trying again in %s", err, wait))
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
+	}
+}
+
+// transientPullError says a failed pull may work on another try: the registry limited the rate,
+// failed on its side, or the connection broke. Not for a missing image or tag, or a refused login.
+func transientPullError(err error) bool {
+	msg := strings.ToLower(err.Error())
+	for _, s := range []string{"toomanyrequests", "too many requests", "rate limit", "retry-after", " 429",
+		" 500 ", " 502", " 503", " 504", "bad gateway", "service unavailable", "gateway timeout",
+		"tls handshake timeout", "i/o timeout", "connection reset", "connection refused", "unexpected eof",
+		"server misbehaving", "temporary failure in name resolution"} {
+		if strings.Contains(msg, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // pullError explains a failed pull. A registry without a build for this node's processor answers

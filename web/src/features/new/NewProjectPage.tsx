@@ -35,7 +35,7 @@ import { repoLabel, repoProvider, repoSource } from '@/lib/github'
 import { GitProviderMark } from '@/components/GitProviderMark'
 import type { CreateServiceInput, Stack } from '@/lib/types'
 import { ImportRailwayDialog } from '../projects/ImportRailwayDialog'
-import { MarkField } from './MarkField'
+import { MarkBackdrop } from '@/components/MarkField'
 import { StackMark } from '@/components/StackMark'
 
 type View = 'root' | 'repo' | 'database' | 'template' | 'image'
@@ -120,9 +120,7 @@ export function NewProjectPage() {
 
   return (
     <div className="relative h-full overflow-hidden">
-      {/* A faint light where the mark rises, under its dots. */}
-      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[70%] bg-[radial-gradient(60%_70%_at_50%_100%,color-mix(in_srgb,var(--fg)_6%,transparent),transparent)]" />
-      <MarkField className="absolute inset-0 size-full" />
+      <MarkBackdrop />
       <div className="relative flex h-full items-start justify-center px-6 pt-[18vh]">
         <div className="w-full max-w-[460px] overflow-hidden rounded-panel bg-material shadow-[0_0_0_1px_var(--border-strong),0_24px_64px_-20px_rgb(0_0_0/0.5)] backdrop-blur-2xl backdrop-saturate-150 animate-scale-in">
           <h1 className="sr-only">New project</h1>

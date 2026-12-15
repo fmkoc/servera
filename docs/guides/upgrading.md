@@ -7,9 +7,11 @@ directly to the newest one ([ADR 0021](../adr/0021-upgrade-compatibility.md)).
 
 ## Is there a new version?
 
-**Settings → Updates** shows the installed version, the newest release with its notes, the
-**Upgrade** button and the command that does the same; the Settings tab shows a dot when a newer
-release exists. An installation on a final release is offered final releases; one on a release
+**Settings → Updates** opens with where the installation stands: up to date (and when it was
+last checked, with **Check Now**), a newer release available (with **Upgrade**), an upgrade running,
+or the last one failed (with **Try Again**). Below are the release's notes, every server with its
+agent's version, how the last upgrade went (with its log), and the command that does the same from a
+terminal. The Settings tab shows a dot when a newer release exists. An installation on a final release is offered final releases; one on a release
 candidate is offered the next candidate too. The control plane asks GitHub every 6 hours (a plain request that reveals only that an installation of your version
 exists). Turn it off with `SERVERA_UPDATE_CHECK=off` in `/opt/servera/.env`.
 
@@ -22,7 +24,7 @@ sudo /opt/servera/upgrade.sh --check
 ## Upgrade from the dashboard
 
 **Settings → Updates → Upgrade** ([ADR 0022](../adr/0022-one-click-upgrades.md)): confirm with your
-password, and Servera upgrades itself the way the command below does, backup and automatic
+password (and a current code, with two-step sign-in on), and Servera upgrades itself the way the command below does, backup and automatic
 rollback included.
 
 - The button starts the **upgrader** on the control plane's server: a one-off container of the new
@@ -36,7 +38,8 @@ rollback included.
   and the log. You can close the page meanwhile; the result is kept in
   `/var/lib/servera/upgrade/status.json`, the log beside it.
 - A deploy running at the time is restarted: the page says so first.
-- Then, with several servers, **Upgrade Servers** upgrades each other server's agent the same way,
+- Then, with several servers, **Upgrade Servers** (in the Servers section, beside the agents that
+  are behind) upgrades each other server's agent the same way,
   one at a time, stopping at the first that does not come back.
 
 The button needs a release that publishes `images.txt` (from v0.1.0-rc.5 on) and an agent that can

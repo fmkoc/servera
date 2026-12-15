@@ -59,8 +59,10 @@ When the domain's DNS is on Cloudflare, Servera can create the record itself
 
 1. **Connect once:** Settings → Cloudflare. In Cloudflare, My Profile → API Tokens → Create Token →
    Create Custom Token, with the permissions **Zone → Zone → Read** and **Zone → DNS → Edit**, and
-   Zone Resources limited to the domains you serve from Servera. Paste it; Servera lists the domains
-   it can edit. The token is stored encrypted and never shown again.
+   Zone Resources limited to the domains you serve from Servera. Paste it; the token is stored
+   encrypted and never shown again. Settings → Cloudflare then lists each domain the token can edit
+   with the custom domains of your services in it: which service answers on each, whether its DNS
+   is live, set up by Servera, or still points elsewhere. A row opens its service.
 2. **Per domain:** its Set Up panel says the domain is on Cloudflare. **Set Up with Cloudflare** shows
    the change record by record (what is there now, with its proxy state, and what it becomes);
    **Apply Change** makes it. Records of other types on the same name (TXT, MX, CAA…) are left alone.

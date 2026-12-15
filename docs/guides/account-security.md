@@ -3,6 +3,10 @@
 Settings → **Account** ([ADR 0034](../adr/0034-account-security.md)). The dashboard controls every
 server, database and secret of the installation, so its sign-in is worth a second step.
 
+**Profile** at the top changes your name, which the people in your workspaces see on members and
+invitations (`PATCH /api/v1/me` from a dashboard session; an API token cannot change it). You sign in
+with your email address.
+
 ## Two-step sign-in
 
 After the password, a six-digit code from an authenticator app on your phone (1Password, Google
@@ -38,7 +42,7 @@ browser.
 
 ## Where you are signed in
 
-Every browser signed in as you, with its address and when it was last active. **Sign Out** ends one,
+**Sessions**: every browser signed in as you, with its address and when it was last active. **Sign Out** ends one,
 **Sign Out Everywhere Else** all but this one. CLI sign-ins are API tokens, listed under API Tokens.
 
 ## Locked out

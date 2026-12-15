@@ -9,11 +9,13 @@ export const keys = {
   setup: ['setup'] as const,
   me: ['me'] as const,
   version: ['system', 'version'] as const,
+  upgrade: ['system', 'upgrade'] as const,
   cloudflare: ['settings', 'cloudflare'] as const,
   checklist: ['setup', 'checklist'] as const,
   templates: ['templates'] as const,
   nodes: ['nodes'] as const,
   nodeMetrics: (id: UUID, since: string) => ['node', id, 'metrics', since] as const,
+  nodeContents: (id: UUID) => ['node', id, 'contents'] as const,
   tokens: ['tokens'] as const,
   projects: ['projects'] as const,
   project: (id: UUID) => ['project', id] as const,
@@ -37,6 +39,9 @@ export const keys = {
   backups: (id: UUID, envId: UUID) => ['service', id, envId, 'backups'] as const,
   recovery: (id: UUID, envId: UUID) => ['service', id, envId, 'recovery'] as const,
   backupTarget: ['settings', 'backup-target'] as const,
+  backupOverview: ['settings', 'backup-overview'] as const,
+  controlPlaneBackups: ['settings', 'control-plane-backups'] as const,
+  recoveryKey: ['settings', 'recovery-key'] as const,
   deployment: (id: UUID) => ['deployment', id] as const,
 }
 

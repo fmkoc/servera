@@ -42,7 +42,7 @@ A milestone is done only when all of these hold:
 
 ---
 
-## Current state (2026-12-13): public preview, v0.1.0-rc.14
+## Current state (2026-12-14): public preview, v0.1.0-rc.15
 
 The repository is public under Apache-2.0, release candidates are published with signed images, and
 a staging installation runs on a real server. The work covers most of M1-M11; each milestone below
@@ -319,8 +319,8 @@ second (RPO ≈ 0 with replicas, minutes without) from off-site storage.
   honoured at build time ([guide](guides/config-as-code.md), [ADR 0013](adr/0013-config-as-code.md))
 - ✅ `service files` / `volume files` browse and download
 - ⏳ Webhooks ✅ (see M7), API SDK (its OpenAPI document grows one route group at a time,
-  [ADR 0046](adr/0046-openapi-from-declared-routes.md); it covers services, deployments, databases,
-  workspace management and project moves. Each installation serves it at `/api/v1/openapi.json`)
+  [ADR 0046](adr/0046-openapi-from-declared-routes.md); it covers workspaces, project management,
+  services, deployments and databases, and each installation serves it at `/api/v1/openapi.json`)
 - Remaining Railway CLI/MCP gaps are tracked in the [parity matrix](research/railway-cli-mcp-parity.md)
 
 **Exit:** an AI agent can create, deploy and debug a project end to end with the MCP server.

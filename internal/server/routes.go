@@ -19,18 +19,18 @@ import (
 // keeps the document in step; TestRoutesDescribed fails on a route under /api/v1 that is neither
 // declared nor on its allowlist.
 
-// access is who may call a declared route. A handler that loads a project or workspace takes
-// the minimum role from routeAccess(r).
+// access is who may call a declared route. The handler checks project and workspace roles after
+// loading the resource. It takes the required role from routeAccess(r).
 type access string
 
 const (
 	accessPublic        access = "public"
 	accessSignedIn      access = "signed-in"
 	accessInstanceAdmin access = "instance-admin"
+	accessOwner         access = "owner"
 	accessViewer        access = "viewer"
 	accessMember        access = "member"
 	accessAdmin         access = "admin"
-	accessOwner         access = "owner"
 )
 
 type route struct {
@@ -59,7 +59,7 @@ func (rt route) status() int {
 	return rt.Status
 }
 
-var declaredRoutes = slices.Concat(serviceRoutes, workspaceRoutes)
+var declaredRoutes = slices.Concat(serviceRoutes, projectRoutes, projectToolRoutes, observabilityRoutes, workspaceRoutes)
 
 var serviceRoutes = []route{
 	{Method: http.MethodGet, Path: "/openapi.json", Access: accessPublic,
@@ -281,6 +281,10 @@ func (s *Server) getOpenAPI(w http.ResponseWriter, _ *http.Request) {
 type (
 	projectParams struct {
 		ProjectID uuid.UUID `path:"projectID" json:"-"`
+	}
+	projectEnvParams struct {
+		projectParams
+		Environment uuid.UUID `query:"environment" required:"true" json:"-"`
 	}
 	serviceParams struct {
 		ServiceID uuid.UUID `path:"serviceID" json:"-"`

@@ -1,322 +1,261 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRing, Plus, Send, Trash2, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
-import { Badge } from '@/components/ui/Badge'
+import { Ellipsis, Mail, Pause, Play, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
-import { DoneButton, DrawnCheck } from '@/components/ui/DoneButton'
-import { CopyField } from '@/components/ui/CopyField'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { DoneButton } from '@/components/ui/DoneButton'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
-import { Field, Input, Select, Switch } from '@/components/ui/Input'
+import { InfoTip } from '@/components/ui/InfoTip'
+import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { absoluteTime, relativeTime } from '@/lib/format'
 import { useFlash, useFresh, withViewTransition } from '@/lib/motion'
-import { relativeTime } from '@/lib/format'
-import type { NotificationSettings } from '@/lib/types'
+import type { NotificationChannel, NotificationSettings } from '@/lib/types'
+import { ChannelDialog } from './notifications/ChannelDialog'
+import { ChannelMark } from './notifications/ChannelMark'
+import { SmtpDialog } from './notifications/SmtpDialog'
 
-const KINDS = [
-  { value: 'slack', label: 'Slack', hint: 'Incoming webhook URL (hooks.slack.com/services/…)' },
-  { value: 'discord', label: 'Discord', hint: 'Channel webhook URL (discord.com/api/webhooks/…)' },
-  { value: 'telegram', label: 'Telegram', hint: 'Bot token from @BotFather and the chat ID to post to' },
-  { value: 'email', label: 'Email', hint: 'Needs SMTP below' },
-  { value: 'webhook', label: 'Webhook', hint: 'Signed JSON POST to any URL' },
-] as const
+const key = ['settings', 'notifications']
 
-const PLATFORM_LABELS: Record<string, string> = {
-  'node.offline': 'Node offline',
-  'node.online': 'Node back online',
-  'node.disk_low': 'Disk low',
-  'node.disk_ok': 'Disk OK again',
-  'node.memory_high': 'Memory high',
-  'node.memory_ok': 'Memory OK again',
-  'node.raid_degraded': 'RAID degraded',
-  'node.raid_ok': 'RAID healthy again',
-  'node.disk_failing': 'Disk failing',
-  'node.disk_healthy': 'Disk healthy again',
-  'platform.backup_failed': 'Servera backup failed',
-}
-
-/** Installation-wide notification channels, SMTP and active platform alerts (owners). */
+/**
+ * Settings → Notifications (owners): whether anyone hears about problems, the problems open now, the
+ * channels alerts go to, and the email server that email channels and invitations use.
+ */
 export function NotificationsSection() {
   const qc = useQueryClient()
-  const key = ['settings', 'notifications']
   const data = useQuery({ queryKey: key, queryFn: api.notifications, refetchInterval: 60_000 })
   const refresh = () => void qc.invalidateQueries({ queryKey: key })
-  const [kind, setKind] = useState<string>('slack')
-  const [name, setName] = useState('')
-  const [url, setUrl] = useState('')
-  const [botToken, setBotToken] = useState('')
-  const [chatId, setChatId] = useState('')
-  const [email, setEmail] = useState('')
-  const [scope, setScope] = useState<'all' | 'platform'>('all')
-  const [secret, setSecret] = useState<string | null>(null)
-
-  const create = useMutation({
-    mutationFn: () =>
-      api.createNotificationChannel({
-        kind,
-        name: name.trim(),
-        url,
-        botToken,
-        chatId,
-        email,
-        events: scope === 'platform' ? (data.data?.platformEvents ?? []) : [],
-      }),
-    onSuccess: (r) => {
-      setSecret(r.secret ?? null)
-      setName('')
-      setUrl('')
-      setBotToken('')
-      setChatId('')
-      setEmail('')
-      markFresh(r.channel.id)
-      refresh()
-    },
-  })
-  const toggle = useMutation({ mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.updateNotificationChannel(id, { enabled }), onSuccess: refresh })
+  const [adding, setAdding] = useState(false)
+  const [smtpOpen, setSmtpOpen] = useState(false)
+  const [deleting, setDeleting] = useState<NotificationChannel | null>(null)
+  const [fresh, markFresh] = useFresh(2400)
   const del = useMutation({
     mutationFn: api.deleteNotificationChannel,
     // The row leaves in place (a view transition) before the list is fetched again.
     onSuccess: (_r, id) => {
-      withViewTransition(() =>
-        qc.setQueryData<NotificationSettings>(key, (d) => (d ? { ...d, channels: d.channels.filter((c) => c.id !== id) } : d)),
-      )
+      setDeleting(null)
+      withViewTransition(() => qc.setQueryData<NotificationSettings>(key, (d) => (d ? { ...d, channels: d.channels.filter((c) => c.id !== id) } : d)))
       refresh()
     },
   })
-  const [tested, setTested] = useState<{ id: string; text: string; ok: boolean } | null>(null)
-  const test = useMutation({
-    mutationFn: api.testNotificationChannel,
-    onSuccess: (r, id) => {
-      // The result shows on the channel's own row, for a few seconds.
-      setTested({ id, ok: !r.error, text: r.error ? `Failed: ${r.error}` : `Delivered in ${r.durationMs} ms` })
-      setTimeout(() => setTested((t) => (t?.id === id ? null : t)), 4000)
-      refresh()
-    },
-  })
-  const [fresh, markFresh] = useFresh()
-
 
   if (data.isPending) return <SkeletonRows rows={3} />
-  if (data.isError) return <ErrorState message={errorMessage(data.error)} />
+  if (data.isError) return <ErrorState message={errorMessage(data.error)} onRetry={() => void data.refetch()} />
   const d = data.data
-  const kindInfo = KINDS.find((k) => k.value === kind)!
 
   return (
-    <section aria-labelledby="settings-notifications-title" className="flex flex-col gap-4">
-      <div>
-        <h2 id="settings-notifications-title" className="text-subtitle font-semibold tracking-tight">
-          Notifications
-        </h2>
-        <p className="mt-1 text-body text-fg-muted">
-          Where Servera reports problems: nodes going offline, disks filling up, memory pressure, failed backups of Servera
-          itself, and (unless limited to platform alerts) every project&apos;s deploy, crash, backup and monitor events.
-        </p>
-      </div>
+    <div className="flex flex-col gap-10">
+      <Status d={d} onAdd={() => setAdding(true)} />
 
       {d.activeAlerts.length > 0 && (
-        <ul className="flex flex-col gap-1.5 rounded-lg bg-danger-soft p-3 text-body">
-          {d.activeAlerts.map((a) => (
-            <li key={a.key} className="flex items-start gap-2">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
-              <span className="min-w-0 flex-1">{a.message}</span>
-              <span className="shrink-0 text-xs text-fg-subtle">{relativeTime(a.since)}</span>
-            </li>
-          ))}
-        </ul>
+        <Section title="Happening now" info="Problems Servera sees right now. Channels were told when each began, and are told again when it clears.">
+          <ul className="-mx-3 flex flex-col">
+            {d.activeAlerts.map((a) => (
+              <li key={a.key} className="flex items-center gap-3 rounded-control px-3 py-2 text-body">
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-danger" />
+                <span className="min-w-0 flex-1">{a.message}</span>
+                <time dateTime={a.since} title={absoluteTime(a.since)} className="shrink-0 text-caption text-fg-muted">
+                  since {relativeTime(a.since)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
 
       {d.channels.length > 0 && (
-        <ul className="divide-y divide-border overflow-hidden rounded-panel bg-surface-2/50 shadow-[inset_0_0_0_1px_var(--border)]">
-          {d.channels.map((c) => (
-            <li
-              key={c.id}
-              style={{ viewTransitionName: `channel-${c.id}` }}
-              className={cn('flex items-center gap-3 px-4 py-3 text-body', fresh === c.id && 'animate-row-fresh')}
-            >
-              <BellRing className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium">{c.name}</span>
-                  <Badge>{c.kind}</Badge>
-                  <span className="truncate text-xs text-fg-subtle">{c.target}</span>
-                </div>
-                <div className="text-xs text-fg-subtle">
-                  {c.events.length === d.events.length
-                    ? 'All events'
-                    : c.events.every((e) => e in PLATFORM_LABELS)
-                      ? 'Platform alerts'
-                      : `${c.events.length} events`}
-                  {tested?.id === c.id ? (
-                    <span key={tested.text} className={cn('inline-flex items-center gap-1 animate-label-in', tested.ok ? 'text-success' : 'text-danger')}>
-                      {' · '}
-                      {tested.ok && <DrawnCheck className="size-3" />}
-                      {tested.text}
-                    </span>
-                  ) : c.lastDeliveryAt && (
-                    <>
-                      {' · last '}
-                      <span className={c.lastError ? 'text-danger' : 'text-success'}>{c.lastError ? `failed: ${c.lastError}` : 'ok'}</span>{' '}
-                      {relativeTime(c.lastDeliveryAt)}
-                    </>
-                  )}
-                </div>
-              </div>
-              <Switch checked={c.enabled} onChange={(v) => toggle.mutate({ id: c.id, enabled: v })} label="Enabled" />
-              <IconButton size="sm" label="Send a test notification" disabled={test.isPending && test.variables === c.id} onClick={() => test.mutate(c.id)}>
-                <Send className={cn('size-3.5', test.isPending && test.variables === c.id && 'animate-pulse')} />
-              </IconButton>
-              <IconButton size="sm" label="Delete channel" onClick={() => del.mutate(c.id)}>
-                <Trash2 className="size-3.5" />
-              </IconButton>
-            </li>
-          ))}
-        </ul>
+        <Section
+          title="Channels"
+          info="Everything: server alerts and every project's deploys, crashes, backups and monitors. Server alerts only: servers offline, disks, memory, RAID and Servera's own backups."
+        >
+          <ul className="-mx-3 flex flex-col">
+            {d.channels.map((c) => (
+              <ChannelRow key={c.id} c={c} d={d} fresh={fresh === c.id} onChanged={refresh} onDelete={() => setDeleting(c)} />
+            ))}
+          </ul>
+        </Section>
       )}
 
-      {secret && (
-        <div className="flex flex-col gap-2.5 rounded-card bg-surface-2/60 p-4 shadow-[inset_0_0_0_1px_var(--border)]" role="status">
-          <p className="text-body font-semibold">Signing secret, shown only now</p>
-          <CopyField value={secret} label="Copy secret" />
-        </div>
-      )}
-
-      <form
-        className="flex flex-col gap-4 rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)]"
-        onSubmit={(e) => {
-          e.preventDefault()
-          create.mutate()
-        }}
-      >
-        <h3 className="text-lead font-semibold">Add a channel</h3>
-        <div className="inline-flex w-fit rounded-control bg-surface p-1 shadow-[inset_0_0_0_1px_var(--border)]" role="radiogroup" aria-label="Channel type">
-          {KINDS.map((k) => (
-            <button
-              key={k.value}
-              type="button"
-              role="radio"
-              aria-checked={kind === k.value}
-              onClick={() => setKind(k.value)}
-              className={cn(
-                'h-8 rounded-control px-3.5 text-body font-medium transition-colors',
-                kind === k.value ? 'bg-surface-3 text-fg' : 'text-fg-muted hover:text-fg',
-              )}
-            >
-              {k.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Name" htmlFor="ch-name">
-            <Input id="ch-name" placeholder={`${kindInfo.label} alerts`} value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <Field label="Send" htmlFor="ch-scope">
-            <Select id="ch-scope" value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'platform')}>
-              <option value="all">Platform alerts and project events</option>
-              <option value="platform">Platform alerts only</option>
-            </Select>
-          </Field>
-        </div>
-        {(kind === 'slack' || kind === 'discord' || kind === 'webhook') && (
-          <Field label="URL" htmlFor="ch-url" hint={kindInfo.hint}>
-            <Input id="ch-url" type="url" required spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} />
-          </Field>
-        )}
-        {kind === 'telegram' && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Bot token" htmlFor="ch-bot" hint="From @BotFather">
-              <Input id="ch-bot" required spellCheck={false} placeholder="123456:ABC…" value={botToken} onChange={(e) => setBotToken(e.target.value)} />
-            </Field>
-            <Field label="Chat ID" htmlFor="ch-chat" hint="Your user ID, a group ID (negative) or @channelname">
-              <Input id="ch-chat" required value={chatId} onChange={(e) => setChatId(e.target.value)} />
-            </Field>
-          </div>
-        )}
-        {kind === 'email' && (
-          <Field label="Email address" htmlFor="ch-email" hint={d.smtp.configured ? undefined : 'Set up the email server below first'}>
-            <Input id="ch-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-        )}
-        {create.error && <ErrorState message={errorMessage(create.error)} />}
-        <div className="flex justify-end border-t border-border pt-4">
-          <Button type="submit" variant="primary" icon={<Plus className="size-3.5" />} loading={create.isPending}>
-            Add Channel
+      <Section title="Email server" info="Sends what email channels get, and invitations to new members.">
+        <div className="-mx-3 flex items-center gap-3.5 rounded-control px-3 py-2">
+          <Mail className="size-5 shrink-0 text-fg-muted" aria-hidden />
+          {d.smtp.configured ? (
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-body">
+                {d.smtp.host}:{d.smtp.port}
+              </p>
+              <p className="truncate text-caption text-fg-muted">From {d.smtp.from}</p>
+            </div>
+          ) : (
+            <p className="min-w-0 flex-1 text-body text-fg-muted">Not set up: email channels and emailed invitations need it.</p>
+          )}
+          <Button size="sm" onClick={() => setSmtpOpen(true)}>
+            {d.smtp.configured ? 'Change' : 'Set Up'}
           </Button>
         </div>
-      </form>
+      </Section>
 
-      <SmtpForm key={JSON.stringify(d.smtp)} smtp={d.smtp} onSaved={refresh} />
+      <ChannelDialog
+        open={adding}
+        onOpenChange={setAdding}
+        platformEvents={d.platformEvents}
+        smtpReady={d.smtp.configured}
+        onAdded={(c) => {
+          markFresh(c.id)
+          refresh()
+        }}
+      />
+      <SmtpDialog key={JSON.stringify(d.smtp)} open={smtpOpen} onOpenChange={setSmtpOpen} smtp={d.smtp} onSaved={refresh} />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={`Delete ${deleting?.name ?? 'channel'}?`}
+        description="Servera stops sending alerts there. To stop only for a while, pause it instead."
+        confirmLabel="Delete Channel"
+        loading={del.isPending}
+        onConfirm={() => deleting && del.mutate(deleting.id)}
+      />
+    </div>
+  )
+}
+
+function Section({ title, info, children }: { title: string; info: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <header className="flex min-h-8 items-center gap-1.5">
+        <h3 className="text-subtitle font-semibold">{title}</h3>
+        <InfoTip>{info}</InfoTip>
+      </header>
+      {children}
     </section>
   )
 }
 
-/** The email server, filled in with what is stored (the password stays write-only). */
-function SmtpForm({ smtp, onSaved }: { smtp: NotificationSettings['smtp']; onSaved: () => void }) {
-  const [form, setForm] = useState({
-    host: smtp.host ?? '',
-    port: String(smtp.port ?? 587),
-    username: smtp.username ?? '',
-    password: '',
-    from: smtp.from ?? '',
-    tls: smtp.tls ?? 'starttls',
-  })
-  const [saved, flash] = useFlash()
-  const save = useMutation({
-    mutationFn: () => api.putSMTP({ ...form, port: Number(form.port) }),
-    onSuccess: () => {
-      flash()
-      onSaved()
-    },
-  })
-  const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }))
+/** One line on whether anyone hears about problems, and the way to add somewhere they are sent. */
+function Status({ d, onAdd }: { d: NotificationSettings; onAdd: () => void }) {
+  const on = d.channels.filter((c) => c.enabled)
+  const failing = on.filter((c) => c.lastError)
+  const last = on.map((c) => c.lastDeliveryAt).filter((t): t is string => !!t).sort().at(-1)
+  const [tone, line, detail] =
+    d.channels.length === 0
+      ? ['neutral', 'No one is told about problems', 'Add a channel and Servera reports servers going offline, disks filling up and failed deploys there.']
+      : on.length === 0
+        ? ['warning', 'Every channel is paused', 'Problems are not reported anywhere until one is resumed.']
+        : failing.length > 0
+          ? [
+              'warning',
+              failing.length === 1 ? `${failing[0].name} could not be reached` : `${failing.length} channels could not be reached`,
+              failing.length === 1 ? failing[0].lastError : 'Send a test from each to see why.',
+            ]
+          : [
+              'success',
+              `Problems are reported to ${on.length === 1 ? on[0].name : `${on.length} channels`}`,
+              last ? `Last sent ${relativeTime(last)}.` : 'Nothing has been sent yet; send a test to check.',
+            ]
   return (
-    <form
-      className="flex flex-col gap-4 rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)]"
-      onSubmit={(e) => {
-        e.preventDefault()
-        save.mutate()
-      }}
+    <div className="flex items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2.5 text-title font-semibold tracking-[-0.01em]">
+          <span
+            aria-hidden
+            className={cn('size-2.5 shrink-0 rounded-full', tone === 'success' ? 'bg-success' : tone === 'warning' ? 'bg-warning' : 'bg-fg-subtle')}
+          />
+          {line}
+        </p>
+        <p className="mt-1.5 truncate pl-5 text-body text-fg-muted">{detail}</p>
+      </div>
+      <Button variant="primary" className="shrink-0" onClick={onAdd}>
+        Add Channel
+      </Button>
+    </div>
+  )
+}
+
+/** A channel: where it points, what it gets, how its last message went; test, pause, change, delete. */
+function ChannelRow({
+  c,
+  d,
+  fresh,
+  onChanged,
+  onDelete,
+}: {
+  c: NotificationChannel
+  d: NotificationSettings
+  fresh: boolean
+  onChanged: () => void
+  onDelete: () => void
+}) {
+  const everything = c.events.length >= d.events.length
+  const update = useMutation({
+    mutationFn: (input: Record<string, unknown>) => api.updateNotificationChannel(c.id, input),
+    meta: { silent: true },
+    onSuccess: onChanged,
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const [sent, flashSent] = useFlash(2400)
+  const test = useMutation({
+    mutationFn: () => api.testNotificationChannel(c.id),
+    meta: { silent: true },
+    onSuccess: (r) => {
+      if (r.error) toast.error(`${c.name}: ${r.error}`)
+      else flashSent()
+      onChanged()
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+
+  const [label, tone, title] = !c.enabled
+    ? ['Paused', 'bg-fg-subtle', undefined]
+    : !c.lastDeliveryAt
+      ? ['Nothing sent yet', 'bg-fg-subtle', undefined]
+      : c.lastError
+        ? [`Failed ${relativeTime(c.lastDeliveryAt)}`, 'bg-danger', c.lastError]
+        : [`Delivered ${relativeTime(c.lastDeliveryAt)}`, 'bg-success', absoluteTime(c.lastDeliveryAt)]
+
+  return (
+    <li
+      style={{ viewTransitionName: `channel-${c.id}` }}
+      className={cn('group flex items-center gap-3.5 rounded-control px-3 py-2 transition-colors hover:bg-surface-2', fresh && 'animate-row-fresh')}
     >
-      <div className="flex items-center gap-2.5">
-        <h3 className="text-lead font-semibold">Email server</h3>
-        <span className="flex items-center gap-1.5 text-caption text-fg-muted">
-          <span className={smtp.configured ? 'size-1.5 rounded-full bg-success' : 'size-1.5 rounded-full bg-fg-subtle'} aria-hidden />
-          {smtp.configured ? 'Set up' : 'Not set up'}
-        </span>
+      <ChannelMark kind={c.kind} className={cn('size-5 shrink-0', c.enabled ? 'text-fg' : 'text-fg-subtle')} />
+      <div className={cn('min-w-0 flex-1', !c.enabled && 'opacity-60')}>
+        <p className="truncate text-body font-medium">{c.name}</p>
+        <p className="truncate font-mono text-caption text-fg-muted">{c.target}</p>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_88px_180px] gap-3">
-        <Field label="Host" htmlFor="smtp-host">
-          <Input id="smtp-host" required placeholder="smtp.example.com" value={form.host} onChange={(e) => set({ host: e.target.value })} />
-        </Field>
-        <Field label="Port" htmlFor="smtp-port">
-          <Input id="smtp-port" type="number" required value={form.port} onChange={(e) => set({ port: e.target.value })} />
-        </Field>
-        <Field label="Security" htmlFor="smtp-tls">
-          <Select id="smtp-tls" value={form.tls} onChange={(e) => set({ tls: e.target.value })}>
-            <option value="starttls">STARTTLS</option>
-            <option value="tls">TLS</option>
-            <option value="none">None (local relay)</option>
-          </Select>
-        </Field>
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Username" htmlFor="smtp-user">
-          <Input id="smtp-user" autoComplete="off" value={form.username} onChange={(e) => set({ username: e.target.value })} />
-        </Field>
-        <Field label="Password" htmlFor="smtp-pass" hint={smtp.configured ? 'Empty keeps the stored one' : undefined}>
-          <Input id="smtp-pass" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set({ password: e.target.value })} />
-        </Field>
-        <Field label="From" htmlFor="smtp-from">
-          <Input id="smtp-from" type="email" required placeholder="servera@example.com" value={form.from} onChange={(e) => set({ from: e.target.value })} />
-        </Field>
-      </div>
-      {save.error && <ErrorState message={errorMessage(save.error)} />}
-      <div className="flex justify-end border-t border-border pt-4">
-        <DoneButton type="submit" variant="primary" loading={save.isPending} done={saved} doneLabel="Saved">
-          Save
-        </DoneButton>
-      </div>
-    </form>
+      <span className="w-32 shrink-0 text-caption text-fg-muted">{everything ? 'Everything' : 'Server alerts only'}</span>
+      <span title={title} className="flex w-44 shrink-0 items-center justify-end gap-2 text-caption text-fg-muted">
+        <span className="truncate">{label}</span>
+        <span aria-hidden className={cn('size-2 shrink-0 rounded-full', tone)} />
+      </span>
+      <DoneButton size="sm" variant="ghost" loading={test.isPending} done={sent} doneLabel="Sent" disabled={!c.enabled} onClick={() => test.mutate()}>
+        Test
+      </DoneButton>
+      <MenuRoot>
+        <MenuTrigger asChild>
+          <IconButton size="sm" label={`More for ${c.name}`}>
+            <Ellipsis className="size-4" />
+          </IconButton>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuItem icon={c.enabled ? <Pause /> : <Play />} onSelect={() => update.mutate({ enabled: !c.enabled })}>
+            {c.enabled ? 'Pause' : 'Resume'}
+          </MenuItem>
+          <MenuItem
+            onSelect={() => update.mutate({ events: everything ? d.platformEvents : ['*'] })}
+            hint={everything ? 'Servers, disks, memory, RAID, Servera’s backups' : 'Also every project’s deploys, crashes, backups'}
+          >
+            {everything ? 'Send Server Alerts Only' : 'Send Everything'}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem danger icon={<Trash2 />} onSelect={onDelete}>
+            Delete
+          </MenuItem>
+        </MenuContent>
+      </MenuRoot>
+    </li>
   )
 }

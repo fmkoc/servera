@@ -173,8 +173,19 @@ protect() {
   fi
   [ "$(tk "$PG" '["automatic"]')" = True ] || api POST "/services/$PG/standby/takeover?environment=$ENV" '{"automatic":true}' >/dev/null
   wait_mode "$PG" sync 900
+  # The data a takeover kept from the lost server (<name>-previous-<date>): the high-availability
+  # guide has the operator remove it once they need nothing from it, and so does the test, or a
+  # takeover every few minutes fills the disk. The lost server's old database container may still
+  # hold it for a while after the server is back, so this tries for two minutes, and says so if
+  # it could not.
   standby "$PG" | json '"\n".join(p["node"]+" "+p["docker"] for p in d["previous"])' | while read -r node vol; do
-    [ -n "$vol" ] && on "$node" "docker volume rm $vol" >/dev/null 2>&1 || true
+    [ -n "$vol" ] || continue
+    local gone=""
+    for _ in $(seq 1 24); do
+      if on "$node" "docker volume rm $vol || ! docker volume inspect $vol" >/dev/null 2>&1; then gone=1; break; fi
+      sleep 5
+    done
+    [ -n "$gone" ] || log "could not remove the previous data $vol on $node yet; it is tried again next round"
   done
 }
 

@@ -1,199 +1,293 @@
-import { ChevronRight, KeyRound, Plus, Trash2 } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { KeyRound, SquareTerminal, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
+import { Choice } from '@/components/ui/Choice'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyField } from '@/components/ui/CopyField'
-import { DrawnCheck } from '@/components/ui/DoneButton'
+import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
 import { Field, Input, Select } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { errorMessage } from '@/lib/api'
-import { relativeTime } from '@/lib/format'
-import { useCreateToken, useProjects, useRevokeToken, useTokens } from '@/lib/queries'
-import { ProjectAccess } from './ProjectAccess'
+import { api, errorMessage } from '@/lib/api'
+import { cn } from '@/lib/cn'
+import { absoluteTime, relativeTime } from '@/lib/format'
+import { keys, useCreateToken, useProjects, useRevokeToken, useTokens } from '@/lib/queries'
 import type { APIToken } from '@/lib/types'
+import { Dot, Section, type Tone } from './Pane'
+import { ProjectAccess } from './ProjectAccess'
 
-/** The signed-in user's API tokens: create (optionally scoped) and revoke. */
+const ACCESS = [
+  { role: '', label: 'Same as yours', hint: 'Whatever your role allows in each project' },
+  { role: 'admin', label: 'Full', hint: 'Deploys, changes settings, invites; never more than your role' },
+  { role: 'member', label: 'Deploy', hint: 'Deploys, and changes services, variables and domains' },
+  { role: 'viewer', label: 'Read only', hint: 'Sees projects, logs and metrics; changes nothing' },
+] as const
+const accessLabel = (role: string | null) => ACCESS.find((a) => a.role === (role ?? ''))?.label ?? role ?? ''
+
+// `servera login` makes an unrestricted token per sign-in, named "CLI on <host>": they are sign-ins,
+// not tokens someone made on purpose, so they are listed by machine.
+const loginHost = (t: APIToken) => (/^CLI on /.test(t.name) && !t.role && !t.projects ? t.name.slice(7) : null)
+
+/** The signed-in user's API tokens: the ones made on purpose, then the CLI sign-ins by machine. */
 export function ApiTokensSection() {
   const tokens = useTokens()
   const projects = useProjects()
-  const [adding, setAdding] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [toRevoke, setToRevoke] = useState<APIToken | null>(null)
+  const [hostToRevoke, setHostToRevoke] = useState<{ host: string; ids: string[] } | null>(null)
+  // When the list was read: how near each expiry is, measured once rather than on every render.
+  const [now] = useState(() => Date.now())
+  const revoke = useRevokeToken()
+  const qc = useQueryClient()
+  const revokeHost = useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) await api.deleteToken(id)
+    },
+    onSuccess: (_r, ids) => {
+      setHostToRevoke(null)
+      toast.success(`${ids.length} ${ids.length === 1 ? 'sign-in' : 'sign-ins'} revoked`)
+      void qc.invalidateQueries({ queryKey: keys.tokens })
+    },
+    onError: (e) => {
+      toast.error(errorMessage(e))
+      void qc.invalidateQueries({ queryKey: keys.tokens })
+    },
+  })
+  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? 'a deleted project'
+
+  if (tokens.isPending) return <SkeletonRows rows={3} />
+  if (tokens.isError) return <ErrorState message={errorMessage(tokens.error)} onRetry={() => void tokens.refetch()} />
+  // Live tokens first, the busiest at the top; expired ones last, where they wait to be revoked.
+  const expired = (t: APIToken) => !!t.expiresAt && new Date(t.expiresAt).getTime() <= now
+  const made = tokens.data
+    .filter((t) => !loginHost(t))
+    .sort((a, b) => Number(expired(a)) - Number(expired(b)) || (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? ''))
+  const hosts = new Map<string, APIToken[]>()
+  for (const t of tokens.data) {
+    const h = loginHost(t)
+    if (h) hosts.set(h, [...(hosts.get(h) ?? []), t])
+  }
+  const lastUse = (ts: APIToken[]) =>
+    ts
+      .map((t) => t.lastUsedAt)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1)
+
+  return (
+    <div className="flex flex-col gap-10">
+      <Section
+        title="Tokens"
+        count={made.length}
+        info={
+          <>
+            For CI, scripts and AI agents, as <code className="font-mono">SERVERA_TOKEN</code>. A token acts as you: give it only the projects
+            and the access it needs, and a date to expire.
+          </>
+        }
+        action={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Create Token
+          </Button>
+        }
+      >
+        {made.length === 0 ? (
+          <p className="text-body text-fg-muted">No tokens yet.</p>
+        ) : (
+          <div>
+            <div className="-mx-3 flex items-center gap-4 px-3 pb-1 text-caption text-fg-subtle">
+              <span className="flex-1 pl-8">Name and reach</span>
+              <span className="w-28">Access</span>
+              <span className="w-40 text-right">Last used</span>
+              <span className="w-8" />
+            </div>
+            <ul className="-mx-3 flex flex-col">
+              {made.map((t) => (
+                <TokenRow key={t.id} t={t} now={now} projectName={projectName} onRevoke={() => setToRevoke(t)} />
+              ))}
+            </ul>
+          </div>
+        )}
+      </Section>
+
+      {hosts.size > 0 && (
+        <Section
+          title="Command-line sign-ins"
+          count={hosts.size}
+          info={
+            <>
+              Each <code className="font-mono">servera login</code> signs a machine in with a token of its own, with your access to every project.
+              Revoke a machine's when you no longer use the CLI there.
+            </>
+          }
+        >
+          <ul className="-mx-3 flex flex-col">
+            {[...hosts.entries()].map(([host, ts]) => {
+              const last = lastUse(ts)
+              return (
+                <li key={host} className="group flex items-center gap-4 rounded-control px-3 py-2.5 transition-colors hover:bg-surface-2">
+                  <SquareTerminal className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body font-medium">{host}</span>
+                    <span className="block truncate text-caption text-fg-muted">
+                      {ts.length} {ts.length === 1 ? 'sign-in' : 'sign-ins'} · first {relativeTime(ts.map((t) => t.createdAt).sort()[0])}
+                    </span>
+                  </span>
+                  <span className="w-40 text-right text-caption text-fg-muted">{last ? `Used ${relativeTime(last)}` : 'Never used'}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setHostToRevoke({ host, ids: ts.map((t) => t.id) })}>
+                    Revoke All
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </Section>
+      )}
+
+      <CreateTokenDialog open={creating} onOpenChange={setCreating} />
+      <ConfirmDialog
+        open={toRevoke !== null}
+        onOpenChange={(o) => !o && setToRevoke(null)}
+        title={`Revoke ${toRevoke?.name}?`}
+        description="Anything using it (CI, a script, an AI agent) stops working at once."
+        confirmLabel="Revoke Token"
+        danger
+        loading={revoke.isPending}
+        onConfirm={() => toRevoke && revoke.mutate(toRevoke.id, { onSuccess: () => setToRevoke(null) })}
+      />
+      <ConfirmDialog
+        open={hostToRevoke !== null}
+        onOpenChange={(o) => !o && setHostToRevoke(null)}
+        title={`Sign the CLI out on ${hostToRevoke?.host}?`}
+        description={`Its ${hostToRevoke?.ids.length} ${hostToRevoke?.ids.length === 1 ? 'token stops' : 'tokens stop'} working; servera login signs it in again.`}
+        confirmLabel="Revoke All"
+        danger
+        loading={revokeHost.isPending}
+        onConfirm={() => hostToRevoke && revokeHost.mutate(hostToRevoke.ids)}
+      />
+    </div>
+  )
+}
+
+function TokenRow({ t, now, projectName, onRevoke }: { t: APIToken; now: number; projectName: (id: string) => string; onRevoke: () => void }) {
+  const left = t.expiresAt ? new Date(t.expiresAt).getTime() - now : null
+  const [state, tone]: [string, Tone] =
+    left != null && left <= 0
+      ? ['Expired', 'danger']
+      : left != null && left < 7 * 86400_000
+        ? [`Expires ${relativeTime(t.expiresAt!)}`, 'warning']
+        : [t.lastUsedAt ? `Used ${relativeTime(t.lastUsedAt)}` : 'Never used', t.lastUsedAt ? 'success' : 'neutral']
+  return (
+    <li
+      style={{ viewTransitionName: `token-${t.id}` }}
+      className={cn('group flex items-center gap-4 rounded-control px-3 py-2.5 transition-colors hover:bg-surface-2', left != null && left <= 0 && 'opacity-55')}
+    >
+      <KeyRound className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-medium">{t.name}</span>
+        <span className="block truncate text-caption text-fg-muted">
+          <code className="font-mono">{t.prefix}…</code> · {t.projects ? t.projects.map(projectName).join(', ') : 'every project'}
+          {t.expiresAt && left != null && left > 7 * 86400_000 && <span title={absoluteTime(t.expiresAt)}> · expires {relativeTime(t.expiresAt)}</span>}
+        </span>
+      </span>
+      <span className="w-28 shrink-0 text-caption text-fg-muted">{accessLabel(t.role)}</span>
+      <span className="flex w-40 shrink-0 items-center justify-end gap-2 text-caption text-fg-muted">
+        <span className="truncate">{state}</span>
+        <Dot tone={tone} />
+      </span>
+      <span className="flex w-8 shrink-0 justify-end">
+        <IconButton size="sm" label={`Revoke ${t.name}`} onClick={onRevoke} className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
+          <Trash2 className="size-3.5" />
+        </IconButton>
+      </span>
+    </li>
+  )
+}
+
+/** Making a token: its name, access, expiry and projects; then the token, shown once. */
+function CreateTokenDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const projects = useProjects()
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
   const [scope, setScope] = useState<string[]>([])
   const [onlySome, setOnlySome] = useState(false)
-  const [days, setDays] = useState('0')
-  const [created, setCreated] = useState<string | null>(null)
-  const [toRevoke, setToRevoke] = useState<string | null>(null)
-  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id.slice(0, 8)
-  // `servera login` makes an unrestricted token per machine, named "CLI on <host>": many of them
-  // are sign-ins, not tokens someone made on purpose, so they fold away under their own heading.
-  const isLogin = (t: APIToken) => /^CLI on /.test(t.name) && !t.role && !t.projects
-  const made = (tokens.data ?? []).filter((t) => !isLogin(t))
-  const logins = (tokens.data ?? []).filter(isLogin)
-
-  // The form shows a failure itself.
+  const [days, setDays] = useState('90')
+  // The dialog shows a failure itself.
   const create = useCreateToken({ silent: true })
-  const revoke = useRevokeToken()
-  const submit = () =>
-    create.mutate(
-      { name: name.trim(), role, projects: scope, expiresInDays: Number(days) || 0 },
-      {
-        onSuccess: (r) => {
-          setCreated(r.token)
-          setAdding(false)
-          setName('')
-          setRole('')
-          setScope([])
-          setOnlySome(false)
-        },
-      },
-    )
-
+  const close = () => {
+    onOpenChange(false)
+    // Forget the token once the dialog has gone, so it is not shown again.
+    setTimeout(() => {
+      setName('')
+      setRole('')
+      setScope([])
+      setOnlySome(false)
+      setDays('90')
+      create.reset()
+    }, 200)
+  }
+  const token = create.data?.token
   return (
-    <section aria-labelledby="settings-tokens-title" className="flex flex-col gap-4">
-      <div>
-        <h2 id="settings-tokens-title" className="text-subtitle font-semibold tracking-tight">
-          API tokens
-        </h2>
-        <p className="mt-1 text-body text-fg-muted">
-          For CI, scripts and AI agents (<code>SERVERA_TOKEN</code>). A token acts as you; limit it to some projects and a
-          lower role where you can. Tokens created by <code>servera login</code> appear here too.
-        </p>
-      </div>
-      {tokens.isPending ? (
-        <SkeletonRows rows={2} />
-      ) : tokens.isError ? (
-        <ErrorState message={errorMessage(tokens.error)} />
-      ) : (
-        tokens.data.length > 0 && (
-          <div className="flex flex-col gap-3">
-            {made.length > 0 && <TokenList tokens={made} projectName={projectName} onRevoke={setToRevoke} />}
-            {logins.length > 0 && (
-              <details className="group">
-                <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-control px-2 text-body text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-                  <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
-                  {logins.length} {logins.length === 1 ? 'sign-in' : 'sign-ins'} from <code className="font-mono text-caption">servera login</code>
-                </summary>
-                <div className="mt-2">
-                  <TokenList tokens={logins} projectName={projectName} onRevoke={setToRevoke} />
-                </div>
-              </details>
-            )}
-          </div>
-        )
-      )}
-      {created && (
-        <div className="flex flex-col gap-3 rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)] animate-expand" role="status">
-          <div className="flex items-center gap-3">
-            <span className="flex size-8 items-center justify-center rounded-full bg-success text-white animate-pop">
-              <DrawnCheck className="size-4" />
-            </span>
-            <div>
-              <p className="text-lead font-semibold">Token created</p>
-              <p className="text-caption text-fg-muted">Shown only now. Copy it into your CI secrets or agent config.</p>
+    <DialogRoot open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
+      <DialogContent
+        size="lg"
+        title={token ? 'Token created' : 'Create a token'}
+        description={token ? 'Shown only now. Copy it into your CI secrets or the agent’s settings.' : undefined}
+      >
+        {token ? (
+          <>
+            <CopyField value={token} label="Copy token" />
+            <DialogFooter>
+              <Button variant="primary" onClick={close}>
+                Done
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              create.mutate({ name: name.trim(), role, projects: onlySome ? scope : [], expiresInDays: Number(days) || 0 })
+            }}
+          >
+            <div className="grid grid-cols-[1fr_160px] gap-3">
+              <Field label="Name" htmlFor="tok-name">
+                <Input id="tok-name" autoFocus required placeholder="GitHub Actions" value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <Field label="Expires" htmlFor="tok-exp">
+                <Select id="tok-exp" value={days} onChange={(e) => setDays(e.target.value)}>
+                  <option value="30">In 30 days</option>
+                  <option value="90">In 90 days</option>
+                  <option value="365">In a year</option>
+                  <option value="0">Never</option>
+                </Select>
+              </Field>
             </div>
-          </div>
-          <CopyField value={created} label="Copy token" />
-        </div>
-      )}
-      {adding ? (
-        <form
-          className="flex flex-col gap-5 rounded-panel bg-surface-2/50 p-5 shadow-[inset_0_0_0_1px_var(--border)] animate-expand"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-        >
-          <h3 className="text-lead font-semibold">New token</h3>
-          <div className="grid grid-cols-[1fr_180px_150px] gap-3">
-            <Field label="Name" htmlFor="tok-name">
-              <Input id="tok-name" autoFocus required placeholder="GitHub Actions" value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label="Access" htmlFor="tok-role">
-              <Select id="tok-role" value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="">Same as yours</option>
-                <option value="admin">Full</option>
-                <option value="member">Deploy</option>
-                <option value="viewer">Read only</option>
-              </Select>
-            </Field>
-            <Field label="Expires" htmlFor="tok-exp">
-              <Select id="tok-exp" value={days} onChange={(e) => setDays(e.target.value)}>
-                <option value="0">Never</option>
-                <option value="30">In 30 days</option>
-                <option value="90">In 90 days</option>
-                <option value="365">In a year</option>
-              </Select>
-            </Field>
-          </div>
-          <ProjectAccess projects={projects.data ?? []} value={scope} onChange={setScope} only={onlySome} onOnlyChange={setOnlySome} />
-          {create.error && <ErrorState message={errorMessage(create.error)} />}
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
-            <span className="mr-auto text-caption text-fg-muted">
-              {onlySome
-                ? scope.length
-                  ? `Reaches ${scope.length} ${scope.length === 1 ? 'project' : 'projects'}`
-                  : 'Choose at least one project'
-                : 'Reaches every project, including new ones'}
-            </span>
-            <Button variant="ghost" onClick={() => setAdding(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={create.isPending} disabled={!name.trim() || (onlySome && scope.length === 0)}>
-              Create Token
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div>
-          <Button icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
-            Create Token
-          </Button>
-        </div>
-      )}
-      <ConfirmDialog
-        open={toRevoke !== null}
-        onOpenChange={(o) => !o && setToRevoke(null)}
-        title="Revoke this token?"
-        description="Anything using it (CI, scripts, a CLI login, an AI agent) stops working immediately."
-        confirmLabel="Revoke Token"
-        danger
-        loading={revoke.isPending}
-        onConfirm={() => toRevoke && revoke.mutate(toRevoke, { onSuccess: () => setToRevoke(null) })}
-      />
-    </section>
-  )
-}
-
-function TokenList({
-  tokens,
-  projectName,
-  onRevoke,
-}: {
-  tokens: APIToken[]
-  projectName: (id: string) => string
-  onRevoke: (id: string) => void
-}) {
-  return (
-    <ul className="divide-y divide-border overflow-hidden rounded-panel bg-surface-2/50 shadow-[inset_0_0_0_1px_var(--border)]">
-      {tokens.map((t) => (
-        <li key={t.id} style={{ viewTransitionName: `token-${t.id}` }} className="group flex items-center gap-3.5 px-4 py-3 text-body">
-          <KeyRound className="size-4 shrink-0 text-fg-subtle" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-lead font-medium">{t.name}</div>
-            <div className="mt-0.5 truncate text-caption text-fg-muted">
-              <code className="font-mono">{t.prefix}…</code> · {t.projects ? t.projects.map(projectName).join(', ') : 'all projects'} ·{' '}
-              {t.role ?? 'your role'}
+            <div className="flex flex-col gap-2">
+              <span className="text-body font-medium">Access</span>
+              <div role="radiogroup" aria-label="Access" className="grid grid-cols-2 gap-2">
+                {ACCESS.map((a) => (
+                  <Choice key={a.role} on={role === a.role} onSelect={() => setRole(a.role)} title={a.label} text={a.hint} />
+                ))}
+              </div>
             </div>
-          </div>
-          <span className="w-32 text-right text-caption text-fg-subtle">{t.lastUsedAt ? `Used ${relativeTime(t.lastUsedAt)}` : 'Never used'}</span>
-          <IconButton size="sm" label={`Revoke ${t.name}`} onClick={() => onRevoke(t.id)} className="opacity-60 group-hover:opacity-100">
-            <Trash2 className="size-3.5" />
-          </IconButton>
-        </li>
-      ))}
-    </ul>
+            <ProjectAccess projects={projects.data ?? []} value={scope} onChange={setScope} only={onlySome} onOnlyChange={setOnlySome} />
+            {create.error && <ErrorState message={errorMessage(create.error)} />}
+            <DialogFooter>
+              <Button variant="ghost" onClick={close}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={create.isPending} disabled={!name.trim() || (onlySome && scope.length === 0)}>
+                Create Token
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </DialogRoot>
   )
 }

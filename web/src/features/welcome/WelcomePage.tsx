@@ -6,11 +6,11 @@ import { Logo } from '@/app/Logo'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { keys } from '@/lib/queries'
-import { BackupTargetSection } from '@/features/settings/BackupTargetSection'
+import { Destination } from '@/features/settings/backups/Destination'
 import { CloudflareSection } from '@/features/settings/CloudflareSection'
 import { GitHubSection } from '@/features/settings/GitHubSection'
 import { NotificationsSection } from '@/features/settings/NotificationsSection'
-import { RecoveryKeyCard } from '@/features/settings/RecoveryKeyCard'
+import { RecoveryKit } from '@/features/settings/backups/RecoveryKit'
 import { TwoStepCard } from '../settings/AccountSection'
 import { STEP_ITEMS, STEP_TITLES, WELCOME_STEPS, type WelcomeStep } from './steps'
 
@@ -112,8 +112,8 @@ export function WelcomePage() {
             {step === 'security' && <TwoStepCard />}
             {step === 'backups' && (
               <div className="flex flex-col gap-5">
-                <BackupTargetSection />
-                <RecoveryKeyCard />
+                <Destination />
+                <RecoveryKit />
               </div>
             )}
             {step === 'notifications' && <NotificationsSection />}

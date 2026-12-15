@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
+import { OtpInput } from '@/components/ui/OtpInput'
 import { api, errorMessage } from '@/lib/api'
 import { keys } from '@/lib/queries'
 import { AuthLayout } from './AuthLayout'
@@ -48,7 +49,7 @@ export function LoginPage() {
     )
   }
   return (
-    <AuthLayout title="Sign in to Servera" subtitle="Your apps, on your servers.">
+    <AuthLayout title="Sign in to Servera">
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -123,25 +124,19 @@ function SecondStep({ challenge, onBack, onSignedIn }: { challenge: string; onBa
             />
           </Field>
         ) : (
-          <Field label="Code" htmlFor="two-step-code">
-            <Input
-              key="app"
-              id="two-step-code"
-              autoFocus
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="123 456"
-              maxLength={7}
-              className="h-11 text-center font-mono text-title tracking-[0.3em]"
-              value={code}
-              onChange={(e) => {
-                const v = e.target.value.replace(/[^\d ]/g, '')
-                setCode(v)
-                // Six digits are the whole code: sign in without a click, as authenticator autofill expects.
-                if (v.replace(/\D/g, '').length === 6 && !verify.isPending) verify.mutate(v)
-              }}
-            />
-          </Field>
+          <OtpInput
+            key="app"
+            id="two-step-code"
+            autoFocus
+            value={code}
+            invalid={verify.isError && code === ''}
+            onChange={(v) => {
+              setCode(v)
+              if (verify.isError) verify.reset()
+            }}
+            // Six digits are the whole code: sign in without a click, as authenticator autofill expects.
+            onComplete={(v) => !verify.isPending && verify.mutate(v)}
+          />
         )}
         {verify.error && <ErrorState message={errorMessage(verify.error)} />}
         <Button

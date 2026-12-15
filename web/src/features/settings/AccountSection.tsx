@@ -1,45 +1,79 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Download, Laptop, ShieldCheck, Smartphone } from 'lucide-react'
+import { Check, Copy, Download, Laptop, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
+import { DoneButton } from '@/components/ui/DoneButton'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
+import { OtpInput } from '@/components/ui/OtpInput'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
-import { keys } from '@/lib/queries'
+import { useFlash } from '@/lib/motion'
+import { keys, meQuery } from '@/lib/queries'
 import type { AccountSecurity } from '@/lib/types'
+import { Dot, Initials, Section } from './Pane'
 
 const SECURITY = ['account', 'security'] as const
 
-/** Your account (ADR 0034): two-step sign-in, the password, and where you are signed in. */
+/** Your account (ADR 0034): who you are, two-step sign-in, the password, and where you are signed in. */
 export function AccountSection() {
-  // One level deeper than other panes: Settings hides a pane's own section heading (the pane title
-  // says it), and this pane's three sections keep theirs.
   return (
-    <div>
-      <div className="flex flex-col gap-10">
-        <TwoStepCard />
-        <PasswordCard />
-        <SessionsCard />
-      </div>
+    <div className="flex flex-col gap-10">
+      <Profile />
+      <TwoStepCard />
+      <PasswordCard />
+      <SessionsCard />
     </div>
   )
 }
 
-function Heading({ id, title, children }: { id: string; title: string; children?: React.ReactNode }) {
+/** The name the account shows to the people it works with, and the address it signs in with. */
+function Profile() {
+  const qc = useQueryClient()
+  const me = useQuery(meQuery)
+  const user = me.data?.user
+  const [name, setName] = useState<string | null>(null)
+  const value = name ?? user?.name ?? ''
+  const [saved, flashSaved] = useFlash()
+  const save = useMutation({
+    mutationFn: () => api.updateMe({ name: value.trim() }),
+    meta: { silent: true },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: keys.me })
+      setName(null)
+      flashSaved()
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  if (!user) return <SkeletonRows rows={1} />
+  const dirty = value.trim() !== '' && value.trim() !== user.name
   return (
-    <div className="mb-4">
-      <h3 id={id} className="text-subtitle font-semibold tracking-tight">
-        {title}
-      </h3>
-      {children && <p className="mt-1 text-body text-fg-muted">{children}</p>}
-    </div>
+    <Section title="Profile" info="Your name is what the people in your workspaces see, on members and invitations. You sign in with your email address.">
+      <form
+        className="flex items-end gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (dirty) save.mutate()
+        }}
+      >
+        <Initials name={value || user.email} className="mb-0.5 size-12 text-body" />
+        <Field label="Name" htmlFor="me-name" className="min-w-0 flex-1">
+          <Input id="me-name" maxLength={80} autoComplete="name" value={value} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Email" className="min-w-0 flex-1">
+          <p className="flex h-9 items-center truncate text-body text-fg-muted">{user.email}</p>
+        </Field>
+        <DoneButton type="submit" disabled={!saved && !dirty} loading={save.isPending} done={saved} doneLabel="Saved">
+          Save
+        </DoneButton>
+      </form>
+    </Section>
   )
 }
 
@@ -58,11 +92,10 @@ export function TwoStepCard() {
   }
 
   return (
-    <section aria-labelledby="account-two-step">
-      <Heading id="account-two-step" title="Two-step sign-in">
-        After your password, a code from an authenticator app on your phone (1Password, Google Authenticator, Authy…). A stolen
-        password alone no longer opens this installation.
-      </Heading>
+    <Section
+      title="Two-step sign-in"
+      info="After your password, a code from an authenticator app on your phone (1Password, Google Authenticator, Authy…). A stolen password alone no longer opens this installation."
+    >
       {sec.isPending ? (
         <SkeletonRows rows={2} />
       ) : sec.isError ? (
@@ -70,19 +103,22 @@ export function TwoStepCard() {
       ) : codes ? (
         <RecoveryCodes codes={codes} onDone={() => setCodes(undefined)} />
       ) : sec.data.twoStep ? (
-        <div className="flex items-center gap-3.5 rounded-card bg-surface-2/60 px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--border)]">
-          <ShieldCheck className="size-5 shrink-0 text-success" aria-hidden />
+        <div className="flex items-center gap-4">
           <div className="min-w-0 flex-1">
-            <p className="text-lead font-medium">On {sec.data.enabledAt && <span className="font-normal text-fg-muted">since {relativeTime(sec.data.enabledAt)}</span>}</p>
-            <p className={cn('mt-0.5 text-caption', sec.data.recoveryCodesLeft <= 3 ? 'text-warning' : 'text-fg-muted')}>
+            <p className="flex items-center gap-2.5 text-lead font-medium">
+              <Dot tone="success" />
+              On
+              {sec.data.enabledAt && <span className="font-normal text-fg-muted">since {relativeTime(sec.data.enabledAt)}</span>}
+            </p>
+            <p className={cn('mt-1 pl-4.5 text-caption', sec.data.recoveryCodesLeft <= 3 ? 'text-warning' : 'text-fg-muted')}>
               {sec.data.recoveryCodesLeft} of 10 recovery codes left
               {sec.data.recoveryCodesLeft <= 3 && ': make new ones before they run out'}
             </p>
           </div>
-          <Button size="sm" variant="outline" className="bg-transparent" onClick={() => setConfirm('codes')}>
+          <Button size="sm" onClick={() => setConfirm('codes')}>
             New Recovery Codes
           </Button>
-          <Button size="sm" variant="outline" className="bg-transparent" onClick={() => setConfirm('disable')}>
+          <Button size="sm" variant="ghost" onClick={() => setConfirm('disable')}>
             Turn Off
           </Button>
         </div>
@@ -105,7 +141,7 @@ export function TwoStepCard() {
           refresh()
         }}
       />
-    </section>
+    </Section>
   )
 }
 
@@ -113,16 +149,19 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
   const setup = useMutation({ mutationFn: api.twoStepSetup, meta: { silent: true } })
   const [code, setCode] = useState('')
   const enable = useMutation({
-    mutationFn: () => api.twoStepEnable(code),
+    mutationFn: (c: string) => api.twoStepEnable(c),
     meta: { silent: true },
     onSuccess: (r) => onEnabled(r.recoveryCodes),
   })
   const s = setup.data
   if (!s) {
     return (
-      <div className="flex items-center gap-3.5 rounded-card bg-surface-2/60 px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--border)]">
-        <Smartphone className="size-5 shrink-0 text-fg-subtle" aria-hidden />
-        <p className="min-w-0 flex-1 text-lead text-fg-muted">Off: a password is enough to sign in.</p>
+      <div className="flex items-center gap-4">
+        <p className="flex min-w-0 flex-1 items-center gap-2.5 text-lead">
+          <Dot tone="warning" />
+          <span className="font-medium">Off</span>
+          <span className="text-fg-muted">· a password alone signs in</span>
+        </p>
         <Button size="sm" variant="primary" loading={setup.isPending} onClick={() => setup.mutate()}>
           Set Up
         </Button>
@@ -131,14 +170,14 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
     )
   }
   return (
-    <div className="flex gap-6 rounded-panel bg-surface-2/60 p-5 shadow-[inset_0_0_0_1px_var(--border)]">
+    <div className="flex gap-6">
       {/* The code is drawn on this server: the secret never goes to a QR service. */}
       <div className="size-[168px] shrink-0 overflow-hidden rounded-card bg-white p-1.5" role="img" aria-label="QR code for your authenticator app" dangerouslySetInnerHTML={{ __html: s.qr }} />
       <form
         className="flex min-w-0 flex-1 flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault()
-          if (code.trim()) enable.mutate()
+          if (code.length === 6) enable.mutate(code)
         }}
       >
         <ol className="flex flex-col gap-1.5 text-body text-fg-muted">
@@ -157,21 +196,21 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
           </div>
           <p className="mt-1">Account: {s.account} · time-based, 6 digits</p>
         </details>
-        <div className="mt-auto flex items-end gap-2">
-          <Field label="Code" htmlFor="two-step-code" className="w-40">
-            <Input
+        <div className="mt-auto flex flex-col gap-3">
+          <div className="max-w-[300px]">
+            <OtpInput
               id="two-step-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
               autoFocus
-              placeholder="123 456"
-              maxLength={7}
-              className="font-mono tracking-widest"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))}
+              invalid={enable.isError}
+              onChange={(v) => {
+                setCode(v)
+                if (enable.isError) enable.reset()
+              }}
+              onComplete={(c) => !enable.isPending && enable.mutate(c)}
             />
-          </Field>
-          <Button type="submit" variant="primary" className="h-9" loading={enable.isPending} disabled={code.replace(/\s/g, '').length !== 6}>
+          </div>
+          <Button type="submit" variant="primary" className="h-9 w-fit" loading={enable.isPending} disabled={code.length !== 6}>
             Turn On
           </Button>
         </div>
@@ -186,13 +225,16 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   const [copied, setCopied] = useState(false)
   const text = `Servera recovery codes (${window.location.host})\nEach works once, instead of a code from your authenticator app.\n\n${codes.join('\n')}\n`
   return (
-    <div className="rounded-panel bg-surface-2/60 p-5 shadow-[inset_0_0_0_1.5px_var(--change)]">
-      <p className="text-lead font-medium">Save your recovery codes</p>
+    <div>
+      <p className="flex items-center gap-2.5 text-lead font-medium">
+        <Dot tone="change" />
+        Save your recovery codes
+      </p>
       <p className="mt-1 text-body text-fg-muted">
         If you lose your phone, each code signs you in once. They are shown only now: keep them in a password manager or on
         paper, not on this server.
       </p>
-      <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-card bg-surface px-5 py-4 font-mono text-lead tracking-wide sm:grid-cols-2">
+      <ul className="mt-4 grid max-w-[480px] grid-cols-2 gap-x-6 gap-y-1.5 rounded-card bg-surface-2 px-5 py-4 font-mono text-lead tracking-wide">
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
@@ -327,10 +369,7 @@ function PasswordCard() {
     },
   })
   return (
-    <section aria-labelledby="account-password">
-      <Heading id="account-password" title="Password">
-        At least 12 characters. Changing it signs you out everywhere but here.
-      </Heading>
+    <Section title="Password" info="At least 12 characters. Changing it signs you out everywhere but here.">
       <form
         className="grid max-w-[640px] grid-cols-3 items-start gap-3"
         onSubmit={(e) => {
@@ -356,7 +395,7 @@ function PasswordCard() {
           {change.error && <p className="text-caption text-danger">{errorMessage(change.error)}</p>}
         </div>
       </form>
-    </section>
+    </Section>
   )
 }
 
@@ -397,47 +436,50 @@ function SessionsCard() {
   const list = (sec.data as AccountSecurity | undefined)?.sessions ?? []
   const others = list.filter((s) => !s.current).length
   return (
-    <section aria-labelledby="account-sessions">
-      <div className="mb-4 flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 id="account-sessions" className="text-subtitle font-semibold tracking-tight">
-            Where you are signed in
-          </h3>
-          <p className="mt-1 text-body text-fg-muted">Browsers signed in to this installation. CLI sign-ins are API tokens, under API Tokens.</p>
-        </div>
-        {others > 0 && (
-          <Button size="sm" variant="outline" className="bg-transparent" onClick={() => setConfirmOthers(true)}>
+    <Section
+      title="Sessions"
+      count={list.length || undefined}
+      info="Browsers signed in to this installation. Signing in from the command line makes an API token instead, listed under API Tokens."
+      action={
+        others > 0 && (
+          <Button size="sm" onClick={() => setConfirmOthers(true)}>
             Sign Out Everywhere Else
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {sec.isPending ? (
         <SkeletonRows rows={2} />
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-card bg-surface-2/60 shadow-[inset_0_0_0_1px_var(--border)]">
-          {list.map((s) => (
-            <li key={s.id} className="flex items-center gap-3.5 py-3 pr-3 pl-4">
-              <Laptop className="size-[18px] shrink-0 text-fg-muted" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-lead" title={s.userAgent}>
-                  {deviceName(s.userAgent)}
-                  {s.current && <span className="ml-2 text-caption font-medium text-success">This browser</span>}
-                </p>
-                <p className="mt-0.5 text-caption text-fg-muted">
-                  {s.ip || 'unknown address'} · {s.current ? 'active now' : `last active ${relativeTime(s.lastSeenAt)}`} · signed in {relativeTime(s.createdAt)}
-                </p>
-              </div>
-              {!s.current && (
-                <Button size="sm" variant="ghost" loading={end.isPending && end.variables === s.id} onClick={() => end.mutate(s.id)}>
-                  Sign Out
-                </Button>
-              )}
-            </li>
-          ))}
+        <ul className="-mx-3 flex flex-col">
+          {list.map((s) => {
+            const Icon = /iPhone|Android/.test(s.userAgent) ? Smartphone : Laptop
+            return (
+              <li key={s.id} className="flex items-center gap-3.5 rounded-control px-3 py-2.5 transition-colors hover:bg-surface-2">
+                <Icon className="size-[18px] shrink-0 text-fg-muted" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-body font-medium" title={s.userAgent}>
+                    {deviceName(s.userAgent)}
+                  </p>
+                  <p className="truncate text-caption text-fg-muted">
+                    {s.ip || 'unknown address'} · signed in {relativeTime(s.createdAt)}
+                  </p>
+                </div>
+                <span className="flex w-44 shrink-0 items-center justify-end gap-2 text-caption text-fg-muted">
+                  {s.current ? 'This browser' : `Active ${relativeTime(s.lastSeenAt)}`}
+                  <Dot tone={s.current ? 'success' : 'neutral'} />
+                </span>
+                <span className="flex w-20 shrink-0 justify-end">
+                  {!s.current && (
+                    <Button size="sm" variant="ghost" loading={end.isPending && end.variables === s.id} onClick={() => end.mutate(s.id)}>
+                      Sign Out
+                    </Button>
+                  )}
+                </span>
+              </li>
+            )
+          })}
         </ul>
-      )}
-      {others === 0 && list.length > 0 && (
-        <p className="mt-2 px-1 text-caption text-fg-subtle">Only this browser is signed in.</p>
       )}
       <ConfirmDialog
         open={confirmOthers}
@@ -448,6 +490,6 @@ function SessionsCard() {
         loading={end.isPending}
         onConfirm={() => end.mutate('others')}
       />
-    </section>
+    </Section>
   )
 }

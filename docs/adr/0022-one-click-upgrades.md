@@ -36,7 +36,7 @@ button that never finishes, with nothing on screen saying why.
 3. **Only official releases, only by an owner.** The API accepts a version, never an image name. The
    image comes from the configured registry and must pass the cosign signature check, and the
    version must be newer than the running one (going back stays a command-line action). The
-   owner confirms with their password; the request, its outcome and who made it go to the audit log.
+   owner confirms with their password (and a current code, with two-step sign-in on: ADR 0034); the request, its outcome and who made it go to the audit log.
 4. **Said before, not discovered after.** Before the button is pressed the dashboard shows the
    release notes and their upgrade notes, whether the edge restarts (requests refused for about a
    second), and whether a deploy is running; with one running it offers to upgrade when it ends.

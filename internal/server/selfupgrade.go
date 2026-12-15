@@ -176,7 +176,7 @@ func (s *Server) upgradeAvailable(ctx context.Context, cp uuid.UUID, cpOnline bo
 	return true, ""
 }
 
-// POST /system/upgrade {"version", "password"}: start the upgrade to the newest release.
+// POST /system/upgrade {"version", "password", "code"}: start the upgrade to the newest release.
 func (s *Server) startUpgrade(w http.ResponseWriter, r *http.Request) {
 	if !s.isInstanceAdmin(r) {
 		s.fail(w, errForbidden)
@@ -188,13 +188,13 @@ func (s *Server) startUpgrade(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Version  string `json:"version"`
 		Password string `json:"password"`
+		Code     string `json:"code"` // with two-step sign-in on
 	}
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
-	if !s.passwordMatches(r, in.Password) {
-		writeError(w, http.StatusForbidden, "the password is not correct")
+	if !s.confirmIdentity(w, r, principal(r.Context()).UserID, in.Password, in.Code) {
 		return
 	}
 	cp, ok := s.controlPlaneNode(r.Context())
@@ -226,7 +226,7 @@ func (s *Server) startUpgrade(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
-// POST /system/upgrade/nodes {"password"}: upgrade the other servers' agents to this version, one
+// POST /system/upgrade/nodes {"password", "code"}: upgrade the other servers' agents to this version, one
 // at a time, stopping at the first that fails.
 func (s *Server) startNodeUpgrades(w http.ResponseWriter, r *http.Request) {
 	if !s.isInstanceAdmin(r) {
@@ -238,13 +238,13 @@ func (s *Server) startNodeUpgrades(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Password string `json:"password"`
+		Code     string `json:"code"` // with two-step sign-in on
 	}
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
-	if !s.passwordMatches(r, in.Password) {
-		writeError(w, http.StatusForbidden, "the password is not correct")
+	if !s.confirmIdentity(w, r, principal(r.Context()).UserID, in.Password, in.Code) {
 		return
 	}
 	if !releaseCheckable(s.cfg.Version) {
@@ -374,16 +374,6 @@ func (s *Server) releaseByVersion(ctx context.Context, version string) (*Release
 		}
 	}
 	return nil, fmt.Errorf("release %s is not published", version)
-}
-
-// passwordMatches checks the signed-in person's password, for actions that confirm with it.
-func (s *Server) passwordMatches(r *http.Request, pw string) bool {
-	u, err := s.store.UserByID(r.Context(), principal(r.Context()).UserID)
-	if err != nil || pw == "" {
-		checkPassword(dummyHash, pw) // similar timing
-		return false
-	}
-	return checkPassword(u.hash, pw)
 }
 
 // DeploysInProgress counts the deployments being built or rolled out now: an upgrade restarts the

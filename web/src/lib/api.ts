@@ -1,28 +1,26 @@
 // The only module that talks to the Servera HTTP API. Everything else goes through
 // the typed functions exported here (usually via the TanStack Query hooks in queries.ts).
 import type { components, operations } from './openapi.gen'
-import type { References } from './references'
 import type {
   AccountSecurity,
   GitConnection,
   Invitation,
   Role,
   Workspace,
-  PreviewSettings,
   ProjectPreviews,
   TwoStepSetup,
   DashboardBlock,
   LogHistogram,
   LogPage,
-  LogRecord,
   EnvironmentUsage,
-  ObsHTTPLogEntry,
   ObsMetric,
   SeriesResult,
   ServiceChanges,
   Backup,
   BackupAccepted,
+  BackupOverview,
   BackupTarget,
+  SFTPHostKey,
   BackupTargetState,
   ControlPlaneBackup,
   DrainResult,
@@ -35,6 +33,7 @@ import type {
   TCPProxy,
   ComposePreview,
   ComposeRequest,
+  NodeContents,
   NotificationChannel,
   NotificationSettings,
   MetricSeries,
@@ -42,7 +41,6 @@ import type {
   APIToken,
   Webhook,
   WebhookDelivery,
-  WebhookEventInfo,
   WebhookInput,
   Monitor,
   PasswordRotation,
@@ -76,6 +74,7 @@ import type {
   Migration,
   CutoverPlan,
   RecoveryInfo,
+  References,
   RecoveryKey,
   Service,
   ServiceConfig,
@@ -204,6 +203,7 @@ export const api = {
   changePassword: (input: { current: string; new: string }) => request<void>('POST', '/me/password', { body: input }),
   twoStepSetup: () => request<TwoStepSetup>('POST', '/me/two-step/setup'),
   twoStepEnable: (code: string) => request<{ recoveryCodes: string[] }>('POST', '/me/two-step/enable', { body: { code } }),
+  updateMe: (input: { name: string }) => request<User>('PATCH', '/me', { body: input }),
   twoStepDisable: (input: { password: string; code: string }) => request<void>('POST', '/me/two-step/disable', { body: input }),
   twoStepRecoveryCodes: (input: { password: string; code: string }) =>
     request<{ recoveryCodes: string[] }>('POST', '/me/two-step/recovery-codes', { body: input }),
@@ -239,8 +239,8 @@ export const api = {
 
   // projects
   projects: () => request<ProjectListItem[]>('GET', '/projects'),
-  createProject: (input: { name: string; description?: string; workspaceId?: UUID }) =>
-    request<{ project: Project; environment: Environment }>('POST', '/projects', { body: input }),
+  createProject: (input: Schemas['CreateProjectRequest']) =>
+    request<Schemas['CreateProjectResponse']>('POST', '/projects', { body: input }),
   moveProject: (id: UUID, workspaceId: UUID) =>
     request<void>('POST', `/projects/${id}/move`, { body: { workspaceId } satisfies Schemas['MoveProjectRequest'] }),
   // workspaces (ADR 0042)
@@ -263,15 +263,15 @@ export const api = {
   acceptInvitation: (token: string, input?: { name: string; password: string }) =>
     request<{ workspaceId: UUID }>('POST', `/invites/${encodeURIComponent(token)}/accept`, { body: input ?? {} }),
   project: (id: UUID) => request<ProjectDetail>('GET', `/projects/${id}`),
-  updateProject: (id: UUID, input: { name?: string; description?: string }) =>
+  updateProject: (id: UUID, input: Schemas['UpdateProjectRequest']) =>
     request<Project>('PATCH', `/projects/${id}`, { body: input }),
   setFavorite: (id: UUID, on: boolean) => request<void>(on ? 'PUT' : 'DELETE', `/projects/${id}/favorite`),
   deleteProject: (id: UUID, confirmName: string, skipFinalBackup = false) =>
-    request<void>('DELETE', `/projects/${id}`, { body: { confirmName, skipFinalBackup } }),
-  createEnvironment: (projectId: UUID, input: { name: string; from?: UUID }) =>
+    request<void>('DELETE', `/projects/${id}`, { body: { confirmName, skipFinalBackup } satisfies Schemas['DeleteProjectRequest'] }),
+  createEnvironment: (projectId: UUID, input: Schemas['CreateEnvironmentRequest']) =>
     request<Environment>('POST', `/projects/${projectId}/environments`, { body: input }),
   previews: (projectId: UUID) => request<ProjectPreviews>('GET', `/projects/${projectId}/previews`),
-  setPreviews: (projectId: UUID, settings: PreviewSettings) =>
+  setPreviews: (projectId: UUID, settings: Schemas['PutPreviewsRequest']) =>
     request<ProjectPreviews>('PUT', `/projects/${projectId}/previews`, { body: settings }),
   syncPreviews: (projectId: UUID) => request<ProjectPreviews>('POST', `/projects/${projectId}/previews/sync`),
   canvas: (projectId: UUID, environmentId: UUID) =>
@@ -280,7 +280,7 @@ export const api = {
     request<Service>('POST', `/projects/${projectId}/services`, { body: input }),
   sharedVariables: (projectId: UUID, environmentId: UUID) =>
     request<SharedVariables>('GET', `/projects/${projectId}/shared-variables`, { query: env(environmentId) }),
-  patchSharedVariables: (projectId: UUID, environmentId: UUID, patch: VariablesPatch) =>
+  patchSharedVariables: (projectId: UUID, environmentId: UUID, patch: Schemas['PatchSharedVariablesRequest']) =>
     request<void>('PATCH', `/projects/${projectId}/shared-variables`, { query: env(environmentId), body: patch }),
 
   // services
@@ -288,7 +288,7 @@ export const api = {
   references: (projectId: UUID, environmentId: UUID) =>
     request<References>('GET', `/projects/${projectId}/references`, { query: env(environmentId) }),
   arrangeCanvas: (projectId: UUID, environmentId: UUID) =>
-    request<{ before: Record<UUID, { x: number; y: number }> }>('POST', `/projects/${projectId}/arrange`, { query: env(environmentId) }),
+    request<Schemas['ArrangeCanvasResponse']>('POST', `/projects/${projectId}/arrange`, { query: env(environmentId) }),
   updateService: (id: UUID, input: Schemas['UpdateServiceRequest']) =>
     request<Service>('PATCH', `/services/${id}`, { body: input }),
   deleteService: (id: UUID, confirmName: string, skipFinalBackup = false) =>
@@ -306,9 +306,9 @@ export const api = {
   observabilityHTTPLogs: (
     projectId: UUID,
     environmentId: UUID,
-    opts: { services?: UUID[]; status?: string; since?: string; limit?: number },
+    opts: Omit<operations['observabilityHTTPLogs']['parameters']['query'], 'environment' | 'services'> & { services?: UUID[] },
   ) =>
-    request<{ entries: ObsHTTPLogEntry[]; warnings: string[] }>('GET', `/projects/${projectId}/observability/http-logs`, {
+    request<Schemas['ObservabilityHTTPLogsResponse']>('GET', `/projects/${projectId}/observability/http-logs`, {
       query: {
         ...env(environmentId),
         services: opts.services?.join(',') || undefined,
@@ -320,7 +320,7 @@ export const api = {
   logs: (
     projectId: UUID,
     environmentId: UUID,
-    opts: { q?: string; from: string; until?: string; limit?: number; before?: string; after?: string; services?: UUID[] },
+    opts: Omit<operations['listLogs']['parameters']['query'], 'environment' | 'services' | 'from'> & { from: string; services?: UUID[] },
   ) =>
     request<LogPage>('GET', `/projects/${projectId}/logs`, {
       query: {
@@ -334,18 +334,25 @@ export const api = {
         services: opts.services?.join(',') || undefined,
       },
     }),
-  logHistogram: (projectId: UUID, environmentId: UUID, opts: { q?: string; from: string; until?: string }) =>
+  logHistogram: (
+    projectId: UUID,
+    environmentId: UUID,
+    opts: Omit<operations['logHistogram']['parameters']['query'], 'environment' | 'services' | 'from'> & { from: string },
+  ) =>
     request<LogHistogram>('GET', `/projects/${projectId}/logs/histogram`, {
       query: { ...env(environmentId), q: opts.q || undefined, from: opts.from, until: opts.until },
     }),
   logAttributes: (projectId: UUID, environmentId: UUID) =>
-    request<{ attributes: string[] }>('GET', `/projects/${projectId}/logs/attributes`, { query: env(environmentId) }),
+    request<Schemas['LogAttributesResponse']>('GET', `/projects/${projectId}/logs/attributes`, { query: env(environmentId) }),
   logContext: (projectId: UUID, environmentId: UUID, id: number) =>
-    request<{ entries: LogRecord[]; focus: number }>('GET', `/projects/${projectId}/logs/${id}/context`, { query: env(environmentId) }),
+    request<Schemas['LogContextResponse']>('GET', `/projects/${projectId}/logs/${id}/context`, { query: env(environmentId) }),
   dashboard: (projectId: UUID, environmentId: UUID) =>
-    request<{ blocks: DashboardBlock[] }>('GET', `/projects/${projectId}/dashboard`, { query: env(environmentId) }),
+    request<Schemas['DashboardResponse']>('GET', `/projects/${projectId}/dashboard`, { query: env(environmentId) }),
   saveDashboard: (projectId: UUID, environmentId: UUID, blocks: DashboardBlock[]) =>
-    request<{ blocks: DashboardBlock[] }>('PUT', `/projects/${projectId}/dashboard`, { query: env(environmentId), body: { blocks } }),
+    request<Schemas['DashboardResponse']>('PUT', `/projects/${projectId}/dashboard`, {
+      query: env(environmentId),
+      body: { blocks } satisfies Schemas['PutDashboardRequest'],
+    }),
   serviceChanges: (id: UUID, environmentId: UUID) =>
     request<ServiceChanges>('GET', `/services/${id}/changes`, { query: env(environmentId) }),
   discardChanges: (id: UUID, environmentId: UUID, what?: Schemas['DiscardServiceChangesRequest']) =>
@@ -370,8 +377,8 @@ export const api = {
   version: () => request<VersionInfo>('GET', '/system/version'),
   checkVersion: () => request<VersionInfo>('POST', '/system/version/check'),
   upgradeInfo: () => request<UpgradeInfo>('GET', '/system/upgrade'),
-  startUpgrade: (version: string, password: string) => request<void>('POST', '/system/upgrade', { body: { version, password } }),
-  upgradeNodes: (password: string) => request<void>('POST', '/system/upgrade/nodes', { body: { password } }),
+  startUpgrade: (version: string, password: string, code: string) => request<void>('POST', '/system/upgrade', { body: { version, password, code } }),
+  upgradeNodes: (password: string, code: string) => request<void>('POST', '/system/upgrade/nodes', { body: { password, code } }),
   checklist: () => request<SetupChecklist>('GET', '/setup/checklist'),
   setChecklistDismissed: (dismissed: boolean) => request<SetupChecklist>('PUT', '/setup/checklist', { body: { dismissed } }),
   standby: (id: UUID, environmentId: UUID) => request<StandbyStatus>('GET', `/services/${id}/standby`, { query: env(environmentId) }),
@@ -409,15 +416,15 @@ export const api = {
       query: { ...env(environmentId), limit: String(limit) },
     }),
   webhooks: (projectId: UUID) =>
-    request<{ webhooks: Webhook[]; events: string[]; catalog: WebhookEventInfo[] }>('GET', `/projects/${projectId}/webhooks`),
-  createWebhook: (projectId: UUID, input: WebhookInput & { url: string }) =>
-    request<{ webhook: Webhook; secret: string }>('POST', `/projects/${projectId}/webhooks`, { body: input }),
+    request<Schemas['ListWebhooksResponse']>('GET', `/projects/${projectId}/webhooks`),
+  createWebhook: (projectId: UUID, input: Schemas['CreateWebhookRequest']) =>
+    request<Schemas['CreateWebhookResponse']>('POST', `/projects/${projectId}/webhooks`, { body: input }),
   updateWebhook: (id: UUID, input: WebhookInput) => request<Webhook>('PATCH', `/webhooks/${id}`, { body: input }),
   webhookDeliveries: (id: UUID) => request<WebhookDelivery[]>('GET', `/webhooks/${id}/deliveries`),
   renameEnvironment: (projectId: UUID, envId: UUID, name: string) =>
-    request<Environment>('PATCH', `/projects/${projectId}/environments/${envId}`, { body: { name } }),
+    request<Environment>('PATCH', `/projects/${projectId}/environments/${envId}`, { body: { name } satisfies Schemas['RenameEnvironmentRequest'] }),
   deleteEnvironment: (projectId: UUID, envId: UUID, confirmName: string) =>
-    request<void>('DELETE', `/projects/${projectId}/environments/${envId}`, { body: { confirmName } }),
+    request<void>('DELETE', `/projects/${projectId}/environments/${envId}`, { body: { confirmName } satisfies Schemas['DeleteEnvironmentRequest'] }),
   deleteWebhook: (id: UUID) => request<void>('DELETE', `/webhooks/${id}`),
   testWebhook: (id: UUID) => request<WebhookDelivery>('POST', `/webhooks/${id}/test`),
   monitors: (id: UUID, environmentId: UUID) =>
@@ -454,6 +461,7 @@ export const api = {
     request<Schemas['DrillAccepted']>('POST', `/services/${id}/backups/drills`, { query: env(environmentId) }),
   serviceMetrics: (id: UUID, environmentId: UUID, since: string) =>
     request<MetricSeries>('GET', `/services/${id}/metrics`, { query: { ...env(environmentId), since } }),
+  nodeContents: (id: UUID) => request<NodeContents>('GET', `/nodes/${id}/services`),
   nodeMetrics: (id: UUID, since: string) => request<MetricSeries>('GET', `/nodes/${id}/metrics`, { query: { since } }),
   notifications: () => request<NotificationSettings>('GET', '/settings/notifications'),
   createNotificationChannel: (input: Record<string, unknown>) =>
@@ -511,6 +519,9 @@ export const api = {
     request<BackupTargetState>('PUT', '/settings/backup-target', { body: target }),
   deleteBackupTarget: () => request<void>('DELETE', '/settings/backup-target'),
   recoveryKey: () => request<RecoveryKey>('GET', '/settings/recovery-key'),
+  markRecoveryKitSaved: () => request<{ kitSavedAt: string }>('POST', '/settings/recovery-key/saved'),
+  backupOverview: () => request<BackupOverview>('GET', '/settings/backups/overview'),
+  sftpHostKey: (input: { host: string; port: number }) => request<SFTPHostKey>('POST', '/settings/backup-target/host-key', { body: input }),
   controlPlaneBackups: () => request<ControlPlaneBackup[]>('GET', '/settings/control-plane-backups'),
   createControlPlaneBackup: () => request<ControlPlaneBackup>('POST', '/settings/control-plane-backups'),
 
@@ -618,11 +629,14 @@ export const api = {
   migration: (projectId: UUID) => request<Migration>('GET', `/projects/${projectId}/migration`),
   cutoverPlan: (projectId: UUID, environmentId: UUID) =>
     request<CutoverPlan>('GET', `/projects/${projectId}/migration/cutover`, { query: env(environmentId) }),
-  startCutover: (projectId: UUID, environmentId: UUID, input: { pause: boolean; hashes: Record<string, string>; token?: string }) =>
+  startCutover: (projectId: UUID, environmentId: UUID, input: Schemas['CutoverRequest']) =>
     request<Migration>('POST', `/projects/${projectId}/migration/cutover`, { query: env(environmentId), body: input }),
   moveBack: (projectId: UUID, environmentId: UUID, token?: string) =>
-    request<Migration>('POST', `/projects/${projectId}/migration/move-back`, { query: env(environmentId), body: token ? { token } : {} }),
-  copyFromRailway: (projectId: UUID, environmentId: UUID, input: { serviceId?: UUID; token?: string } = {}) =>
+    request<Migration>('POST', `/projects/${projectId}/migration/move-back`, {
+      query: env(environmentId),
+      body: (token ? { token } : {}) satisfies Schemas['MoveBackRequest'],
+    }),
+  copyFromRailway: (projectId: UUID, environmentId: UUID, input: Schemas['MigrationCopyRequest'] = {}) =>
     request<Migration>('POST', `/projects/${projectId}/migration/copy`, { query: env(environmentId), body: input }),
   finishMigration: (projectId: UUID) => request<Migration>('POST', `/projects/${projectId}/migration/finish`),
   forgetRailwayToken: (projectId: UUID) => request<void>('DELETE', `/projects/${projectId}/migration/token`),

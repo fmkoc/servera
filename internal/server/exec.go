@@ -210,8 +210,15 @@ func (s *Server) restartDeployment(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type deleteEnvironmentRequest struct {
+	projectEnvironmentParams
+	ConfirmName string `json:"confirmName" description:"The environment's name, typed to confirm."`
+}
+
+func (deleteEnvironmentRequest) ForceRequestBody() {}
+
 func (s *Server) deleteEnvironment(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -226,9 +233,7 @@ func (s *Server) deleteEnvironment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, ErrNotFound)
 		return
 	}
-	var in struct {
-		ConfirmName string `json:"confirmName"`
-	}
+	var in deleteEnvironmentRequest
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	if in.ConfirmName != env.Name {
 		writeError(w, http.StatusUnprocessableEntity, "type the environment name to confirm deletion")

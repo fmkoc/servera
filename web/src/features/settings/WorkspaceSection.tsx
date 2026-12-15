@@ -7,48 +7,29 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DoneButton } from '@/components/ui/DoneButton'
 import { Field, Input } from '@/components/ui/Input'
+import { Spinner } from '@/components/ui/Spinner'
 import { api, errorMessage } from '@/lib/api'
+import { cn } from '@/lib/cn'
 import { useFlash } from '@/lib/motion'
 import { keys, useProjects } from '@/lib/queries'
 import type { Workspace } from '@/lib/types'
 import { setCurrentWorkspace, useWorkspace } from '@/lib/workspace'
-
-const card = 'rounded-panel bg-surface-2/60 p-5 shadow-[inset_0_0_0_1px_var(--border)]'
+import { Section } from './Pane'
 
 /**
  * Settings → Workspace → General (ADR 0042): the current workspace's logo and name, and deleting it.
  * Owners and admins see it; the bar's menu leads here.
  */
 export function WorkspaceSection({ workspace }: { workspace: Workspace }) {
-  // One level deeper than other panes, as Account: Settings hides a pane's own section heading, and
-  // these sections keep theirs.
   return (
-    <div>
-      <div className="flex flex-col gap-10">
-        <section>
-          <Heading title="Logo">Square, shown next to the name in the bar. Any image is cropped to its centre.</Heading>
-          <LogoCard workspace={workspace} />
-        </section>
-        <section>
-          <Heading title="Name" />
-          <NameCard key={workspace.id} workspace={workspace} />
-        </section>
-        {workspace.role === 'owner' && (
-          <section>
-            <Heading title="Delete Workspace" />
-            <DeleteCard workspace={workspace} />
-          </section>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function Heading({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <h3 className="text-subtitle font-semibold tracking-tight">{title}</h3>
-      {children && <p className="mt-1 text-body text-fg-muted">{children}</p>}
+    <div className="flex flex-col gap-10">
+      <Section
+        title="Workspace"
+        info="The logo is shown next to the name in the bar and the workspace menu. Any image is cropped to a square from its centre."
+      >
+        <Identity key={workspace.id} workspace={workspace} />
+      </Section>
+      {workspace.role === 'owner' && <Delete workspace={workspace} />}
     </div>
   )
 }
@@ -77,9 +58,12 @@ async function squareLogo(file: File): Promise<Blob> {
   }
 }
 
-function LogoCard({ workspace }: { workspace: Workspace }) {
+/** The logo (a square to click) and the name, saved together on one line. */
+function Identity({ workspace }: { workspace: Workspace }) {
   const qc = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
+  const [name, setName] = useState(workspace.name)
+  const [saved, flashSaved] = useFlash()
   const upload = useMutation({
     mutationFn: async (file: File) => api.setWorkspaceLogo(workspace.id, await squareLogo(file)),
     onSuccess: () => refreshMe(qc),
@@ -90,33 +74,64 @@ function LogoCard({ workspace }: { workspace: Workspace }) {
     onSuccess: () => refreshMe(qc),
     onError: (e) => toast.error(errorMessage(e)),
   })
+  const save = useMutation({
+    mutationFn: () => api.renameWorkspace(workspace.id, name.trim()),
+    onSuccess: async () => {
+      await refreshMe(qc)
+      flashSaved()
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const dirty = name.trim() !== workspace.name && name.trim() !== ''
   return (
-    <div className={`${card} flex items-center gap-5`}>
-      {workspace.logo ? (
-        <img src={workspace.logo} alt="" className="size-16 shrink-0 rounded-card object-cover shadow-[0_0_0_1px_var(--border)]" />
-      ) : (
+    <div className="flex items-start gap-5">
+      <div className="flex shrink-0 flex-col items-center gap-1.5">
         <button
           type="button"
           onClick={() => input.current?.click()}
-          aria-label="Upload a logo"
-          className="flex size-16 shrink-0 items-center justify-center rounded-card text-fg-subtle shadow-[inset_0_0_0_1.5px_var(--border-strong)] transition-colors hover:bg-surface-2 hover:text-fg-muted"
+          aria-label={workspace.logo ? 'Change the logo' : 'Upload a logo'}
+          className={cn(
+            'group relative flex size-[72px] items-center justify-center overflow-hidden rounded-card transition-colors',
+            workspace.logo ? 'shadow-[0_0_0_1px_var(--border)]' : 'text-fg-subtle shadow-[inset_0_0_0_1.5px_var(--border-strong)] hover:bg-surface-2 hover:text-fg-muted',
+          )}
         >
-          <ImagePlus className="size-5" />
+          {workspace.logo ? <img src={workspace.logo} alt="" className="size-full object-cover" /> : <ImagePlus className="size-5" />}
+          {workspace.logo && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-caption font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+              Change
+            </span>
+          )}
+          {upload.isPending && (
+            <span className="absolute inset-0 flex items-center justify-center bg-surface/80">
+              <Spinner className="size-4" />
+            </span>
+          )}
         </button>
-      )}
-      <p className="min-w-0 flex-1 text-body text-fg-muted">
-        {workspace.logo ? 'Shown next to the name in the bar and the workspace menu.' : 'No logo: the bar shows the name alone.'}
-      </p>
-      <div className="flex shrink-0 gap-2">
         {workspace.logo && (
-          <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>
+          <button
+            type="button"
+            className="text-caption text-fg-subtle transition-colors hover:text-fg disabled:opacity-50"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
             Remove
-          </Button>
+          </button>
         )}
-        <Button size="sm" variant="outline" loading={upload.isPending} onClick={() => input.current?.click()}>
-          {workspace.logo ? 'Replace…' : 'Upload…'}
-        </Button>
       </div>
+      <form
+        className="flex min-w-0 flex-1 items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (dirty) save.mutate()
+        }}
+      >
+        <Field label="Name" htmlFor="ws-name" className="min-w-0 flex-1">
+          <Input id="ws-name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <DoneButton type="submit" variant="primary" disabled={!saved && !dirty} loading={save.isPending} done={saved} doneLabel="Saved">
+          Save
+        </DoneButton>
+      </form>
       <input
         ref={input}
         type="file"
@@ -132,38 +147,8 @@ function LogoCard({ workspace }: { workspace: Workspace }) {
   )
 }
 
-function NameCard({ workspace }: { workspace: Workspace }) {
-  const qc = useQueryClient()
-  const [name, setName] = useState(workspace.name)
-  const [saved, flashSaved] = useFlash()
-  const save = useMutation({
-    mutationFn: () => api.renameWorkspace(workspace.id, name.trim()),
-    onSuccess: async () => {
-      await refreshMe(qc)
-      flashSaved()
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  })
-  const dirty = name.trim() !== workspace.name && name.trim() !== ''
-  return (
-    <form
-      className={`${card} flex items-end gap-3`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (dirty) save.mutate()
-      }}
-    >
-      <Field label="Workspace name" htmlFor="ws-name" className="min-w-0 flex-1">
-        <Input id="ws-name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <DoneButton type="submit" variant="primary" className="h-9" disabled={!saved && !dirty} loading={save.isPending} done={saved} doneLabel="Saved">
-        Save
-      </DoneButton>
-    </form>
-  )
-}
-
-function DeleteCard({ workspace }: { workspace: Workspace }) {
+/** Deleting the workspace: what stands in the way, if anything, and the name typed to confirm. */
+function Delete({ workspace }: { workspace: Workspace }) {
   const { workspaces } = useWorkspace()
   const projects = useProjects()
   const qc = useQueryClient()
@@ -185,28 +170,29 @@ function DeleteCard({ workspace }: { workspace: Workspace }) {
   })
   // Why it cannot be deleted yet, if it cannot.
   const blocked = last
-    ? 'It is your only workspace: create another before deleting this one.'
+    ? 'It is your only workspace. Create another before deleting this one.'
     : n > 0
-      ? `It has ${n} ${n === 1 ? 'project' : 'projects'}: move ${n === 1 ? 'it' : 'them'} to another workspace (project → Settings → General) or delete ${n === 1 ? 'it' : 'them'} first.`
+      ? `It has ${n} ${n === 1 ? 'project' : 'projects'}. Move ${n === 1 ? 'it' : 'them'} to another workspace (the project's Settings → General) or delete ${n === 1 ? 'it' : 'them'} first.`
       : undefined
   return (
-    <div className={`${card} flex items-center gap-5`}>
-      <p className="min-w-0 flex-1 text-body text-fg-muted">
-        {blocked ?? 'It has no projects. Its members lose it from their lists; deleting it cannot be undone.'}
-      </p>
-      <Button size="sm" variant="danger" disabled={!!blocked || !projects.isSuccess} onClick={() => setConfirm(true)}>
-        Delete…
-      </Button>
+    <Section title="Delete workspace" info="Its members lose it from their lists. It cannot be undone.">
+      <div className="flex items-center gap-4">
+        <p className="min-w-0 flex-1 text-body text-fg-muted">{blocked ?? 'It has no projects, so it can be deleted.'}</p>
+        <Button variant="destructive" disabled={!!blocked || !projects.isSuccess} onClick={() => setConfirm(true)}>
+          Delete Workspace…
+        </Button>
+      </div>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
         title={`Delete ${workspace.name}?`}
-        description="It has no projects. Deleting it cannot be undone."
-        confirmLabel="Delete"
+        description="Its members lose it from their lists. It cannot be undone."
+        confirmLabel="Delete Workspace"
+        confirmText={workspace.name}
         danger
         loading={remove.isPending}
         onConfirm={() => remove.mutate()}
       />
-    </div>
+    </Section>
   )
 }

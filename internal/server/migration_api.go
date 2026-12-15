@@ -13,7 +13,7 @@ import (
 
 // GET /projects/{projectID}/migration
 func (s *Server) getMigration(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -27,13 +27,13 @@ func (s *Server) getMigration(w http.ResponseWriter, r *http.Request) {
 }
 
 // migrationCtx loads the project's move for a change; cutover and Move Back also change DNS
-// through the installation's Cloudflare token, so they need an owner.
-func (s *Server) migrationCtx(r *http.Request, owner bool) (*Migration, uuid.UUID, error) {
-	p, err := s.projectFromURL(r, "admin")
+// through the installation's Cloudflare token, so they also need an instance admin.
+func (s *Server) migrationCtx(r *http.Request, instanceAdmin bool) (*Migration, uuid.UUID, error) {
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
-	if owner && !s.isInstanceAdmin(r) {
+	if instanceAdmin && !s.isInstanceAdmin(r) {
 		return nil, uuid.Nil, errForbidden
 	}
 	m, err := s.store.ProjectMigration(r.Context(), p.ID)
@@ -53,6 +53,12 @@ func (s *Server) migrationCtx(r *http.Request, owner bool) (*Migration, uuid.UUI
 		}
 	}
 	return m, envID, nil
+}
+
+// The finish and token routes also validate environment when supplied.
+type migrationParams struct {
+	projectParams
+	Environment uuid.UUID `query:"environment" json:"-"`
 }
 
 // GET /projects/{projectID}/migration/cutover?environment=: what the cutover would do.
@@ -94,6 +100,11 @@ func (s *Server) postCutover(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, m)
 }
 
+type moveBackRequest struct {
+	projectEnvParams
+	Token string `json:"token,omitempty"`
+}
+
 // POST /projects/{projectID}/migration/move-back?environment= {token?}
 func (s *Server) postMoveBack(w http.ResponseWriter, r *http.Request) {
 	m, envID, err := s.migrationCtx(r, true)
@@ -101,9 +112,7 @@ func (s *Server) postMoveBack(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Token string `json:"token,omitempty"`
-	}
+	var in moveBackRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -116,6 +125,12 @@ func (s *Server) postMoveBack(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, m)
 }
 
+type migrationCopyRequest struct {
+	projectEnvParams
+	ServiceID *uuid.UUID `json:"serviceId,omitempty"`
+	Token     string     `json:"token,omitempty"`
+}
+
 // POST /projects/{projectID}/migration/copy?environment= {serviceId?, token?}: copy the data
 // from Railway again (every database of the environment, or one). Refused once traffic moves
 // here: it would overwrite what was written on Servera since.
@@ -125,10 +140,7 @@ func (s *Server) postMigrationCopy(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		ServiceID *uuid.UUID `json:"serviceId,omitempty"`
-		Token     string     `json:"token,omitempty"`
-	}
+	var in migrationCopyRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

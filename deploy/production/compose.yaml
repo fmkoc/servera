@@ -52,6 +52,15 @@ services:
       SERVERA_PUBLIC_URL: https://${SERVERA_PANEL_DOMAIN}
       SERVERA_TLS_MODE: ${SERVERA_TLS_MODE:-acme}
       SERVERA_POSTGRES_IMAGE: ${SERVERA_POSTGRES_IMAGE:-ghcr.io/tayfunerbilen/servera-postgres:<major>-<version>}
+      # Settings the guides describe, set in /opt/servera/.env; empty keeps the server's default.
+      SERVERA_UPDATE_CHECK: ${SERVERA_UPDATE_CHECK:-}
+      SERVERA_LOG_RETENTION: ${SERVERA_LOG_RETENTION:-}
+      SERVERA_VOLUME_GC_GRACE: ${SERVERA_VOLUME_GC_GRACE:-}
+      SERVERA_IMAGE_GC_MIN_AGE: ${SERVERA_IMAGE_GC_MIN_AGE:-}
+      SERVERA_PUBLIC_IPS: ${SERVERA_PUBLIC_IPS:-}
+      SERVERA_DNS_RESOLVERS: ${SERVERA_DNS_RESOLVERS:-}
+      SERVERA_TCP_PROXY_DOMAIN: ${SERVERA_TCP_PROXY_DOMAIN:-}
+      SERVERA_TCP_PROXY_PORTS: ${SERVERA_TCP_PROXY_PORTS:-}
       SERVERA_BOOTSTRAP_NODE_NAME: ${SERVERA_NODE_NAME:-local}
       SERVERA_BOOTSTRAP_NODE_TOKEN: ${SERVERA_NODE_TOKEN:?}
     # Reachable only from this machine; public traffic goes through the edge.

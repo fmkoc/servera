@@ -1,0 +1,250 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/tayfunerbilen/servera/internal/protocol"
+)
+
+// NodeService is one service running on a server: what it is and where it belongs, and what its
+// containers there use right now (a service with replicas on several servers counts only these).
+type NodeService struct {
+	ProjectID       uuid.UUID `json:"projectId"`
+	ProjectName     string    `json:"projectName"`
+	EnvironmentID   uuid.UUID `json:"environmentId"`
+	EnvironmentName string    `json:"environmentName"`
+	ServiceID       uuid.UUID `json:"serviceId"`
+	ServiceName     string    `json:"serviceName"`
+	ServiceKind     string    `json:"serviceKind"`
+	ServiceTemplate string    `json:"serviceTemplate"`
+	ServiceIcon     string    `json:"serviceIcon"`
+	SourceType      string    `json:"sourceType"`
+	Repo            string    `json:"repo,omitempty"`
+	// Containers is how many of the service's containers run on this server; Healthy how many of
+	// them pass their health check.
+	Containers  int        `json:"containers"`
+	Healthy     int        `json:"healthy"`
+	State       string     `json:"state" enum:"healthy,starting,exited,failed"`
+	CPUPercent  float64    `json:"cpuPercent"`
+	MemoryBytes uint64     `json:"memoryBytes"`
+	Restarts    int        `json:"restarts"`
+	StartedAt   *time.Time `json:"startedAt"`
+}
+
+// NodeContainer is a container on the server that belongs to no service of a project: a build,
+// a backup or another job Servera runs there.
+type NodeContainer struct {
+	Name        string  `json:"name"`
+	State       string  `json:"state"`
+	CPUPercent  float64 `json:"cpuPercent"`
+	MemoryBytes uint64  `json:"memoryBytes"`
+}
+
+// NodeVolume is a volume kept on the server: it holds the server until it is moved away.
+type NodeVolume struct {
+	ID              uuid.UUID  `json:"id"`
+	Name            string     `json:"name"`
+	MountPath       string     `json:"mountPath"`
+	UsedBytes       int64      `json:"usedBytes"`
+	ProjectID       uuid.UUID  `json:"projectId"`
+	ProjectName     string     `json:"projectName"`
+	EnvironmentID   uuid.UUID  `json:"environmentId"`
+	EnvironmentName string     `json:"environmentName"`
+	ServiceID       *uuid.UUID `json:"serviceId"`
+	ServiceName     string     `json:"serviceName"`
+}
+
+// NodeContents is what GET /nodes/{nodeID}/services returns.
+type NodeContents struct {
+	Services []NodeService   `json:"services"`
+	Others   []NodeContainer `json:"others"`
+	Volumes  []NodeVolume    `json:"volumes"`
+	// Reported is false for a server that has not said what runs on it since Servera started.
+	Reported bool `json:"reported"`
+}
+
+// GET /nodes/{nodeID}/services: the services, other containers and volumes on one server, for the
+// installation's administrator (servers and every workspace's workloads are theirs, ADR 0042).
+func (s *Server) nodeServices(w http.ResponseWriter, r *http.Request) {
+	if !s.isInstanceAdmin(r) {
+		s.fail(w, errForbidden)
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "nodeID"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "no such server")
+		return
+	}
+	if _, err := s.store.GetNode(r.Context(), id); err != nil {
+		s.fail(w, err)
+		return
+	}
+	out, err := s.nodeContents(r.Context(), id)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) nodeContents(ctx context.Context, nodeID uuid.UUID) (NodeContents, error) {
+	out := NodeContents{Services: []NodeService{}, Others: []NodeContainer{}, Volumes: []NodeVolume{}}
+	st, ok := s.hub.NodeStatus(nodeID)
+	out.Reported = ok
+	if ok {
+		ids := make([]uuid.UUID, 0, len(st.Workloads))
+		for _, wl := range st.Workloads {
+			if id, err := uuid.Parse(wl.DeploymentID); err == nil {
+				ids = append(ids, id)
+			}
+		}
+		deps, err := s.deploymentServices(ctx, ids)
+		if err != nil {
+			return out, err
+		}
+		out.Services, out.Others = groupWorkloads(st.Workloads, deps)
+	}
+	vols, err := s.nodeVolumes(ctx, nodeID)
+	if err != nil {
+		return out, err
+	}
+	out.Volumes = vols
+	return out, nil
+}
+
+// deploymentServices names the service each deployment belongs to (deleted ones are left out).
+func (s *Server) deploymentServices(ctx context.Context, ids []uuid.UUID) (map[string]NodeService, error) {
+	out := map[string]NodeService{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.store.db.Query(ctx, `SELECT d.id, p.id, p.name, e.id, e.name, sv.id, sv.name, sv.kind, sv.template, sv.icon,
+		coalesce(si.config->'source'->>'type',''), coalesce(si.config->'source'->>'repo','')
+		FROM deployments d
+		JOIN services sv ON sv.id=d.service_id AND sv.deleted_at IS NULL
+		JOIN projects p ON p.id=sv.project_id AND p.deleted_at IS NULL
+		JOIN environments e ON e.id=d.environment_id AND e.deleted_at IS NULL
+		LEFT JOIN service_instances si ON si.service_id=sv.id AND si.environment_id=d.environment_id
+		WHERE d.id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var dep uuid.UUID
+		var n NodeService
+		if err := rows.Scan(&dep, &n.ProjectID, &n.ProjectName, &n.EnvironmentID, &n.EnvironmentName, &n.ServiceID, &n.ServiceName,
+			&n.ServiceKind, &n.ServiceTemplate, &n.ServiceIcon, &n.SourceType, &n.Repo); err != nil {
+			return nil, err
+		}
+		out[dep.String()] = n
+	}
+	return out, rows.Err()
+}
+
+// groupWorkloads folds a server's containers into one entry per service and environment (its
+// replicas there added up), and lists the rest as they are. Busiest first: memory, then name.
+func groupWorkloads(ws []protocol.WorkloadStatus, deps map[string]NodeService) ([]NodeService, []NodeContainer) {
+	byKey := map[string]*NodeService{}
+	var order []string
+	others := []NodeContainer{}
+	for _, w := range ws {
+		base, ok := deps[w.DeploymentID]
+		if !ok {
+			others = append(others, NodeContainer{Name: w.Name, State: w.State, CPUPercent: w.CPUPercent, MemoryBytes: w.MemoryBytes})
+			continue
+		}
+		key := base.ServiceID.String() + "/" + base.EnvironmentID.String()
+		n := byKey[key]
+		if n == nil {
+			b := base
+			n = &b
+			byKey[key] = n
+			order = append(order, key)
+		}
+		n.Containers++
+		if w.State == protocol.StateHealthy {
+			n.Healthy++
+		}
+		n.CPUPercent += w.CPUPercent
+		n.MemoryBytes += w.MemoryBytes
+		n.Restarts += w.Restarts
+		if !w.StartedAt.IsZero() && (n.StartedAt == nil || w.StartedAt.Before(*n.StartedAt)) {
+			t := w.StartedAt
+			n.StartedAt = &t
+		}
+		n.State = worseState(n.State, w.State)
+	}
+	services := make([]NodeService, 0, len(order))
+	for _, k := range order {
+		services = append(services, *byKey[k])
+	}
+	slices.SortStableFunc(services, func(a, b NodeService) int {
+		if a.MemoryBytes != b.MemoryBytes {
+			if a.MemoryBytes > b.MemoryBytes {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.ProjectName+"/"+a.ServiceName, b.ProjectName+"/"+b.ServiceName)
+	})
+	return services, others
+}
+
+// worseState keeps the state that needs attention most when a service's containers differ.
+func worseState(current, next string) string {
+	rank := map[string]int{"": 0, protocol.StateHealthy: 1, protocol.StateStarting: 2, protocol.StateExited: 3, protocol.StateFailed: 4}
+	r, ok := rank[next]
+	if !ok {
+		r = 3
+	}
+	if r > rank[current] {
+		return next
+	}
+	return current
+}
+
+func (s *Server) nodeVolumes(ctx context.Context, nodeID uuid.UUID) ([]NodeVolume, error) {
+	rows, err := s.store.db.Query(ctx, `SELECT v.id, v.name, v.mount_path, v.used_bytes, p.id, p.name, e.id, e.name, sv.id, coalesce(sv.name,'')
+		FROM volumes v
+		JOIN projects p ON p.id=v.project_id AND p.deleted_at IS NULL
+		JOIN environments e ON e.id=v.environment_id AND e.deleted_at IS NULL
+		LEFT JOIN services sv ON sv.id=v.service_id AND sv.deleted_at IS NULL
+		WHERE v.node_id=$1 AND v.deleted_at IS NULL
+		ORDER BY v.used_bytes DESC, v.name`, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (NodeVolume, error) {
+		var v NodeVolume
+		err := r.Scan(&v.ID, &v.Name, &v.MountPath, &v.UsedBytes, &v.ProjectID, &v.ProjectName, &v.EnvironmentID, &v.EnvironmentName, &v.ServiceID, &v.ServiceName)
+		return v, err
+	})
+}
+
+// volumesByNode counts the volumes kept on each server.
+func (s *Store) volumesByNode(ctx context.Context) (map[uuid.UUID]int, error) {
+	rows, err := s.db.Query(ctx, `SELECT node_id, count(*) FROM volumes WHERE node_id IS NOT NULL AND deleted_at IS NULL GROUP BY node_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]int{}
+	for rows.Next() {
+		var id uuid.UUID
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
