@@ -30,8 +30,8 @@ How to write an entry:
   longer fails a request now and then: a server kept accepting the other servers' edges for its
   old replicas only until the new deployment went live, not until every edge had switched to it.
   A domain with its own target port now reaches replicas on other servers too.
-- **An action that fails says so once.** In Settings, the workspace menu and Observability many
-  showed the same error twice.
+- **An action that fails says so once.** In Settings, New Project, functions and Observability, many
+  buttons showed the same error twice.
 - **Copying your recovery codes says Copied only once they are on the clipboard.** It said so even
   when the browser had refused.
 - **Copying a new project's prompt for an agent says so when the browser refuses it**; it ended in

@@ -55,6 +55,7 @@ export function ImportRailwayDialog({ open, onOpenChange }: { open: boolean; onO
 
   const listProjects = useMutation({
     mutationFn: api.railwayProjects,
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (ps) => {
       setProjects(ps)
@@ -65,6 +66,7 @@ export function ImportRailwayDialog({ open, onOpenChange }: { open: boolean; onO
   })
   const loadPlan = useMutation({
     mutationFn: api.railwayPlan,
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (p) => {
       setPlan(p)
@@ -73,6 +75,7 @@ export function ImportRailwayDialog({ open, onOpenChange }: { open: boolean; onO
   })
   const runImport = useMutation({
     mutationFn: api.railwayImport,
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (res) => {
       // Problems found while creating (a taken domain, a port) were not in the reviewed plan.

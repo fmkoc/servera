@@ -23,6 +23,8 @@ export function TestPanel({ serviceId, environmentId, running }: { serviceId: st
         body: method === 'GET' ? undefined : body,
         headers: method !== 'GET' && looksJSON(body) ? { 'content-type': 'application/json' } : undefined,
       }),
+    // Shown where the answer would be.
+    meta: { silent: true },
   })
   const go = (e: FormEvent) => {
     e.preventDefault()

@@ -1,8 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
-import { meQuery } from './queries'
-import { useProject } from './queries'
+import { keys, meQuery, useProject } from './queries'
 import type { UUID, Workspace } from './types'
 
 /**
@@ -61,12 +60,11 @@ export function useIsProjectAdmin(projectId: UUID): boolean {
 /** The repositories of the GitHub accounts the current workspace may use (ADR 0042). */
 export function githubReposQuery(workspace: UUID | undefined) {
   return queryOptions({
-    queryKey: ['github', 'repos', workspace ?? ''],
+    queryKey: keys.githubRepos(workspace ?? ''),
     queryFn: () => api.githubRepos(workspace as UUID),
     enabled: !!workspace,
     staleTime: 60_000,
     retry: false,
-    meta: { silent: true },
   })
 }
 

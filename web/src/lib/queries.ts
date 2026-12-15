@@ -20,6 +20,7 @@ export const keys = {
   cloudflare: ['settings', 'cloudflare'] as const,
   github: ['settings', 'github'] as const,
   gitConnections: ['settings', 'git', 'connections'] as const,
+  githubRepos: (workspaceId: UUID) => ['github', 'repos', workspaceId] as const,
   functionRuntimes: ['functions', 'runtimes'] as const,
   functionActivity: (serviceId: string, environmentId: string) => ['functions', 'activity', serviceId, environmentId] as const,
   functionCode: (serviceId: string, environmentId: string) => ['functions', 'code', serviceId, environmentId] as const,

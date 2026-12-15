@@ -1,9 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { ImagePlus } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/Spinner'
-import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { squareLogo } from '@/lib/logo'
 
@@ -43,9 +41,8 @@ export function LogoPicker({
   const input = useRef<HTMLInputElement>(null)
   const put = useMutation({
     mutationFn: async (file: File) => upload(await squareLogo(file)),
-    onError: (e) => toast.error(errorMessage(e)),
   })
-  const del = useMutation({ mutationFn: remove, onError: (e) => toast.error(errorMessage(e)) })
+  const del = useMutation({ mutationFn: remove })
   return (
     <div className="flex shrink-0 flex-col items-center gap-1.5">
       <button

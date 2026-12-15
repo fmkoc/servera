@@ -80,7 +80,6 @@ export function CodeTab({ ctx }: { ctx: ServicePanelContext }) {
       void qc.invalidateQueries({ queryKey: keys.projectCanvases(ctx.projectId) })
       toast.success(`Deploying ${service.name}`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const save = () => {
     if (!fromRepo && !deploy.isPending && (dirty || !ctx.node.deployment)) deploy.mutate()

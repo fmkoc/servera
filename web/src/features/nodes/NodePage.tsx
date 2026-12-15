@@ -459,7 +459,11 @@ function Disks({ storage: h }: { storage: StorageHealth }) {
 
 /** A server that has not joined yet: a new join command, since the first was shown only once. */
 function Join({ node: n }: { node: ClusterNode }) {
-  const issue = useMutation({ mutationFn: () => api.rotateNodeToken(n.id), meta: { silent: true } })
+  const issue = useMutation({
+    mutationFn: () => api.rotateNodeToken(n.id),
+    // The section shows a failure itself.
+    meta: { silent: true },
+  })
   return (
     <Section
       title="Join"
