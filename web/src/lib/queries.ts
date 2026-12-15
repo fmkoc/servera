@@ -61,6 +61,7 @@ export const keys = {
   deployments: (id: UUID, envId: UUID) => ['service', id, envId, 'deployments'] as const,
   domains: (id: UUID, envId: UUID) => ['service', id, envId, 'domains'] as const,
   tcpProxies: (id: UUID, envId: UUID) => ['service', id, envId, 'tcp-proxies'] as const,
+  volumeUsage: (projectId: UUID, envId: UUID, serviceId: UUID, since: string) => ['volume-usage', projectId, envId, serviceId, since] as const,
   volumes: (id: UUID, envId: UUID) => ['service', id, envId, 'volumes'] as const,
   backups: (id: UUID, envId: UUID) => ['service', id, envId, 'backups'] as const,
   recovery: (id: UUID, envId: UUID) => ['service', id, envId, 'recovery'] as const,

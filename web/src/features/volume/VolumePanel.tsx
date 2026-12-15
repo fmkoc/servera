@@ -151,7 +151,7 @@ function VolumeMetrics({
 }) {
   const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[2])
   const series = useQuery({
-    queryKey: ['volume-usage', projectId, environment.id, node.service.id, range.since],
+    queryKey: keys.volumeUsage(projectId, environment.id, node.service.id, range.since),
     queryFn: () => api.observability(projectId, environment.id, 'disk', range.since, [node.service.id]),
     refetchInterval: 60_000,
   })
@@ -268,15 +268,13 @@ function VolumeSettings({
   const running = node.deployment?.status === 'active'
   const del = useMutation({
     mutationFn: () => api.deleteVolume(service.id, environment.id, volume.id),
-    meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)
       toast.success(`${volume.name} deleted`)
       void qc.invalidateQueries({ queryKey: keys.volumes(service.id, environment.id) })
-      void qc.invalidateQueries({ queryKey: ['canvas'] })
+      void qc.invalidateQueries({ queryKey: keys.allCanvases })
       onDeleted()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <div className="px-8 pt-8 pb-6">

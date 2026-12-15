@@ -48,31 +48,23 @@ export function VolumeBackups({ environment, node, volume }: { environment: Envi
 
   const save = useMutation({
     mutationFn: (b: typeof backupCfg) => api.putConfig(serviceId, envId, { ...node.config, backup: { ...backupCfg, ...b } }),
-    meta: { silent: true },
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.canvas(node.service.projectId, envId) }),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const create = useMutation({
     mutationFn: () => api.createBackup(serviceId, envId),
-    meta: { silent: true },
     onSuccess: () => {
       setRequested({ since: Date.now(), kind: 'volume' })
       refreshList()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const restore = useMutation({
     mutationFn: (b: Backup) => api.restoreBackup(b.id),
-    meta: { silent: true },
     onSuccess: () => {
       setRestoreTarget(null)
       toast.success('Restored. The app started again on the restored files.')
       refreshList()
     },
-    onError: (e) => {
-      toast.error(errorMessage(e))
-      refreshList()
-    },
+    onError: refreshList,
   })
   const running = create.isPending || (requested !== null && !done)
   const offsite = recovery.data?.offsite
