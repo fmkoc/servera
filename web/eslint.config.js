@@ -45,8 +45,6 @@ export default tseslint.config(
       'src/features/database/RedisVersionSetting.tsx',
       'src/features/database/VersionSetting.tsx',
       'src/features/new/NewProjectPage.tsx',
-      'src/features/observability/ObservabilityPage.tsx',
-      'src/features/observability/blocks.tsx',
       'src/features/project/CommandPalette.tsx',
       'src/features/project/CutoverDialog.tsx',
       'src/features/project/ProjectCanvas.tsx',

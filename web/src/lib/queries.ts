@@ -2,7 +2,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isApiError } from './api'
 import { withViewTransition } from './motion'
-import type { APIToken, Backup, Canvas, Deployment, EnvSyncRequest, PoolingConfig, Service, ServiceConfig, UUID, VariablesPatch } from './types'
+import type { APIToken, Backup, Canvas, Deployment, EnvSyncRequest, ObsMetric, PoolingConfig, Service, ServiceConfig, UUID, VariablesPatch } from './types'
 
 // An `all…` or `project…` key is a prefix: invalidating it reaches every key that starts with it.
 export const keys = {
@@ -68,6 +68,15 @@ export const keys = {
   logHistogram: (projectId: UUID, envId: UUID | undefined, q: string, from: string, until?: string) =>
     ['log-histogram', projectId, envId, q, from, until] as const,
   logAttributes: (projectId: UUID, envId: UUID | undefined) => ['log-attributes', projectId, envId] as const,
+  dashboard: (projectId: UUID, envId: UUID | undefined) => ['dashboard', projectId, envId] as const,
+  // The blocks of an environment's dashboard, each by what it shows.
+  observability: (projectId: UUID, envId: UUID, metric: ObsMetric, range: string, services?: UUID[]) =>
+    ['observability', projectId, envId, metric, range, services?.join(',') ?? ''] as const,
+  observabilityUsage: (projectId: UUID, envId: UUID, range: string) => ['observability-usage', projectId, envId, range] as const,
+  observabilityLogs: (projectId: UUID, envId: UUID, services: UUID[] | undefined, q: string, range: string) =>
+    ['observability-logs', projectId, envId, services?.join(','), q, range] as const,
+  observabilityHTTPLogs: (projectId: UUID, envId: UUID, services: UUID[] | undefined, status: string | undefined, range: string) =>
+    ['observability-http-logs', projectId, envId, services?.join(','), status, range] as const,
 }
 
 export const setupQuery = queryOptions({ queryKey: keys.setup, queryFn: api.getSetup, staleTime: 60_000 })

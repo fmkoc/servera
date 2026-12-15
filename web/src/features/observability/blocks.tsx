@@ -6,6 +6,7 @@ import { levelColor } from '@/features/logs/logFormat'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, clockTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { DashboardBlock, ObsMetric } from '@/lib/types'
 import { type BlockContext, formats, RANGES, refetch } from './catalog'
 import { TimeChart } from './TimeChart'
@@ -20,7 +21,7 @@ export function BlockBody({ block, ctx, height }: { block: DashboardBlock; ctx: 
 
 function ChartBlock({ metric, services, ctx, height }: { metric: ObsMetric; services?: string[]; ctx: BlockContext; height?: number }) {
   const q = useQuery({
-    queryKey: ['observability', ctx.projectId, ctx.envId, metric, ctx.range, services?.join(',') ?? ''],
+    queryKey: keys.observability(ctx.projectId, ctx.envId, metric, ctx.range, services),
     queryFn: () => api.observability(ctx.projectId, ctx.envId, metric, ctx.range, services),
     refetchInterval: refetch(ctx.live),
   })
@@ -42,7 +43,7 @@ function ChartBlock({ metric, services, ctx, height }: { metric: ObsMetric; serv
 
 function UsageBlock({ ctx }: { ctx: BlockContext }) {
   const q = useQuery({
-    queryKey: ['observability-usage', ctx.projectId, ctx.envId, ctx.range],
+    queryKey: keys.observabilityUsage(ctx.projectId, ctx.envId, ctx.range),
     queryFn: () => api.environmentUsage(ctx.projectId, ctx.envId, ctx.range),
     refetchInterval: refetch(ctx.live),
   })
@@ -96,7 +97,7 @@ function Table({ children, empty }: { children: ReactNode; empty: boolean }) {
 function LogsBlock({ block, ctx }: { block: DashboardBlock; ctx: BlockContext }) {
   const query = [block.errorsOnly ? '@level:error' : '', block.query ?? ''].filter(Boolean).join(' ')
   const q = useQuery({
-    queryKey: ['observability-logs', ctx.projectId, ctx.envId, block.services?.join(','), query, ctx.range],
+    queryKey: keys.observabilityLogs(ctx.projectId, ctx.envId, block.services, query, ctx.range),
     queryFn: () => api.logs(ctx.projectId, ctx.envId, { q: query, from: ctx.range, services: block.services, limit: 150 }),
     refetchInterval: refetch(ctx.live),
   })
@@ -147,7 +148,7 @@ function statusTone(status: number) {
 
 function HTTPLogsBlock({ block, ctx }: { block: DashboardBlock; ctx: BlockContext }) {
   const q = useQuery({
-    queryKey: ['observability-http-logs', ctx.projectId, ctx.envId, block.services?.join(','), block.status, ctx.range],
+    queryKey: keys.observabilityHTTPLogs(ctx.projectId, ctx.envId, block.services, block.status, ctx.range),
     queryFn: () =>
       api.observabilityHTTPLogs(ctx.projectId, ctx.envId, {
         services: block.services,

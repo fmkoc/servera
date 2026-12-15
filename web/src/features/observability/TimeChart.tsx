@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
+import { absoluteTime, clockTime, dayTime } from '@/lib/format'
 import { seriesColor } from './catalog'
 
 
@@ -22,10 +23,8 @@ function niceScale(max: number, integer: boolean): { top: number; ticks: number[
   return { top, ticks: [0, step, step * 2, step * 3, top] }
 }
 
-function timeLabel(d: Date, spanMs: number) {
-  if (spanMs > 36 * 3600_000) return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-}
+/** The time of a step on the x axis, with its day when the chart spans more than one. */
+const timeLabel = (iso: string, spanMs: number) => (spanMs > 36 * 3600_000 ? dayTime(iso) : clockTime(iso, { seconds: false }))
 
 /**
  * A line per item over time (dataviz skill): step lines, one y axis, a recessive grid, a legend
@@ -145,7 +144,7 @@ export function TimeChart({
               textAnchor={x(i) > width - 44 ? 'end' : x(i) < ML.left + 30 ? 'start' : 'middle'}
               className="fill-fg-subtle text-micro tabular-nums"
             >
-              {timeLabel(dates[i], span)}
+              {timeLabel(times[i], span)}
             </text>
           ))}
           {paths.map((d, i) => (
@@ -176,7 +175,7 @@ export function TimeChart({
             className="pointer-events-none absolute top-2 z-10 min-w-48 rounded-control bg-material px-3 py-2.5 text-caption shadow-pop backdrop-blur-xl"
             style={tipOnLeft ? { right: width - tipLeft + 12 } : { left: tipLeft + 12 }}
           >
-            <p className="mb-1.5 text-fg-muted tabular-nums">{dates[hover].toLocaleString()}</p>
+            <p className="mb-1.5 text-fg-muted tabular-nums">{absoluteTime(times[hover])}</p>
             <ul className="flex flex-col gap-1">
               {series.map((s) => (
                 <li key={s.id} className="flex items-center gap-2">

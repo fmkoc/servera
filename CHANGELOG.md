@@ -15,6 +15,10 @@ How to write an entry:
 
 ## Unreleased
 
+### Changed
+
+- **The charts' times have the same form as every other time**, whatever the browser's language.
+
 ### Fixed
 
 - Upgrading from a release before v0.1.0-rc.19 no longer leaves public addresses unanswered for
@@ -25,6 +29,7 @@ How to write an entry:
   longer fails a request now and then: a server kept accepting the other servers' edges for its
   old replicas only until the new deployment went live, not until every edge had switched to it.
   A domain with its own target port now reaches replicas on other servers too.
+- **A change to Observability's blocks that could not be saved is reported once**, not twice.
 
 ## v0.1.0-rc.19 (2026-12-16)
 

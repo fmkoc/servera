@@ -9,7 +9,7 @@ import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/c
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { useCanvas, useProject } from '@/lib/queries'
+import { keys, useCanvas, useProject } from '@/lib/queries'
 import type { DashboardBlock } from '@/lib/types'
 import { BlockDialog } from './BlockDialog'
 import { BlockBody } from './blocks'
@@ -34,7 +34,7 @@ export function ObservabilityPage() {
   const [editing, setEditing] = useState<DashboardBlock | 'new' | null>(null)
   const qc = useQueryClient()
 
-  const dashboardKey = ['dashboard', projectId, env?.id]
+  const dashboardKey = keys.dashboard(projectId, env?.id)
   const dashboard = useQuery({
     queryKey: dashboardKey,
     queryFn: () => api.dashboard(projectId, env!.id),
@@ -48,10 +48,7 @@ export function ObservabilityPage() {
       qc.setQueryData(dashboardKey, { blocks })
       return { prev }
     },
-    onError: (e, _b, c) => {
-      qc.setQueryData(dashboardKey, c?.prev)
-      toast.error(errorMessage(e))
-    },
+    onError: (_e, _b, c) => qc.setQueryData(dashboardKey, c?.prev),
   })
 
   // Colour follows the service: its place in the project, whatever the block shows.

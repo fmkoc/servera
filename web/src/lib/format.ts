@@ -30,6 +30,11 @@ export function clockTime(iso: string, { seconds = true } = {}): string {
   return d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', ...(seconds && { second: '2-digit' }) })
 }
 
+/** A day and a time without the year, for an axis or a list of recent moments: "4 Mar, 17:05". */
+export function dayTime(iso: string): string {
+  return new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
 export function duration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '—'
   const s = Math.round(ms / 1000)
