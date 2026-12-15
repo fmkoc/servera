@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
 
@@ -91,7 +92,7 @@ func (s *Server) copyService(ctx context.Context, c *railwayClient, projectID uu
 }
 
 func (s *Server) copyFromRailway(ctx context.Context, c *railwayClient, rwEnvID, rwServiceID string, sv Service, envID uuid.UUID, engine string) ([]protocol.ImportCount, error) {
-	port := map[string]int{"postgres": 5432, "mongo": 27017, "redis": 6379, "mysql": 3306}[engine]
+	port := dbengine.Of(engine).Port
 	s.importLog(ctx, sv, envID, "Waiting for %s to run before copying its data from Railway", sv.Name)
 	dep, err := s.waitActive(ctx, sv.ID, envID, 15*time.Minute)
 	if err != nil {

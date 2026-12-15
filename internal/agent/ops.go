@@ -24,6 +24,7 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/offsite"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
@@ -246,8 +247,9 @@ MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQLDUMP" -h 127.0.0.1 -u root --single-tran
 const mysqlStripGTID = `awk '/^SET @@GLOBAL.GTID_PURGED=/ { skip = 1 } skip { if (/;$/) skip = 0; next } { print }'`
 
 // mysqlTools finds the client tools of the image, MySQL's or MariaDB's (MariaDB 11 and later ship
-// no mysql* names), as $MYSQL, $MYSQLDUMP and $MYSQLADMIN.
-const mysqlTools = `MYSQL=$(command -v mysql || command -v mariadb); MYSQLDUMP=$(command -v mysqldump || command -v mariadb-dump); MYSQLADMIN=$(command -v mysqladmin || command -v mariadb-admin); `
+// no mysql* names), as $MYSQL, $MYSQLDUMP and $MYSQLADMIN. The agent is told the engine, which the
+// two share, so MySQL's name is tried first for both.
+const mysqlTools = `MYSQL=` + dbengine.MySQLClient + `; MYSQLDUMP=$(command -v mysqldump || command -v mariadb-dump); MYSQLADMIN=$(command -v mysqladmin || command -v mariadb-admin); `
 
 func restoreCommand(engine string) ([]string, error) {
 	switch engine {
@@ -617,7 +619,7 @@ counts "$src" "$tgt"; rm -f "$src" "$tgt"
 
 const redisImportScript = `set -e
 # Valkey's image has valkey-cli, Redis's redis-cli.
-cli=$(command -v valkey-cli || command -v redis-cli)
+cli=` + dbengine.RedisClient + `
 c() { "$cli" --no-auth-warning -a "$REDIS_PASSWORD" "$@"; }
 restore() { c replicaof no one >/dev/null 2>&1 || true; c config set masterauth "" >/dev/null 2>&1 || true; c config set masteruser "" >/dev/null 2>&1 || true; c config set rdb-version-check strict >/dev/null 2>&1 || true; }
 trap restore EXIT
@@ -657,7 +659,7 @@ func (r *Runtime) ImportDB(ctx context.Context, req protocol.ImportDBRequest) (*
 		}
 		port := u.Port()
 		if port == "" {
-			port = map[string]string{"redis": "6379", "mysql": "3306"}[req.Engine]
+			port = strconv.Itoa(dbengine.Of(req.Engine).Port)
 		}
 		pass, _ := u.User.Password()
 		env = []string{"SOURCE_HOST=" + u.Hostname(), "SOURCE_PORT=" + port, "SOURCE_USER=" + u.User.Username(), "SOURCE_PASSWORD=" + pass}

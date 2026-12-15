@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/model"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
@@ -169,7 +170,7 @@ func (s *Server) redisModulesInUse(ctx context.Context, t *dbTarget, keep []stri
 // redisHasTypeScript prints one key of the type $1, walking the keyspace in steps (SCAN ... TYPE,
 // which valkey-cli's --scan cannot filter by). Any answer that is not a SCAN reply is an error:
 // a check that cannot run must not read as "no data".
-const redisHasTypeScript = `c=$(command -v valkey-cli || command -v redis-cli)
+const redisHasTypeScript = `c=` + dbengine.RedisClient + `
 cur=0
 while :; do
   out=$(REDISCLI_AUTH="$REDIS_PASSWORD" "$c" --no-auth-warning SCAN "$cur" COUNT 1000 TYPE "$1") || exit 1
@@ -181,7 +182,7 @@ while :; do
 done`
 
 // redisListScript prints the first entry a listing command ($1) returns.
-const redisListScript = `c=$(command -v valkey-cli || command -v redis-cli)
+const redisListScript = `c=` + dbengine.RedisClient + `
 out=$(REDISCLI_AUTH="$REDIS_PASSWORD" "$c" --no-auth-warning "$1") || exit 1
 case "$out" in ERR*|WRONGTYPE*|NOPERM*) printf '%s\n' "$out" >&2; exit 1 ;; esac
 printf '%s\n' "$out" | head -n 1`
@@ -276,7 +277,7 @@ func (d *deployer) checkRedisImage(ctx context.Context, dep *Deployment, cfg *mo
 }
 
 // redisCompactScript rewrites the AOF (or saves the snapshot, without AOF) and waits for it.
-const redisCompactScript = `c=$(command -v valkey-cli || command -v redis-cli)
+const redisCompactScript = `c=` + dbengine.RedisClient + `
 a() { REDISCLI_AUTH="$REDIS_PASSWORD" "$c" --no-auth-warning "$@"; }
 if a INFO persistence | tr -d '\r' | grep -q '^aof_enabled:1'; then a BGREWRITEAOF >/dev/null 2>&1 || true; k=aof; else a BGSAVE >/dev/null 2>&1 || true; k=rdb; fi
 i=0

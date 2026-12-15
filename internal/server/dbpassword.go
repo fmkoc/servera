@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
 
@@ -88,18 +89,19 @@ func passwordVariable(engine string) string {
 
 // rotateCommand changes the password inside the database. The new password travels on
 // stdin, never on a command line; authentication uses the container's (old) environment.
-func rotateCommand(engine, newPassword string) ([]string, string) {
-	switch engine {
+func rotateCommand(template, newPassword string) ([]string, string) {
+	facts := dbengine.Of(template)
+	switch facts.Engine {
 	case "postgres":
 		// Local socket connections are trusted in the official image, so this works even if
 		// the stored password and the database already disagree.
 		return []string{"sh", "-c", `exec psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"`},
 			`ALTER USER CURRENT_USER WITH PASSWORD '` + newPassword + `';` + "\n"
 	case "mysql":
-		return []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec "$(command -v mysql || command -v mariadb)" -u root`},
+		return []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec "` + facts.Client + `" -u root`},
 			"ALTER USER IF EXISTS 'root'@'%' IDENTIFIED BY '" + newPassword + "';\nALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED BY '" + newPassword + "';\n"
 	case "redis":
-		return []string{"sh", "-c", `REDISCLI_AUTH="$REDIS_PASSWORD" exec "$(command -v valkey-cli || command -v redis-cli)"`},
+		return []string{"sh", "-c", `REDISCLI_AUTH="$REDIS_PASSWORD" exec "` + facts.Client + `"`},
 			"CONFIG SET requirepass " + newPassword + "\n"
 	case "mongo":
 		return []string{"sh", "-c", `exec mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin`},
@@ -237,7 +239,7 @@ func (s *Server) rotatePassword(ctx context.Context, sv Service, env Environment
 	newPassword := password(32)
 
 	// 1. Inside the database.
-	cmd, stdin := rotateCommand(engine, newPassword)
+	cmd, stdin := rotateCommand(sv.Template, newPassword)
 	out, code, err := s.execInDeployment(ctx, sv, dep, cmd, stdin)
 	if err == nil && code != 0 {
 		err = fmt.Errorf("exit %d: %s", code, strings.TrimSpace(out))
@@ -301,7 +303,7 @@ func (s *Server) rotatePassword(ctx context.Context, sv Service, env Environment
 	}
 	if err != nil {
 		// Put the old password back so the stored variables stay correct.
-		cmd, stdin := rotateCommand(engine, oldPassword)
+		cmd, stdin := rotateCommand(sv.Template, oldPassword)
 		if engine == "mongo" || engine == "mysql" || engine == "redis" {
 			// These authenticate with the container's environment, which still has the old
 			// password; after step 1 that no longer works, so authenticate with the new one.

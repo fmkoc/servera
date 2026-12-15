@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/model"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
@@ -157,7 +158,7 @@ type MySQLVersionInfo struct {
 }
 
 func (s *Server) mysqlVersionInfo(ctx context.Context, t *dbTarget) (*MySQLVersionInfo, error) {
-	res, err := s.dbExec(ctx, t, []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(command -v mysql || command -v mariadb)" -h 127.0.0.1 -u root -N -B -e "select version()"`},
+	res, err := s.dbExec(ctx, t, []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "` + dbengine.Of(t.sv.Template).Client + `" -h 127.0.0.1 -u root -N -B -e "select version()"`},
 		nil, "", 30*time.Second)
 	if err == nil && res.ExitCode != 0 {
 		err = errors.New(strings.TrimSpace(res.Stderr))

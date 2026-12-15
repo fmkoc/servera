@@ -97,6 +97,10 @@ check and a vulnerability scan on every pull request.
   ([ADR 0029](docs/adr/0029-pinned-images-and-version-catalog.md)). A weekly workflow refreshes each
   series' end of support from endoflife.date and opens a pull request; offering a new series means
   editing `offered` there, with the image, the upgrade path and a test that cover it.
+- **Database engine facts** (a template's engine, its port, its client's name, whether it takes an
+  import or point-in-time recovery) are in [`internal/dbengine`](internal/dbengine/dbengine.go), which
+  the server, the agent and the CLI read. What differs in how an engine does its work stays with that
+  work.
 - **Deployment statuses** are the `DeploymentStatus` constants in
   [`internal/server/store.go`](internal/server/store.go). Code and queries that ask for several take
   them from the named sets there (`inProgressStatuses()`, `runningStatuses()`, …): a query passes its

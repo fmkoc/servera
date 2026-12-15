@@ -15,6 +15,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/protocol"
 )
 
@@ -34,16 +35,17 @@ type execMsg struct {
 	Message string `json:"message,omitempty"`
 }
 
-// dbShell is the database client command for an engine, run inside its own container, so
+// dbShell is the database client command for a template, run inside its own container, so
 // nothing has to be installed locally.
-func dbShell(engine string) ([]string, error) {
-	switch engine {
+func dbShell(template string) ([]string, error) {
+	facts := dbengine.Of(template)
+	switch facts.Engine {
 	case "postgres":
 		return []string{"sh", "-c", `PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"`}, nil
 	case "mysql":
-		return []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec "$(command -v mysql || command -v mariadb)" -h 127.0.0.1 -u root "$MYSQL_DATABASE"`}, nil
+		return []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec "` + facts.Client + `" -h 127.0.0.1 -u root "$MYSQL_DATABASE"`}, nil
 	case "redis":
-		return []string{"sh", "-c", `REDISCLI_AUTH="$REDIS_PASSWORD" exec "$(command -v valkey-cli || command -v redis-cli)"`}, nil
+		return []string{"sh", "-c", `REDISCLI_AUTH="$REDIS_PASSWORD" exec "` + facts.Client + `"`}, nil
 	case "mongo":
 		return []string{"sh", "-c", `exec mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin`}, nil
 	}
@@ -70,7 +72,7 @@ func (s *Server) execWS(w http.ResponseWriter, r *http.Request) {
 	case "", "shell":
 		cmd = []string{"sh", "-c", "if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi"}
 	case "db":
-		if cmd, err = dbShell(engineOf(sv.Template)); err != nil {
+		if cmd, err = dbShell(sv.Template); err != nil {
 			writeError(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}

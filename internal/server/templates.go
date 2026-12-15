@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"github.com/tayfunerbilen/servera/internal/catalog"
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"math/big"
 	"slices"
 	"strconv"
@@ -50,7 +51,7 @@ var templates = []Template{
 		// The image is Servera's (ADR 0027), resolved per version by Server.instantiate.
 		Key: "postgres", Name: "PostgreSQL", Icon: "postgres", License: "PostgreSQL",
 		Description: "Relational database with pgvector, PostGIS, pg_cron, TimescaleDB and 90 more extensions, point-in-time recovery and daily backups.",
-		Port:        5432, MountPath: "/var/lib/postgresql", Versions: catalog.Offered("postgres"),
+		Port:        dbengine.Of("postgres").Port, MountPath: "/var/lib/postgresql", Versions: catalog.Offered("postgres"),
 		// Continuous WAL archiving for point-in-time recovery: every completed segment (and at
 		// least one per minute, archive_timeout) is copied to a local archive that the agent
 		// ships off-site. The archive lives on the same volume as the data; the off-site copy
@@ -79,7 +80,7 @@ var templates = []Template{
 		// loaded by the image's entrypoint, which also drops to the valkey user.
 		Key: "valkey", Name: "Redis (Valkey)", Icon: "redis", Image: valkeyImage(valkeyLatest), License: "BSD-3-Clause",
 		Description: "Redis-compatible in-memory store (Valkey, BSD licensed) with JSON, Search and Bloom filters. Persistence and daily backups enabled.",
-		Port:        6379, MountPath: "/data", Versions: catalog.Offered("valkey"),
+		Port:        dbengine.Of("valkey").Port, MountPath: "/data", Versions: catalog.Offered("valkey"),
 		command:   valkeyCommand,
 		variables: redisVariables,
 	},
@@ -89,7 +90,7 @@ var templates = []Template{
 		// above is the BSD-licensed fork, and the default.
 		Key: "redis", Name: "Redis", Icon: "redis", Image: redisImage(redisLatest), License: "AGPL-3.0",
 		Description: "Redis from its official image, with Search, JSON, time series and vector sets built in (AGPLv3). Persistence and daily backups enabled.",
-		Port:        6379, MountPath: "/data", Versions: catalog.Offered("redis"),
+		Port:        dbengine.Of("redis").Port, MountPath: "/data", Versions: catalog.Offered("redis"),
 		command:   redisCommand,
 		variables: redisVariables,
 	},
@@ -97,7 +98,7 @@ var templates = []Template{
 		// LTS releases only (ADR 0027): an innovation release cannot go back to an LTS.
 		Key: "mysql", Name: "MySQL", Icon: "mysql", Image: "mysql:" + mysqlLatest, License: "GPL-2.0",
 		Description: "MySQL LTS. Daily backups are enabled by default.",
-		Port:        3306, MountPath: "/var/lib/mysql", Versions: catalog.Offered("mysql"),
+		Port:        dbengine.Of("mysql").Port, MountPath: "/var/lib/mysql", Versions: catalog.Offered("mysql"),
 		variables: mysqlVariables,
 	},
 	{
@@ -105,7 +106,7 @@ var templates = []Template{
 		// Servera use the same ones; it upgrades its system tables itself after a version change.
 		Key: "mariadb", Name: "MariaDB", Icon: "mariadb", Image: "mariadb:" + mariadbLatest, License: "GPL-2.0",
 		Description: "MariaDB LTS, MySQL-compatible. Daily backups are enabled by default.",
-		Port:        3306, MountPath: "/var/lib/mysql", Versions: catalog.Offered("mariadb"),
+		Port:        dbengine.Of("mariadb").Port, MountPath: "/var/lib/mysql", Versions: catalog.Offered("mariadb"),
 		// Its binary log, off by default in MariaDB, is what point-in-time recovery replays (ADR 0036).
 		command: mariadbBinlogCommand,
 		variables: func(slug string) map[string]string {
@@ -117,7 +118,7 @@ var templates = []Template{
 	{
 		Key: "mongo", Name: "MongoDB", Icon: "mongo", Image: "mongo:8", License: "SSPL-1.0",
 		Description: "Document database. Note: MongoDB is licensed under the SSPL.",
-		Port:        27017, MountPath: "/data/db",
+		Port:        dbengine.Of("mongo").Port, MountPath: "/data/db",
 		variables: func(slug string) map[string]string {
 			return map[string]string{
 				"MONGO_INITDB_ROOT_USERNAME": "mongo",
@@ -142,19 +143,7 @@ func templateByKey(key string) (Template, bool) {
 }
 
 // engineOf maps a template to the backup engine the agent understands.
-func engineOf(template string) string {
-	switch template {
-	case "postgres":
-		return "postgres"
-	case "valkey", "redis":
-		return "redis"
-	case "mysql", "mariadb":
-		return "mysql"
-	case "mongo":
-		return "mongo"
-	}
-	return ""
-}
+func engineOf(template string) string { return dbengine.Of(template).Engine }
 
 func (t Template) config() model.ServiceConfig {
 	return model.ServiceConfig{

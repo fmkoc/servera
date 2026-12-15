@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 )
 
 // generateServeraTS renders a servera.json document as a readable servera.ts: databases
@@ -22,7 +24,6 @@ var (
 	// engineOption is the option a database function needs to name its template: redis() is
 	// Valkey unless it says engine "redis".
 	engineOption = map[string]string{"redis": "redis"}
-	defaultPorts = map[string]int{"postgres": 5432, "mysql": 3306, "mariadb": 3306, "valkey": 6379, "redis": 6379, "mongo": 27017}
 )
 
 func tsIdent(name string, used map[string]bool) string {
@@ -207,7 +208,7 @@ func generateServeraTS(doc iacDoc) string {
 			}
 		}
 		if len(s.TCPProxies) > 0 {
-			if fn != "service" && len(s.TCPProxies) == 1 && s.TCPProxies[0] == defaultPorts[s.Template] {
+			if fn != "service" && len(s.TCPProxies) == 1 && s.TCPProxies[0] == dbengine.Of(s.Template).Port {
 				opts["tcpProxy"] = true
 			} else {
 				ps := make([]any, len(s.TCPProxies))

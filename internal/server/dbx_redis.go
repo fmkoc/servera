@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 )
 
 // Redis (Valkey) for the database browser. Keys are listed with SCAN, never KEYS (which blocks
@@ -23,7 +25,7 @@ import (
 // redisCmd runs the image's CLI (valkey-cli, or redis-cli on Redis's own image) with the
 // container's password; arguments follow.
 func redisCmd(args ...string) []string {
-	return append([]string{"sh", "-c", `REDISCLI_AUTH="$REDIS_PASSWORD" exec "$(command -v valkey-cli || command -v redis-cli)" "$@"`, "sh"}, args...)
+	return append([]string{"sh", "-c", `REDISCLI_AUTH="$REDIS_PASSWORD" exec "` + dbengine.RedisClient + `" "$@"`, "sh"}, args...)
 }
 
 const luaHex = `local function hex(s) return (s:gsub('.', function(c) return string.format('%02x', string.byte(c)) end)) end

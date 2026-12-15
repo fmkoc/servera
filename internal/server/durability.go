@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/ids"
 	"github.com/tayfunerbilen/servera/internal/model"
 	"github.com/tayfunerbilen/servera/internal/offsite"
@@ -471,11 +472,12 @@ func (s *Server) pruneStandbyArchive(ctx context.Context, d Deployment, sv Servi
 // pointInTimeRestore creates a new Postgres service in the same environment whose data is
 // the source database as it was at target. The source is never modified.
 func (s *Server) pointInTimeRestore(ctx context.Context, src Service, envID uuid.UUID, target time.Time, by *uuid.UUID) (Service, error) {
-	if engineOf(src.Template) == "mysql" {
-		return s.mysqlPointInTimeRestore(ctx, src, envID, target, by)
-	}
-	if engineOf(src.Template) != "postgres" {
+	facts := dbengine.Of(src.Template)
+	if !facts.PointInTimeRecovery {
 		return Service{}, validationError{errors.New("point-in-time recovery is available for Postgres")}
+	}
+	if facts.Engine == dbengine.MySQL {
+		return s.mysqlPointInTimeRestore(ctx, src, envID, target, by)
 	}
 	if target.After(time.Now()) {
 		return Service{}, validationError{errors.New("the target time is in the future")}

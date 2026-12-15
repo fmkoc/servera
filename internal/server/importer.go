@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 	"github.com/tayfunerbilen/servera/internal/model"
 )
 
@@ -992,8 +993,8 @@ func newMigration(railwayProjectID string, plan *ImportPlan, res *ImportResult, 
 				continue
 			}
 			ms := MigrationService{RailwayID: sp.RailwayID, ServiceID: sv.ID, Name: sv.Name, Kind: sp.Kind}
-			if e := engineOf(sp.Template); sp.Kind == "database" && (e == "postgres" || e == "mysql" || e == "mongo" || e == "redis") {
-				ms.Engine = e
+			if facts := dbengine.Of(sp.Template); sp.Kind == "database" && facts.ImportFromURL {
+				ms.Engine = facts.Engine
 			}
 			me.Services = append(me.Services, ms)
 		}

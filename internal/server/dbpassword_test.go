@@ -6,14 +6,14 @@ import (
 )
 
 func TestRotateCommands(t *testing.T) {
-	for _, engine := range []string{"postgres", "mysql", "redis", "mongo"} {
-		key := passwordVariable(engine)
-		cmd, stdin := rotateCommand(engine, "NEWpw123")
+	for _, tpl := range templates {
+		key := passwordVariable(engineOf(tpl.Key))
+		cmd, stdin := rotateCommand(tpl.Key, "NEWpw123")
 		if key == "" || len(cmd) != 3 || !strings.Contains(stdin, "NEWpw123") {
-			t.Errorf("%s: key %q cmd %v stdin %q", engine, key, cmd, stdin)
+			t.Errorf("%s: key %q cmd %v stdin %q", tpl.Key, key, cmd, stdin)
 		}
 		if strings.Contains(strings.Join(cmd, " "), "NEWpw123") {
-			t.Errorf("%s: new password on the command line", engine)
+			t.Errorf("%s: new password on the command line", tpl.Key)
 		}
 	}
 	if passwordVariable("") != "" {

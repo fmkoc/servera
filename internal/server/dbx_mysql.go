@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/tayfunerbilen/servera/internal/dbengine"
 )
 
 // MySQL and MariaDB for the database browser (ADR 0026): every request is one script for the
@@ -21,8 +23,10 @@ import (
 // client's XML (it tells NULL from the text "NULL"); --binary-mode turns off the client's own
 // commands (system, source), so only SQL runs.
 
-// mysqlCmd runs the image's client (mariadb or mysql) as root on the default database.
-var mysqlCmd = []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec "$(command -v mariadb || command -v mysql)" -h 127.0.0.1 -u root --binary-mode --xml --default-character-set=utf8mb4 "$MYSQL_DATABASE"`}
+// mysqlCmd runs the image's client (mysql or mariadb) as root on the default database.
+func mysqlCmd(template string) []string {
+	return []string{"sh", "-c", `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec "` + dbengine.Of(template).Client + `" -h 127.0.0.1 -u root --binary-mode --xml --default-character-set=utf8mb4 "$MYSQL_DATABASE"`}
+}
 
 // mysqlMark separates Servera's statements from the person's in a query's output.
 const (
@@ -53,7 +57,7 @@ func (t *dbTarget) mysqlTimeout(d time.Duration) string {
 
 // myRun runs a script and returns the result sets it printed; a failure carries the server's words.
 func (s *Server) myRun(ctx context.Context, t *dbTarget, script string, timeout time.Duration) ([]myResult, bool, error) {
-	res, err := s.dbExec(ctx, t, mysqlCmd, nil, script, timeout+15*time.Second)
+	res, err := s.dbExec(ctx, t, mysqlCmd(t.sv.Template), nil, script, timeout+15*time.Second)
 	if err != nil {
 		return nil, false, err
 	}
