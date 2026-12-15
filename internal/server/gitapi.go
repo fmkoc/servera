@@ -14,11 +14,19 @@ import (
 // Git connections in the API (ADR 0044): the installation's administrator lists, adds and removes
 // them; adding one checks its token and gives it to the workspaces named.
 
+type gitConnectionParams struct {
+	ConnectionID uuid.UUID `path:"connectionID"`
+}
+
+type createGitConnectionRequest struct {
+	Kind       string      `json:"kind" enum:"gitlab,gitea"`
+	BaseURL    string      `json:"baseUrl"`
+	Token      string      `json:"token"`
+	Name       string      `json:"name,omitempty"`
+	Workspaces []uuid.UUID `json:"workspaces,omitempty" description:"Workspaces given access to the connection when it is created."`
+}
+
 func (s *Server) listGitConnections(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	conns, err := s.store.ListGitConnections(r.Context())
 	if err != nil {
 		s.fail(w, err)
@@ -36,18 +44,7 @@ func (s *Server) listGitConnections(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createGitConnection(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in struct {
-		Kind    string `json:"kind"`
-		BaseURL string `json:"baseUrl"`
-		Token   string `json:"token"`
-		Name    string `json:"name"`
-		// Workspaces the connection is given to at once (ADR 0042, 0044).
-		Workspaces []uuid.UUID `json:"workspaces"`
-	}
+	var in createGitConnectionRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -109,10 +106,6 @@ func (s *Server) createGitConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteGitConnection(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuidParam(r, "connectionID")
 	if err != nil {
 		s.fail(w, err)

@@ -239,10 +239,6 @@ func (s *Server) getVersion(w http.ResponseWriter, r *http.Request) {
 
 // postVersionCheck answers POST /system/version/check: look now instead of waiting.
 func (s *Server) postVersionCheck(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.cfg.UpdateCheck || !releaseCheckable(s.cfg.Version) {
 		writeError(w, http.StatusConflict, "update checks are off for this installation")
 		return

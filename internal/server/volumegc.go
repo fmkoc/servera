@@ -131,10 +131,6 @@ func (s *Server) forgetVolumeCopy(ctx context.Context, v gcVolume, nodeID uuid.U
 // POST /system/volume-gc: remove the data of deleted volumes past the grace period now
 // (installation owner).
 func (s *Server) volumeGCNow(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	out := s.collectVolumes(r.Context())
 	if out == nil {
 		out = []VolumeGCOutcome{}

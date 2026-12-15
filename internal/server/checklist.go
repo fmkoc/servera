@@ -17,16 +17,21 @@ const settingChecklistDismissed = "setup_checklist_dismissed"
 const settingOffsiteNoticeDismissed = "offsite_notice_dismissed"
 
 type checklistItem struct {
-	ID   string `json:"id"`
+	ID   string `json:"id" enum:"two-step,backups,recovery-key,notifications,cloudflare,github,project"`
 	Done bool   `json:"done"`
 }
 
 type checklist struct {
-	Items     []checklistItem `json:"items"`
+	Items     []checklistItem `json:"items" nullable:"false"`
 	Dismissed bool            `json:"dismissed"`
 	// OffsiteNotice: databases run and no off-site target is set, so losing the server loses their
 	// data; shown until a target is set or the owner dismisses it.
 	OffsiteNotice bool `json:"offsiteNotice"`
+}
+
+type putChecklistRequest struct {
+	Dismissed              *bool `json:"dismissed,omitempty"`
+	OffsiteNoticeDismissed *bool `json:"offsiteNoticeDismissed,omitempty"`
 }
 
 func (s *Server) exists(ctx context.Context, query string, args ...any) bool {
@@ -60,24 +65,13 @@ func (s *Server) setupChecklist(ctx context.Context) checklist {
 
 // GET /setup/checklist (owners).
 func (s *Server) getChecklist(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	writeJSON(w, http.StatusOK, s.setupChecklist(r.Context()))
 }
 
 // PUT /setup/checklist {dismissed?, offsiteNoticeDismissed?}: hide the checklist on Projects, or the
 // off-site notice (or show either again).
 func (s *Server) putChecklist(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in struct {
-		Dismissed              *bool `json:"dismissed"`
-		OffsiteNoticeDismissed *bool `json:"offsiteNoticeDismissed"`
-	}
+	var in putChecklistRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

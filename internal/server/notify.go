@@ -65,9 +65,9 @@ type channelConfig struct {
 type NotificationChannel struct {
 	ID             uuid.UUID       `json:"id"`
 	Name           string          `json:"name"`
-	Kind           string          `json:"kind"`
+	Kind           string          `json:"kind" enum:"webhook,slack,discord,telegram,email"`
 	Target         string          `json:"target"` // what it points at, without secrets
-	Events         []string        `json:"events"`
+	Events         []string        `json:"events" nullable:"false"`
 	Projects       []uuid.UUID     `json:"projects"`
 	Enabled        bool            `json:"enabled"`
 	LastStatus     string          `json:"lastStatus"`
@@ -495,29 +495,92 @@ func humanSize(b uint64) string {
 	return fmt.Sprintf("%d MB", b>>20)
 }
 
-// ---- API (owners) ---------------------------------------------------------------------------------
+// ---- Settings API -------------------------------------------------------------------------------
 
 type channelInput struct {
-	Name     string   `json:"name"`
-	Kind     string   `json:"kind"`
-	URL      string   `json:"url"`
-	BotToken string   `json:"botToken"`
-	ChatID   string   `json:"chatId"`
-	ChatName string   `json:"chatName"`
-	Email    string   `json:"email"`
-	Events   []string `json:"events"`
-	Projects []string `json:"projects"`
-	Enabled  *bool    `json:"enabled"`
+	Name     string   `json:"name,omitempty"`
+	URL      string   `json:"url,omitempty"`
+	BotToken string   `json:"botToken,omitempty"`
+	ChatID   string   `json:"chatId,omitempty"`
+	ChatName string   `json:"chatName,omitempty" description:"The Telegram chat's title, shown instead of its ID."`
+	Email    string   `json:"email,omitempty"`
+	Events   []string `json:"events,omitempty" description:"An empty list or a list containing * subscribes to all events."`
+	Projects []string `json:"projects,omitempty" description:"Project IDs. An empty list subscribes to all projects."`
+	Enabled  *bool    `json:"enabled,omitempty"`
 	// Checked: these settings just passed POST /settings/notifications/check, so the channel starts
 	// out as delivered rather than as never sent.
-	Checked bool `json:"checked"`
+	Checked bool `json:"checked,omitempty" description:"These settings just passed a check, so the channel starts out as delivered."`
+}
+
+type channelParams struct {
+	ChannelID uuid.UUID `path:"channelID" json:"-"`
+}
+
+type createChannelRequest struct {
+	channelInput
+	Kind string `json:"kind" enum:"webhook,slack,discord,telegram,email"`
+}
+
+type updateChannelRequest struct {
+	channelParams
+	channelInput
+	Kind string `json:"kind,omitempty" description:"Accepted for compatibility. The channel kind stays the same."`
+}
+
+type createChannelResponse struct {
+	Channel NotificationChannel `json:"channel"`
+	Secret  *string             `json:"secret,omitempty" description:"The signing secret, shown once when a webhook channel is created."`
+}
+
+type checkChannelRequest struct {
+	channelInput
+	Kind      string `json:"kind,omitempty" enum:"webhook,slack,discord,telegram,email" description:"Required unless channelId is given."`
+	ChannelID string `json:"channelId,omitempty" format:"uuid" description:"A saved channel to check with these changes. Empty fields keep its settings."`
+}
+
+type checkChannelResponse struct {
+	Error   string          `json:"error" description:"Empty when the message was delivered."`
+	Problem *channelProblem `json:"problem"`
+}
+
+type testChannelResponse struct {
+	checkChannelResponse
+	DurationMs int64 `json:"durationMs"`
+}
+
+type notificationSettings struct {
+	Channels       []NotificationChannel `json:"channels" nullable:"false"`
+	Events         []string              `json:"events" nullable:"false"`
+	PlatformEvents []string              `json:"platformEvents" nullable:"false"`
+	SMTP           smtpStatus            `json:"smtp"`
+	ActiveAlerts   []platformAlert       `json:"activeAlerts" nullable:"false"`
+}
+
+type putSMTPRequest struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+	From     string `json:"from"`
+	TLS      string `json:"tls,omitempty" enum:"starttls,tls,none," default:"starttls"`
+}
+
+type smtpStatus struct {
+	Configured bool    `json:"configured"`
+	Host       *string `json:"host,omitempty"`
+	Port       *int    `json:"port,omitempty"`
+	From       *string `json:"from,omitempty"`
+	TLS        *string `json:"tls,omitempty" enum:"starttls,tls,none,"`
+	Username   *string `json:"username,omitempty"`
+}
+
+type platformAlert struct {
+	Key     string    `json:"key"`
+	Message string    `json:"message"`
+	Since   time.Time `json:"since"`
 }
 
 func (s *Server) listChannels(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	chs, err := s.store.ListChannels(r.Context())
 	if err != nil {
 		s.fail(w, err)
@@ -525,31 +588,29 @@ func (s *Server) listChannels(w http.ResponseWriter, r *http.Request) {
 	}
 	var st smtpSettings
 	hasSMTP, _ := s.loadSealed(r.Context(), settingSMTP, &st)
-	alerts := []map[string]any{}
+	alerts := []platformAlert{}
 	rows, err := s.store.db.Query(r.Context(), `SELECT key, message, since FROM platform_alerts WHERE state='alerting' ORDER BY since`)
 	if err == nil {
 		for rows.Next() {
-			var k, m string
-			var since time.Time
-			if rows.Scan(&k, &m, &since) == nil {
-				alerts = append(alerts, map[string]any{"key": k, "message": m, "since": since})
+			var alert platformAlert
+			if rows.Scan(&alert.Key, &alert.Message, &alert.Since) == nil {
+				alerts = append(alerts, alert)
 			}
 		}
 		rows.Close()
 	}
-	smtpOut := map[string]any{"configured": hasSMTP}
+	var smtpOut smtpStatus
 	if hasSMTP {
-		smtpOut["host"], smtpOut["port"], smtpOut["from"], smtpOut["tls"], smtpOut["username"] = st.Host, st.Port, st.From, st.TLS, st.Username
+		smtpOut = smtpStatus{Configured: true, Host: &st.Host, Port: &st.Port, From: &st.From, TLS: &st.TLS, Username: &st.Username}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"channels": chs, "events": channelEvents(), "platformEvents": platformEvents, "smtp": smtpOut, "activeAlerts": alerts})
+	writeJSON(w, http.StatusOK, notificationSettings{
+		Channels: chs, Events: channelEvents(), PlatformEvents: platformEvents, SMTP: smtpOut, ActiveAlerts: alerts,
+	})
 }
 
 func (s *Server) applyChannelInput(r *http.Request, c *NotificationChannel, in channelInput) error {
 	if in.Name != "" {
 		c.Name = strings.TrimSpace(in.Name)
-	}
-	if c.Kind == "" {
-		c.Kind = in.Kind
 	}
 	switch c.Kind {
 	case "webhook", "slack", "discord":
@@ -630,17 +691,13 @@ func (s *Server) applyChannelInput(r *http.Request, c *NotificationChannel, in c
 }
 
 func (s *Server) createChannel(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in channelInput
+	var in createChannelRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
-	c := NotificationChannel{Enabled: true}
-	if err := s.applyChannelInput(r, &c, in); err != nil {
+	c := NotificationChannel{Kind: in.Kind, Enabled: true}
+	if err := s.applyChannelInput(r, &c, in.channelInput); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -654,18 +711,14 @@ func (s *Server) createChannel(w http.ResponseWriter, r *http.Request) {
 		c, _ = s.store.GetChannel(r.Context(), c.ID)
 	}
 	s.audit(r, nil, "notification_channel.create", "notification_channel", &c.ID, map[string]any{"kind": c.Kind, "target": c.Target})
-	out := map[string]any{"channel": c}
+	out := createChannelResponse{Channel: c}
 	if c.Kind == "webhook" {
-		out["secret"] = c.cfg.Secret // shown once
+		out.Secret = &c.cfg.Secret
 	}
 	writeJSON(w, http.StatusCreated, out)
 }
 
 func (s *Server) updateChannel(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuidParam(r, "channelID")
 	if err != nil {
 		s.fail(w, err)
@@ -676,13 +729,12 @@ func (s *Server) updateChannel(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var in channelInput
+	var in updateChannelRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
-	in.Kind = ""
-	if err := s.applyChannelInput(r, &c, in); err != nil {
+	if err := s.applyChannelInput(r, &c, in.channelInput); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -699,10 +751,6 @@ func (s *Server) updateChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuidParam(r, "channelID")
 	if err != nil {
 		s.fail(w, err)
@@ -717,10 +765,6 @@ func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) testChannel(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuidParam(r, "channelID")
 	if err != nil {
 		s.fail(w, err)
@@ -739,28 +783,22 @@ func (s *Server) testChannel(w http.ResponseWriter, r *http.Request) {
 		msg = err.Error()
 	}
 	s.store.recordChannelDelivery(r.Context(), c.ID, msg)
-	writeJSON(w, http.StatusOK, map[string]any{"error": msg, "problem": explainChannelError(c.Kind, msg), "durationMs": time.Since(start).Milliseconds()})
+	writeJSON(w, http.StatusOK, testChannelResponse{
+		checkChannelResponse: checkChannelResponse{Error: msg, Problem: explainChannelError(c.Kind, msg)},
+		DurationMs:           time.Since(start).Milliseconds(),
+	})
 }
 
 // checkChannel sends a test message with settings that are not saved yet: what a new channel would
 // be, or an existing one with the changes from Edit. The dialog saves only once it went through,
 // so a channel that cannot be reached is not added by mistake.
-//
-//	POST /settings/notifications/check  {kind, url, botToken, chatId, email, channelId?}
 func (s *Server) checkChannel(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in struct {
-		channelInput
-		ChannelID string `json:"channelId"`
-	}
+	var in checkChannelRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
 	}
-	c := NotificationChannel{Enabled: true}
+	c := NotificationChannel{Kind: in.Kind, Enabled: true}
 	if in.ChannelID != "" {
 		id, err := uuid.Parse(in.ChannelID)
 		if err != nil {
@@ -771,7 +809,6 @@ func (s *Server) checkChannel(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		in.Kind = ""
 	}
 	if err := s.applyChannelInput(r, &c, in.channelInput); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
@@ -785,19 +822,16 @@ func (s *Server) checkChannel(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendChannel(ctx, c, ev); err != nil {
 		msg = err.Error()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"error": msg, "problem": explainChannelError(c.Kind, msg)})
+	writeJSON(w, http.StatusOK, checkChannelResponse{Error: msg, Problem: explainChannelError(c.Kind, msg)})
 }
 
 func (s *Server) putSMTP(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in smtpSettings
-	if err := decode(r, &in); err != nil {
+	var req putSMTPRequest
+	if err := decode(r, &req); err != nil {
 		s.fail(w, err)
 		return
 	}
+	in := smtpSettings(req)
 	if in.Password == "" { // keep the stored password when the form leaves it empty
 		var cur smtpSettings
 		if ok, _ := s.loadSealed(r.Context(), settingSMTP, &cur); ok && cur.Host == in.Host && cur.Username == in.Username {

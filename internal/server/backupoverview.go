@@ -40,12 +40,12 @@ type recoveryKitSaved struct {
 	User string    `json:"user"`
 }
 
+type recoveryKitSavedResponse struct {
+	KitSavedAt time.Time `json:"kitSavedAt"`
+}
+
 // GET /settings/backups/overview
 func (s *Server) getBackupOverview(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	ctx := r.Context()
 	var o backupOverview
 	t, err := s.backupTarget(ctx)
@@ -76,10 +76,6 @@ func (s *Server) getBackupOverview(w http.ResponseWriter, r *http.Request) {
 // POST /settings/recovery-key/saved: the administrator says the recovery kit is kept somewhere
 // off this server. Audited; the Backups settings then show when.
 func (s *Server) markRecoveryKitSaved(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
@@ -90,7 +86,12 @@ func (s *Server) markRecoveryKitSaved(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, nil, "settings.recovery_kit.saved", "settings", nil, nil)
-	writeJSON(w, http.StatusOK, map[string]time.Time{"kitSavedAt": kit.At})
+	writeJSON(w, http.StatusOK, recoveryKitSavedResponse{KitSavedAt: kit.At})
+}
+
+type sftpHostKeyRequest struct {
+	Host string `json:"host"`
+	Port int    `json:"port,omitempty" description:"22 when left out."`
 }
 
 // sftpHostKey is a server's host key as the off-site target pins it, with its fingerprint to
@@ -109,17 +110,10 @@ var errGotHostKey = errors.New("host key received")
 // without running ssh-keyscan by hand. The administrator compares the fingerprint before saving
 // (trust on first use, as ssh does); the save still proves the target with a write and read.
 func (s *Server) fetchSFTPHostKey(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if !s.requireSession(w, r) {
 		return
 	}
-	var in struct {
-		Host string `json:"host"`
-		Port int    `json:"port"`
-	}
+	var in sftpHostKeyRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return

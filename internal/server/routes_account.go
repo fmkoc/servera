@@ -1,0 +1,83 @@
+package server
+
+import "net/http"
+
+var accountRoutes = []route{
+	// First-run setup and sign-in.
+	{Method: http.MethodGet, Path: "/setup", Access: accessPublic,
+		Response: setupStatus{}, Handler: (*Server).getSetup},
+	{Method: http.MethodPost, Path: "/setup", Access: accessPublic,
+		Description: "Creates the first owner and starts a session. Requires the installation's setup token.",
+		Request:     setupRequest{}, Response: User{}, Status: http.StatusCreated, Handler: (*Server).postSetup},
+	{Method: http.MethodPost, Path: "/auth/login", Access: accessPublic,
+		Description: "Starts a session or returns a challenge when the account uses two-step sign-in.",
+		Request:     loginRequest{}, Response: loginResponse{}, Handler: (*Server).login},
+	{Method: http.MethodPost, Path: "/auth/login/two-step", Access: accessPublic,
+		Description: "Completes sign-in with a challenge and an authenticator or recovery code.",
+		Request:     loginTwoStepRequest{}, Response: User{}, Handler: (*Server).loginTwoStep},
+	{Method: http.MethodPost, Path: "/auth/logout", Access: accessPublic,
+		Status: http.StatusNoContent, Handler: (*Server).logout},
+
+	// The signed-in account.
+	{Method: http.MethodGet, Path: "/me", Access: accessSignedIn,
+		Response: meResponse{}, Handler: (*Server).me},
+	{Method: http.MethodPatch, Path: "/me", Access: accessSignedIn,
+		Description: "Requires a dashboard session. Changes the account's name.",
+		Request:     updateMeRequest{}, Response: User{}, Handler: (*Server).updateMe},
+	{Method: http.MethodGet, Path: "/me/security", Access: accessSignedIn,
+		Description: "Requires a dashboard session.",
+		Response:    accountSecurity{}, Handler: (*Server).getAccountSecurity},
+	{Method: http.MethodPost, Path: "/me/password", Access: accessSignedIn,
+		Description: "Requires a dashboard session. Signs out the account's other sessions.",
+		Request:     changePasswordRequest{}, Status: http.StatusNoContent, Handler: (*Server).changePassword},
+	{Method: http.MethodPost, Path: "/me/two-step/setup", Access: accessSignedIn,
+		Description: "Requires a dashboard session. Creates a pending authenticator secret.",
+		Response:    twoStepSetup{}, Handler: (*Server).setupTwoStep},
+	{Method: http.MethodPost, Path: "/me/two-step/enable", Access: accessSignedIn,
+		Description: "Requires a dashboard session. Confirms the pending secret, signs out the account's other sessions and returns recovery codes once.",
+		Request:     twoStepCodeRequest{}, Response: recoveryCodesResponse{}, Handler: (*Server).enableTwoStep},
+	{Method: http.MethodPost, Path: "/me/two-step/disable", Access: accessSignedIn,
+		Description: "Requires a dashboard session. Signs out the account's other sessions.",
+		Request:     disableTwoStepRequest{}, Status: http.StatusNoContent, Handler: (*Server).disableTwoStep},
+	{Method: http.MethodPost, Path: "/me/two-step/recovery-codes", Access: accessSignedIn,
+		Description: "Requires a dashboard session. Replaces all existing recovery codes.",
+		Request:     newRecoveryCodesRequest{}, Response: recoveryCodesResponse{}, Handler: (*Server).newRecoveryCodes},
+	{Method: http.MethodDelete, Path: "/me/sessions/{sessionID}", Access: accessSignedIn,
+		Description: "Requires a dashboard session.",
+		Request:     accountSessionParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteAccountSession},
+
+	// Invitation links are public credentials.
+	{Method: http.MethodGet, Path: "/invites/{token}", Access: accessPublic,
+		Request: inviteParams{}, Response: invitation{}, Handler: (*Server).getInvite},
+	{Method: http.MethodPost, Path: "/invites/{token}/accept", Access: accessPublic,
+		Description: "An existing account accepts from its dashboard session, without a body. Creating an account requires a name and password.",
+		Request:     acceptInviteRequest{}, OptionalBody: true, Response: acceptedInvite{},
+		AlternateStatus: http.StatusCreated, AlternateResponse: createdInviteAccount{}, Handler: (*Server).acceptInvite},
+
+	// CLI device login.
+	{Method: http.MethodPost, Path: "/cli/login", Access: accessPublic,
+		Request: cliLoginStartRequest{}, OptionalBody: true, Response: cliLoginStartResponse{},
+		Status: http.StatusCreated, Handler: (*Server).cliLoginStart},
+	{Method: http.MethodGet, Path: "/cli/login/{deviceCode}", Access: accessPublic,
+		Description: "Returns 202 while approval is pending. An approved login delivers its token once.",
+		Request:     cliLoginPollParams{}, Response: cliLoginToken{},
+		AlternateStatus: http.StatusAccepted, AlternateResponse: pendingResponse{}, Handler: (*Server).cliLoginPoll},
+	{Method: http.MethodGet, Path: "/cli/login-info", Access: accessSignedIn,
+		Request: cliLoginInfoRequest{}, Response: cliLoginInfoResponse{}, Handler: (*Server).cliLoginInfo},
+	{Method: http.MethodPost, Path: "/cli/login/approve", Access: accessSignedIn,
+		Description: "Requires a dashboard session.",
+		Request:     cliLoginApproveRequest{}, Status: http.StatusNoContent, Handler: (*Server).cliLoginApprove},
+
+	// API tokens.
+	{Method: http.MethodGet, Path: "/tokens", Access: accessSignedIn,
+		Description: "Requires a dashboard session or an unrestricted token.",
+		Response:    []APIToken{}, Handler: (*Server).listTokens},
+	{Method: http.MethodPost, Path: "/tokens", Access: accessSignedIn,
+		Description: "Requires a dashboard session or an unrestricted token.",
+		Request:     createTokenRequest{}, Response: createTokenResponse{}, Status: http.StatusCreated, Handler: (*Server).createToken},
+	{Method: http.MethodGet, Path: "/tokens/current", Access: accessSignedIn,
+		Response: currentTokenResponse{}, Handler: (*Server).currentToken},
+	{Method: http.MethodDelete, Path: "/tokens/{tokenID}", Access: accessSignedIn,
+		Description: "Revokes one of the account's tokens. A restricted token can only revoke itself.",
+		Request:     tokenParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteToken},
+}

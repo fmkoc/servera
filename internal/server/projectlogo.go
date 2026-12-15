@@ -7,7 +7,7 @@ import (
 
 // GET /projects/{projectID}/logo: the project's logo, for anyone who sees the project.
 func (s *Server) projectLogo(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "viewer")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -28,7 +28,7 @@ func (s *Server) projectLogo(w http.ResponseWriter, r *http.Request) {
 // PUT /projects/{projectID}/logo: a square PNG or JPEG of at most 256 KiB, as for workspaces;
 // project admins and owners set it.
 func (s *Server) setProjectLogo(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -53,7 +53,7 @@ func (s *Server) setProjectLogo(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /projects/{projectID}/logo: back to the placeholder.
 func (s *Server) deleteProjectLogo(w http.ResponseWriter, r *http.Request) {
-	p, err := s.projectFromURL(r, "admin")
+	p, err := s.projectFromURL(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return

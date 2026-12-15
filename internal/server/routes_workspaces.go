@@ -16,10 +16,10 @@ var workspaceRoutes = []route{
 		Description: "The workspace must be empty and the caller must belong to another workspace.",
 		Request:     workspaceParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteWorkspace},
 	{Method: http.MethodGet, Path: "/workspaces/{workspaceID}/logo", Access: accessViewer,
-		Request: workspaceLogoParams{}, ResponseContentType: workspaceLogoContentTypes, Handler: (*Server).workspaceLogo},
+		Request: workspaceLogoParams{}, ResponseContentType: logoContentTypes, Handler: (*Server).workspaceLogo},
 	{Method: http.MethodPut, Path: "/workspaces/{workspaceID}/logo", Access: accessAdmin,
 		Description: "Uploads a square PNG or JPEG, 16 to 1024 pixels per side and at most 256 KiB.",
-		Request:     workspaceParams{}, RequestContentType: workspaceLogoContentTypes,
+		Request:     workspaceParams{}, RequestContentType: logoContentTypes,
 		Status: http.StatusNoContent, Handler: (*Server).setWorkspaceLogo},
 	{Method: http.MethodDelete, Path: "/workspaces/{workspaceID}/logo", Access: accessAdmin,
 		Request: workspaceParams{}, Status: http.StatusNoContent, Handler: (*Server).deleteWorkspaceLogo},
@@ -45,7 +45,8 @@ var workspaceRoutes = []route{
 		Request:     moveProjectRequest{}, Status: http.StatusNoContent, Handler: (*Server).moveProject},
 }
 
-const workspaceLogoContentTypes = logoPNG + "," + logoJPEG
+// logoContentTypes are what checkLogo accepts.
+const logoContentTypes = logoPNG + "," + logoJPEG
 
 type workspaceParams struct {
 	WorkspaceID uuid.UUID `path:"workspaceID" json:"-"`

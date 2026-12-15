@@ -350,7 +350,7 @@ func (s *Server) deleteTCPProxy(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if err := s.authorizeProject(r, sv.ProjectID, "member"); err != nil {
+	if err := s.authorizeProject(r, sv.ProjectID, routeAccess(r)); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -373,6 +373,11 @@ func (s *Server) deleteTCPProxy(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type updateTCPProxyRequest struct {
+	tcpProxyParams
+	RequireTLS *bool `json:"requireTls" nullable:"false"`
+}
+
 // PATCH /tcp-proxies/{proxyID} {"requireTls": true}: refuse or accept plaintext clients. Turning
 // it on also moves a public connection string that still has its old default to the TLS one.
 func (s *Server) updateTCPProxy(w http.ResponseWriter, r *http.Request) {
@@ -381,9 +386,7 @@ func (s *Server) updateTCPProxy(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		RequireTLS *bool `json:"requireTls"`
-	}
+	var in updateTCPProxyRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -402,7 +405,7 @@ func (s *Server) updateTCPProxy(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if err := s.authorizeProject(r, sv.ProjectID, "member"); err != nil {
+	if err := s.authorizeProject(r, sv.ProjectID, routeAccess(r)); err != nil {
 		s.fail(w, err)
 		return
 	}

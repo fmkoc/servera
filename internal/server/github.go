@@ -364,6 +364,25 @@ func truncate(s string, n int) string {
 
 // ---- manifest flow ----------------------------------------------------------------------------
 
+type githubStatusResponse struct {
+	Configured    bool                  `json:"configured"`
+	Webhooks      bool                  `json:"webhooks" description:"Whether GitHub can reach the installation at its public HTTPS URL."`
+	PublicURL     string                `json:"publicUrl"`
+	StaticToken   *bool                 `json:"staticToken,omitempty"`
+	App           *githubAppSummary     `json:"app,omitempty"`
+	InstallURL    string                `json:"installUrl,omitempty"`
+	Installations *[]githubInstallation `json:"installations,omitempty"`
+	Workspaces    *[]workspaceGitHub    `json:"workspaces,omitempty"`
+	Error         *string               `json:"error,omitempty"`
+}
+
+type githubAppSummary struct {
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Owner   string `json:"owner"`
+	HTMLURL string `json:"htmlUrl"`
+}
+
 func (s *Server) githubStatus(w http.ResponseWriter, r *http.Request) {
 	if s.denyRestricted(w, r) {
 		return
@@ -373,42 +392,64 @@ func (s *Server) githubStatus(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	out := map[string]any{"configured": a != nil, "webhooks": s.reachableFromInternet(), "publicUrl": s.publicURL()}
+	out := githubStatusResponse{Configured: a != nil, Webhooks: s.reachableFromInternet(), PublicURL: s.publicURL()}
 	// Which accounts and workspaces exist is the installation administrator's to see (ADR 0042).
 	if !s.isInstanceAdmin(r) {
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	out["staticToken"] = s.cfg.GitHubToken != ""
+	staticToken := s.cfg.GitHubToken != ""
+	out.StaticToken = &staticToken
 	if access, err := s.githubAccessList(r.Context()); err == nil {
-		out["workspaces"] = access
+		out.Workspaces = &access
 	}
 	if a != nil {
-		out["app"] = map[string]any{"slug": a.Slug, "name": a.Name, "owner": a.Owner, "htmlUrl": a.HTMLURL}
-		out["installUrl"] = "https://github.com/apps/" + a.Slug + "/installations/new"
+		out.App = &githubAppSummary{Slug: a.Slug, Name: a.Name, Owner: a.Owner, HTMLURL: a.HTMLURL}
+		out.InstallURL = "https://github.com/apps/" + a.Slug + "/installations/new"
 		insts, err := s.github.installations(r.Context(), true)
 		if err != nil {
-			out["error"] = err.Error()
+			msg := err.Error()
+			out.Error = &msg
 		}
 		if insts == nil {
 			insts = []githubInstallation{}
 		}
-		out["installations"] = insts
+		out.Installations = &insts
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
+type githubManifestRequest struct {
+	Organization string `json:"organization,omitempty"`
+	ReturnTo     string `json:"returnTo,omitempty" description:"The page to return to after setup, welcome or settings."`
+}
+
+type githubManifestResponse struct {
+	URL      string            `json:"url"`
+	Manifest githubAppManifest `json:"manifest"`
+	Webhooks bool              `json:"webhooks"`
+}
+
+type githubAppManifest struct {
+	Name               string                 `json:"name"`
+	URL                string                 `json:"url"`
+	RedirectURL        string                 `json:"redirect_url"`
+	SetupURL           string                 `json:"setup_url"`
+	SetupOnUpdate      bool                   `json:"setup_on_update"`
+	Public             bool                   `json:"public"`
+	DefaultPermissions map[string]string      `json:"default_permissions"`
+	HookAttributes     *githubManifestWebhook `json:"hook_attributes,omitempty"`
+	DefaultEvents      []string               `json:"default_events,omitempty"`
+}
+
+type githubManifestWebhook struct {
+	URL    string `json:"url"`
+	Active bool   `json:"active"`
+}
+
 // githubManifest returns the manifest and the GitHub URL the browser must POST it to.
 func (s *Server) githubManifest(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in struct {
-		Organization string `json:"organization"`
-		// ReturnTo is where the flow started, "welcome" or "settings": the browser comes back there.
-		ReturnTo string `json:"returnTo"`
-	}
+	var in githubManifestRequest
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	state := s.github.newFlow(in.ReturnTo)
 
@@ -420,14 +461,14 @@ func (s *Server) githubManifest(w http.ResponseWriter, r *http.Request) {
 	}
 	name += " " + hex.EncodeToString(randomBytes(2)) // app names are global on GitHub
 	webhooks := s.reachableFromInternet()
-	manifest := map[string]any{
-		"name":            name,
-		"url":             base,
-		"redirect_url":    base + "/api/v1/github/manifest/callback",
-		"setup_url":       base + "/api/v1/github/setup",
-		"setup_on_update": true,
-		"public":          false,
-		"default_permissions": map[string]string{
+	manifest := githubAppManifest{
+		Name:          name,
+		URL:           base,
+		RedirectURL:   base + "/api/v1/github/manifest/callback",
+		SetupURL:      base + "/api/v1/github/setup",
+		SetupOnUpdate: true,
+		Public:        false,
+		DefaultPermissions: map[string]string{
 			// Pull requests: write lets previews keep one comment with their links (ADR 0041).
 			"contents": "read", "metadata": "read", "statuses": "write", "pull_requests": "write", "checks": "read",
 		},
@@ -435,23 +476,32 @@ func (s *Server) githubManifest(w http.ResponseWriter, r *http.Request) {
 	// GitHub rejects webhook URLs it cannot reach, even inactive ones, so local installs
 	// create the app without webhooks and rely on polling.
 	if webhooks {
-		manifest["hook_attributes"] = map[string]any{"url": base + "/api/github/webhook", "active": true}
-		manifest["default_events"] = []string{"push", "pull_request", "check_suite", "status"}
+		manifest.HookAttributes = &githubManifestWebhook{URL: base + "/api/github/webhook", Active: true}
+		manifest.DefaultEvents = []string{"push", "pull_request", "check_suite", "status"}
 	}
 	target := "https://github.com/settings/apps/new?state=" + state
 	if in.Organization != "" {
 		target = "https://github.com/organizations/" + url.PathEscape(in.Organization) + "/settings/apps/new?state=" + state
 	}
 	s.audit(r, nil, "github.app.manifest", "settings", nil, map[string]any{"organization": in.Organization, "webhooks": webhooks})
-	writeJSON(w, http.StatusOK, map[string]any{"url": target, "manifest": manifest, "webhooks": webhooks})
+	writeJSON(w, http.StatusOK, githubManifestResponse{URL: target, Manifest: manifest, Webhooks: webhooks})
+}
+
+type githubManifestCallbackRequest struct {
+	Code  string `query:"code" required:"true"`
+	State string `query:"state" required:"true"`
+}
+
+type githubSetupRequest struct {
+	State string `query:"state"`
+}
+
+type githubRedirectResponse struct {
+	Location string `header:"Location" required:"true"`
 }
 
 // githubManifestCallback exchanges the one-time code for the app's credentials.
 func (s *Server) githubManifestCallback(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	code := r.URL.Query().Get("code")
 	flow, ok := s.github.takeFlow(r.URL.Query().Get("state"))
 	if !ok || code == "" {
@@ -536,10 +586,6 @@ func githubReturn(returnTo, result string) string {
 }
 
 func (s *Server) githubDisconnect(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	if _, err := s.store.db.Exec(r.Context(), `DELETE FROM settings WHERE key=$1`, settingGitHubApp); err != nil {
 		s.fail(w, err)
 		return
@@ -551,12 +597,27 @@ func (s *Server) githubDisconnect(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type gitReposRequest struct {
+	Workspace uuid.UUID `query:"workspace" required:"true"`
+}
+
+type gitBranchesRequest struct {
+	gitReposRequest
+	Repo string `query:"repo" required:"true" description:"A GitHub owner/name or the repository's HTTPS URL."`
+}
+
+type gitBranchesResponse struct {
+	DefaultBranch string   `json:"defaultBranch"`
+	Private       bool     `json:"private"`
+	Branches      []string `json:"branches" nullable:"false"`
+}
+
 // githubRepos lists repositories Servera can access, for the repository picker.
 func (s *Server) githubRepos(w http.ResponseWriter, r *http.Request) {
 	if s.denyRestricted(w, r) {
 		return
 	}
-	ws, err := s.githubWorkspace(r)
+	ws, err := s.githubWorkspace(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -650,7 +711,7 @@ func (s *Server) githubBranches(w http.ResponseWriter, r *http.Request) {
 	if s.denyRestricted(w, r) {
 		return
 	}
-	ws, err := s.githubWorkspace(r)
+	ws, err := s.githubWorkspace(r, routeAccess(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -664,7 +725,7 @@ func (s *Server) githubBranches(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"defaultBranch": def, "private": private, "branches": branches})
+	writeJSON(w, http.StatusOK, gitBranchesResponse{DefaultBranch: def, Private: private, Branches: branches})
 }
 
 var errRepoUnreadable = errors.New("Servera cannot read this repository: it does not exist, or it is private and no connection given to this workspace reaches it")

@@ -168,8 +168,8 @@ type rwService struct {
 // environment, the main one (production, else the first) first.
 type ImportPlan struct {
 	ProjectName  string           `json:"projectName"`
-	Environments []*ImportEnvPlan `json:"environments"`
-	Checklist    []string         `json:"checklist"`
+	Environments []*ImportEnvPlan `json:"environments" nullable:"false"`
+	Checklist    []string         `json:"checklist" nullable:"false"`
 	// Domains are the custom domains, with where their DNS points now (only in the preview).
 	Domains []ImportDomain `json:"domains"`
 }
@@ -180,7 +180,7 @@ type ImportDomain struct {
 	Hostname    string `json:"hostname"`
 	Service     string `json:"service"`
 	Environment string `json:"environment"`
-	State       string `json:"state"`
+	State       string `json:"state" enum:"unchecked,local,missing,elsewhere,proxied,ready,live,error"`
 	Provider    string `json:"provider,omitempty"`
 	DNSHost     string `json:"dnsHost,omitempty"`
 	// Cloudflare: the connected Cloudflare token can edit its zone.
@@ -192,9 +192,9 @@ type ImportDomain struct {
 type ImportEnvPlan struct {
 	RailwayID       string              `json:"railwayId"`
 	Name            string              `json:"name"`
-	Services        []ImportServicePlan `json:"services"`
-	SharedVariables []string            `json:"sharedVariables"`
-	Checklist       []string            `json:"checklist"`
+	Services        []ImportServicePlan `json:"services" nullable:"false"`
+	SharedVariables []string            `json:"sharedVariables" nullable:"false"`
+	Checklist       []string            `json:"checklist" nullable:"false"`
 
 	shared map[string]string
 }
@@ -205,13 +205,13 @@ type ImportServicePlan struct {
 	Kind          string              `json:"kind"` // app | database
 	Template      string              `json:"template,omitempty"`
 	Config        model.ServiceConfig `json:"config"`
-	Variables     []string            `json:"variables"` // names only
-	CustomDomains []string            `json:"customDomains"`
+	Variables     []string            `json:"variables" nullable:"false"` // names only
+	CustomDomains []string            `json:"customDomains" nullable:"false"`
 	GenerateURL   bool                `json:"generateDomain"`
 	DomainPort    int                 `json:"domainPort,omitempty"`
 	VolumeMount   string              `json:"volumeMount,omitempty"`
 	TCPProxyPorts []int               `json:"tcpProxyPorts,omitempty"` // application ports
-	Warnings      []string            `json:"warnings"`
+	Warnings      []string            `json:"warnings" nullable:"false"`
 
 	vars map[string]string
 	// railwayHosts are the service's Railway-generated domains (*.up.railway.app): they disappear
@@ -219,7 +219,19 @@ type ImportServicePlan struct {
 	railwayHosts []string
 }
 
-func (s *Server) railwayProjects(ctx context.Context, token string) ([]map[string]any, error) {
+type railwayProject struct {
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Services     int                  `json:"services"`
+	Environments []railwayEnvironment `json:"environments" nullable:"false"`
+}
+
+type railwayEnvironment struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (s *Server) railwayProjects(ctx context.Context, token string) ([]railwayProject, error) {
 	c := &railwayClient{token: token, http: &http.Client{Timeout: 60 * time.Second}}
 	var out struct {
 		Projects struct {
@@ -233,13 +245,13 @@ func (s *Server) railwayProjects(ctx context.Context, token string) ([]map[strin
 	if err != nil {
 		return nil, err
 	}
-	res := []map[string]any{}
+	res := make([]railwayProject, 0, len(out.Projects.Edges))
 	for _, e := range out.Projects.Edges {
-		envs := []map[string]string{}
+		envs := make([]railwayEnvironment, 0, len(e.Node.Environments.Edges))
 		for _, en := range e.Node.Environments.Edges {
-			envs = append(envs, map[string]string{"id": en.Node.ID, "name": en.Node.Name})
+			envs = append(envs, railwayEnvironment{ID: en.Node.ID, Name: en.Node.Name})
 		}
-		res = append(res, map[string]any{"id": e.Node.ID, "name": e.Node.Name, "services": len(e.Node.Services.Edges), "environments": envs})
+		res = append(res, railwayProject{ID: e.Node.ID, Name: e.Node.Name, Services: len(e.Node.Services.Edges), Environments: envs})
 	}
 	return res, nil
 }
@@ -525,8 +537,8 @@ type ImportResult struct {
 	Project Project `json:"project"`
 	// Environment is the main one; Environments are all, in the plan's order.
 	Environment  Environment   `json:"environment"`
-	Environments []Environment `json:"environments"`
-	Plan         *ImportPlan   `json:"plan"`
+	Environments []Environment `json:"environments" nullable:"false"`
+	Plan         ImportPlan    `json:"plan"`
 	Deployed     []string      `json:"deployed"` // "service (environment)" queued for deployment
 	// CopyingData names the databases whose data is being copied from Railway in the
 	// background; progress is in each one's deployment log.
@@ -655,7 +667,7 @@ func (s *Server) applyImport(ctx context.Context, workspaceID uuid.UUID, plan *I
 	// (see announceService), so services placed on different nodes find each other by name at
 	// their first start.
 	s.announceService(ctx)
-	res := &ImportResult{Project: p, Environment: main, Environments: envs, Plan: plan, services: map[string]Service{}}
+	res := &ImportResult{Project: p, Environment: main, Environments: envs, Plan: *plan, services: map[string]Service{}}
 	for id, e := range services {
 		res.services[id] = e.sv
 	}
@@ -817,9 +829,21 @@ func (s *Server) pointAtServera(p Project, env Environment, main bool, ep *Impor
 
 // ---- handlers ------------------------------------------------------------------------------
 
+type railwayProjectsRequest struct {
+	Token     string `json:"token"`
+	ProjectID string `json:"projectId,omitempty"`
+	importOptions
+}
+
 type importRequest struct {
 	Token     string `json:"token"`
 	ProjectID string `json:"projectId"`
+	importOptions
+}
+
+// importOptions also decodes options on the listing and preview routes for older callers
+// that send the same body to every step of the import.
+type importOptions struct {
 	// EnvironmentIDs picks the Railway environments to import; empty means all of them.
 	EnvironmentIDs []string `json:"environmentIds,omitempty"`
 	// EnvironmentID is the older single-environment form, still accepted.
@@ -849,7 +873,7 @@ func (s *Server) importRailwayProjects(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "a restricted token cannot import projects")
 		return
 	}
-	var in importRequest
+	var in railwayProjectsRequest
 	if err := decode(r, &in); err != nil || in.Token == "" {
 		writeError(w, http.StatusUnprocessableEntity, "a Railway API token is required")
 		return
@@ -936,7 +960,7 @@ func (s *Server) importRailway(w http.ResponseWriter, r *http.Request) {
 		}
 		wsID = wss[0].ID
 	}
-	if role, err := s.store.WorkspaceRole(r.Context(), uid, wsID); err != nil || !can(role, "member") {
+	if role, err := s.store.WorkspaceRole(r.Context(), uid, wsID); err != nil || !can(role, routeAccess(r)) {
 		s.fail(w, errForbidden)
 		return
 	}

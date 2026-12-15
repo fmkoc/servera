@@ -116,7 +116,25 @@ func (s *Store) setChannelConfig(ctx context.Context, id uuid.UUID, cfg channelC
 type telegramChat struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
-	Type  string `json:"type"` // private, group, supergroup or channel
+	Type  string `json:"type" enum:"private,group,supergroup,channel"`
+}
+
+type telegramBot struct {
+	Username string `json:"username"`
+	Name     string `json:"name"`
+}
+
+type telegramLookupRequest struct {
+	BotToken  string `json:"botToken,omitempty"`
+	ChannelID string `json:"channelId,omitempty" format:"uuid" description:"A saved channel whose bot token to use when botToken is empty."`
+}
+
+type telegramLookup struct {
+	Bot     *telegramBot    `json:"bot"`
+	Chats   []telegramChat  `json:"chats" nullable:"false"`
+	Problem *channelProblem `json:"problem,omitempty"`
+	// ListUnavailable: another program reads the bot's updates, so its chats cannot be listed.
+	ListUnavailable bool `json:"listUnavailable,omitempty" description:"The bot has a webhook set elsewhere, so its chats cannot be listed."`
 }
 
 type tgChat struct {
@@ -140,17 +158,8 @@ func (c tgChat) out() telegramChat {
 }
 
 // telegramChats is what the add dialog shows: who the bot is and which chats it can write to.
-//
-//	POST /settings/notifications/telegram  {botToken} or {channelId} (an existing channel's token)
 func (s *Server) telegramChats(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in struct {
-		BotToken  string `json:"botToken"`
-		ChannelID string `json:"channelId"`
-	}
+	var in telegramLookupRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -175,10 +184,10 @@ func (s *Server) telegramChats(w http.ResponseWriter, r *http.Request) {
 }
 
 // lookupTelegram asks Telegram who the bot is and which chats it can write to, newest first.
-func (s *Server) lookupTelegram(ctx context.Context, token string) map[string]any {
-	out := map[string]any{"bot": nil, "chats": []telegramChat{}}
+func (s *Server) lookupTelegram(ctx context.Context, token string) telegramLookup {
+	out := telegramLookup{Chats: []telegramChat{}}
 	if !telegramBotTokenRe.MatchString(token) {
-		out["problem"] = channelProblem{Summary: "This is not a bot token", Fix: "It looks like 123456789:AAH…, and @BotFather gives it when you make the bot."}
+		out.Problem = &channelProblem{Summary: "This is not a bot token", Fix: "It looks like 123456789:AAH…, and @BotFather gives it when you make the bot."}
 		return out
 	}
 	var bot struct {
@@ -186,10 +195,10 @@ func (s *Server) lookupTelegram(ctx context.Context, token string) map[string]an
 		FirstName string `json:"first_name"`
 	}
 	if err := s.telegramCall(ctx, token, "getMe", map[string]any{}, &bot); err != nil {
-		out["problem"] = explainChannelError("telegram", err.Error())
+		out.Problem = explainChannelError("telegram", err.Error())
 		return out
 	}
-	out["bot"] = map[string]string{"username": bot.Username, "name": bot.FirstName}
+	out.Bot = &telegramBot{Username: bot.Username, Name: bot.FirstName}
 
 	var updates []struct {
 		Message *struct {
@@ -212,10 +221,10 @@ func (s *Server) lookupTelegram(ctx context.Context, token string) map[string]an
 	var te *errTelegram
 	if errors.As(err, &te) && te.Code == http.StatusConflict {
 		// The bot already has a webhook (another program reads it): Servera cannot list its chats.
-		out["listUnavailable"] = true
+		out.ListUnavailable = true
 		return out
 	} else if err != nil {
-		out["problem"] = explainChannelError("telegram", err.Error())
+		out.Problem = explainChannelError("telegram", err.Error())
 		return out
 	}
 	// The latest word on each chat wins: a bot removed from a group is not offered it. A group that
@@ -256,13 +265,11 @@ func (s *Server) lookupTelegram(ctx context.Context, token string) map[string]an
 			gone[id] = slices.Contains([]string{"left", "kicked"}, u.MyChatMember.NewChatMember.Status)
 		}
 	}
-	list := []telegramChat{}
 	for i := len(chats) - 1; i >= 0; i-- { // newest first
 		if !gone[chats[i].ID] && !moved[chats[i].ID] {
-			list = append(list, chats[i])
+			out.Chats = append(out.Chats, chats[i])
 		}
 	}
-	out["chats"] = list
 	return out
 }
 

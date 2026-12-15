@@ -48,7 +48,7 @@ export function Destination() {
     const msg = isApiError(target.error) && target.error.status === 403 ? 'Only the installation’s admin manages backups.' : errorMessage(target.error)
     return <ErrorState message={msg} onRetry={() => void target.refetch()} />
   }
-  const current = target.data.configured ? target.data.target : null
+  const current = target.data.target ?? null
   const provider = current ? providerByID(guessProvider(current).id) : null
 
   return (
@@ -176,7 +176,7 @@ function DestinationDialog({
     onOpenChange(o)
   }
 
-  const body = (hostKey = d.hostKey): BackupTarget => {
+  const body = (hostKey = d.hostKey): Parameters<typeof api.putBackupTarget>[0] => {
     const prefix = d.prefix.trim() || undefined
     if (sftp) {
       return {

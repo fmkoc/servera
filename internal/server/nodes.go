@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -20,14 +21,72 @@ import (
 
 var nodeNameRe = model.Slugify
 
+type nodeParams struct {
+	NodeID uuid.UUID `path:"nodeID" json:"-"`
+}
+
+type createNodeRequest struct {
+	Name string `json:"name"`
+}
+
+type updateNodeRequest struct {
+	nodeParams
+	Schedulable *bool `json:"schedulable,omitempty"`
+}
+
+type nodeJoin struct {
+	Node        Node   `json:"node"`
+	Token       string `json:"token"`
+	JoinCommand string `json:"joinCommand"`
+}
+
+type drainNodeResponse struct {
+	Moved           []string `json:"moved" nullable:"false"`
+	NeedsVolumeMove []string `json:"needsVolumeMove" nullable:"false"`
+}
+
+type nodeSummary struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Status      string    `json:"status"`
+	Online      bool      `json:"online"`
+	Schedulable bool      `json:"schedulable"`
+}
+
+type clusterNode struct {
+	Node
+	Online    bool `json:"online"`
+	Workloads int  `json:"workloads"` // containers
+	// Services is how many services (by environment) have containers on the server; Volumes how
+	// many volumes are kept on it. ControlPlane: the server Servera itself runs on.
+	Services     int  `json:"services"`
+	Volumes      int  `json:"volumes"`
+	ControlPlane bool `json:"controlPlane"`
+}
+
+type listNodesResponse struct{}
+
+// nodeCapacity preserves the agent's report, including fields from other agent versions.
+type nodeCapacity struct{ json.RawMessage }
+
+// nodeCapacitySchema describes the known parts of the stored report. A node that has
+// yet to join has an empty report; older agents may omit fields.
+type nodeCapacitySchema struct {
+	CPUs        int                     `json:"cpus,omitempty"`
+	MemoryBytes uint64                  `json:"memoryBytes,omitempty"`
+	DiskBytes   uint64                  `json:"diskBytes,omitempty"`
+	DiskFree    uint64                  `json:"diskFree,omitempty"`
+	Arch        string                  `json:"arch,omitempty"`
+	OS          string                  `json:"os,omitempty"`
+	Docker      string                  `json:"docker,omitempty"`
+	MemoryUsed  uint64                  `json:"memoryUsed,omitempty"`
+	CPUPercent  float64                 `json:"cpuPercent,omitempty"`
+	Load1       float64                 `json:"load1,omitempty"`
+	Storage     *protocol.StorageHealth `json:"storage,omitempty"`
+}
+
 func (s *Server) createNode(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
-	var in struct {
-		Name string `json:"name"`
-	}
+	var in createNodeRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -46,16 +105,12 @@ func (s *Server) createNode(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, nil, "node.create", "node", &n.ID, map[string]string{"name": name})
 	url := s.publicURL()
 	cmd := fmt.Sprintf("curl -fsSL %s/install.sh -o install.sh && sudo bash install.sh --join %s --node-token %s", url, url, tok)
-	writeJSON(w, http.StatusCreated, map[string]any{"node": n, "token": tok, "joinCommand": cmd})
+	writeJSON(w, http.StatusCreated, nodeJoin{Node: n, Token: tok, JoinCommand: cmd})
 }
 
 // rotateNodeToken issues a new token for an existing node (e.g. after reinstalling the
 // server). The old token stops working immediately.
 func (s *Server) rotateNodeToken(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	n, err := s.nodeFromURL(r)
 	if err != nil {
 		s.fail(w, err)
@@ -74,8 +129,8 @@ func (s *Server) rotateNodeToken(w http.ResponseWriter, r *http.Request) {
 	s.hub.Disconnect(n.ID, "node token rotated")
 	s.audit(r, nil, "node.token.rotate", "node", &n.ID, nil)
 	url := s.publicURL()
-	writeJSON(w, http.StatusOK, map[string]any{"node": n, "token": tok,
-		"joinCommand": fmt.Sprintf("curl -fsSL %s/install.sh -o install.sh && sudo bash install.sh --join %s --node-token %s", url, url, tok)})
+	writeJSON(w, http.StatusOK, nodeJoin{Node: n, Token: tok,
+		JoinCommand: fmt.Sprintf("curl -fsSL %s/install.sh -o install.sh && sudo bash install.sh --join %s --node-token %s", url, url, tok)})
 }
 
 func (s *Server) nodeFromURL(r *http.Request) (Node, error) {
@@ -87,18 +142,12 @@ func (s *Server) nodeFromURL(r *http.Request) (Node, error) {
 }
 
 func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	n, err := s.nodeFromURL(r)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	var in struct {
-		Schedulable *bool `json:"schedulable"`
-	}
+	var in updateNodeRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -117,10 +166,6 @@ func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
 // drainNode cordons a node and moves its stateless services to other nodes. Services with
 // a volume are reported; moving them copies data and is an explicit action per service.
 func (s *Server) drainNode(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	n, err := s.nodeFromURL(r)
 	if err != nil {
 		s.fail(w, err)
@@ -170,15 +215,11 @@ func (s *Server) drainNode(w http.ResponseWriter, r *http.Request) {
 		}
 		moved = append(moved, sv.Name)
 	}
-	s.audit(r, nil, "node.drain", "node", &n.ID, map[string]any{"moved": moved, "stateful": stateful})
-	writeJSON(w, http.StatusOK, map[string]any{"moved": moved, "needsVolumeMove": stateful})
+	s.audit(r, nil, "node.drain", "node", &n.ID, map[string][]string{"moved": moved, "stateful": stateful})
+	writeJSON(w, http.StatusOK, drainNodeResponse{Moved: moved, NeedsVolumeMove: stateful})
 }
 
 func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	n, err := s.nodeFromURL(r)
 	if err != nil {
 		s.fail(w, err)

@@ -64,9 +64,9 @@ type NodeVolume struct {
 
 // NodeContents is what GET /nodes/{nodeID}/services returns.
 type NodeContents struct {
-	Services []NodeService   `json:"services"`
-	Others   []NodeContainer `json:"others"`
-	Volumes  []NodeVolume    `json:"volumes"`
+	Services []NodeService   `json:"services" nullable:"false"`
+	Others   []NodeContainer `json:"others" nullable:"false"`
+	Volumes  []NodeVolume    `json:"volumes" nullable:"false"`
 	// Reported is false for a server that has not said what runs on it since Servera started.
 	Reported bool `json:"reported"`
 }
@@ -74,10 +74,6 @@ type NodeContents struct {
 // GET /nodes/{nodeID}/services: the services, other containers and volumes on one server, for the
 // installation's administrator (servers and every workspace's workloads are theirs, ADR 0042).
 func (s *Server) nodeServices(w http.ResponseWriter, r *http.Request) {
-	if !s.isInstanceAdmin(r) {
-		s.fail(w, errForbidden)
-		return
-	}
 	id, err := uuid.Parse(chi.URLParam(r, "nodeID"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "no such server")

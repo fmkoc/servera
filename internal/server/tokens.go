@@ -88,19 +88,28 @@ func (s *Store) DeleteAPIToken(ctx context.Context, userID, id uuid.UUID) error 
 	return err
 }
 
-// POST /tokens {name, role?, projects?: [id or name], expiresInDays?}
+type createTokenRequest struct {
+	Name          string   `json:"name"`
+	Role          string   `json:"role,omitempty" enum:"viewer,member,admin," description:"Maximum project role. Empty uses the user's role."`
+	Projects      []string `json:"projects,omitempty" description:"Project IDs, names or slugs. Empty allows all the user's projects."`
+	ExpiresInDays int      `json:"expiresInDays,omitempty" minimum:"0" maximum:"3650" description:"Zero means the token never expires."`
+}
+
+type createTokenResponse struct {
+	ExpiresAt *time.Time  `json:"expiresAt"`
+	ID        uuid.UUID   `json:"id"`
+	Projects  []uuid.UUID `json:"projects"`
+	Role      *string     `json:"role"`
+	Token     string      `json:"token" description:"Secret shown only when the token is created."`
+}
+
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 	p := principal(r.Context())
 	if p.Scope.restricted() {
 		writeError(w, http.StatusForbidden, "a restricted token cannot create tokens")
 		return
 	}
-	var in struct {
-		Name          string   `json:"name"`
-		Role          string   `json:"role"`
-		Projects      []string `json:"projects"`
-		ExpiresInDays int      `json:"expiresInDays"`
-	}
+	var in createTokenRequest
 	if err := decode(r, &in); err != nil {
 		s.fail(w, err)
 		return
@@ -158,7 +167,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), nil, &p.UserID, p.Kind, "token.create", "api_token", &id, map[string]any{"name": in.Name, "role": in.Role, "projects": projects, "expiresInDays": in.ExpiresInDays})
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id.String(), "token": tok, "role": role, "projects": projects, "expiresAt": expires})
+	writeJSON(w, http.StatusCreated, createTokenResponse{ID: id, Token: tok, Role: role, Projects: projects, ExpiresAt: expires})
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
@@ -173,6 +182,10 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, ts)
+}
+
+type tokenParams struct {
+	TokenID uuid.UUID `path:"tokenID" json:"-"`
 }
 
 func (s *Server) deleteToken(w http.ResponseWriter, r *http.Request) {
@@ -195,14 +208,31 @@ func (s *Server) deleteToken(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type currentSessionResponse struct {
+	Kind string `json:"kind" enum:"session"`
+}
+
+type currentAPITokenResponse struct {
+	ID       uuid.UUID   `json:"id"`
+	Kind     string      `json:"kind" enum:"token"`
+	Projects []uuid.UUID `json:"projects"`
+	Role     string      `json:"role" enum:"viewer,member,admin,"`
+}
+
+type currentTokenResponse struct{}
+
+func (currentTokenResponse) JSONSchemaAnyOf() []any {
+	return []any{currentSessionResponse{}, currentAPITokenResponse{}}
+}
+
 // GET /tokens/current: the token the request was made with (for `servera whoami`).
 func (s *Server) currentToken(w http.ResponseWriter, r *http.Request) {
 	p := principal(r.Context())
 	if p.Scope == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"kind": p.Kind})
+		writeJSON(w, http.StatusOK, currentSessionResponse{Kind: p.Kind})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"kind": p.Kind, "id": p.Scope.TokenID, "role": p.Scope.Role, "projects": p.Scope.Projects})
+	writeJSON(w, http.StatusOK, currentAPITokenResponse{Kind: p.Kind, ID: p.Scope.TokenID, Role: p.Scope.Role, Projects: p.Scope.Projects})
 }
 
 // denyRestricted refuses tokens limited to projects or a role on installation-level endpoints
