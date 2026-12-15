@@ -399,7 +399,10 @@ function ChatOption({ chat, on, onSelect }: { chat: TelegramChat; on: boolean; o
 export function ProblemNote({ problem, raw }: { problem: ChannelProblem; raw?: string }) {
   // It appears under the form, often below the fold of the dialog: bring it into view.
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [problem.summary])
+  // A block body: newer browsers return a promise here, which React would take for the cleanup.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [problem.summary])
   return (
     <div ref={ref} role="alert" className="flex flex-col gap-1.5 rounded-control bg-danger-soft px-3.5 py-3">
       <p className="text-body font-medium text-danger">{problem.summary.charAt(0).toUpperCase() + problem.summary.slice(1)}</p>
