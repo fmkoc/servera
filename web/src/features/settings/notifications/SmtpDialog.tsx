@@ -37,6 +37,7 @@ export function SmtpDialog({
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }))
   const save = useMutation({
     mutationFn: () => api.putSMTP({ ...form, port: Number(form.port) }),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       onSaved()

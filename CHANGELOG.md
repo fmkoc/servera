@@ -17,7 +17,8 @@ How to write an entry:
 
 ### Changed
 
-- **The charts' times have the same form as every other time**, whatever the browser's language.
+- **The charts' times and a release's date have the same form as every other**, whatever the
+  browser's language.
 
 ### Fixed
 
@@ -29,7 +30,10 @@ How to write an entry:
   longer fails a request now and then: a server kept accepting the other servers' edges for its
   old replicas only until the new deployment went live, not until every edge had switched to it.
   A domain with its own target port now reaches replicas on other servers too.
-- **A change to Observability's blocks that could not be saved is reported once**, not twice.
+- **An action that fails says so once.** In Settings, the workspace menu and Observability many
+  showed the same error twice.
+- **Copying your recovery codes says Copied only once they are on the clipboard.** It said so even
+  when the browser had refused.
 
 ## v0.1.0-rc.19 (2026-12-16)
 

@@ -13,7 +13,7 @@ import { Markdown } from '@/components/ui/Markdown'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { absoluteTime, relativeTime } from '@/lib/format'
+import { absoluteDate, absoluteTime, relativeTime } from '@/lib/format'
 import { useFlash } from '@/lib/motion'
 import { keys, meQuery, versionQuery } from '@/lib/queries'
 import type { Release, UpgradeInfo, VersionInfo } from '@/lib/types'
@@ -22,7 +22,6 @@ import { listClass, Section } from '@/components/Pane'
 const isRelease = (v: string) => /^v?\d+\.\d+\.\d+/.test(v)
 const same = (a: string, b: string) => a.replace(/^v/, '') === b.replace(/^v/, '')
 const noIdentity = { password: '', code: '' }
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 /**
  * Settings → Updates: whether Servera is up to date, the newest release's notes, each server's agent,
@@ -102,13 +101,13 @@ export function UpdatesSection() {
       {/* Every release an upgrade brings, newest first; when up to date, the running one's (ADR 0069). */}
       {vv.updateAvailable && latest && !running
         ? (vv.behind.length > 0 ? vv.behind : [latest]).map((r) => (
-            <ReleaseNotes key={r.version} release={r} info={`Released ${day(r.publishedAt)}. Read it for anything to do before upgrading.`} />
+            <ReleaseNotes key={r.version} release={r} info={`Released ${absoluteDate(r.publishedAt)}. Read it for anything to do before upgrading.`} />
           ))
         : vv.installed &&
           !running && (
             <ReleaseNotes
               release={vv.installed}
-              info={vv.upgradedAt ? `Installed ${day(vv.upgradedAt)}; released ${day(vv.installed.publishedAt)}.` : `Released ${day(vv.installed.publishedAt)}.`}
+              info={vv.upgradedAt ? `Installed ${absoluteDate(vv.upgradedAt)}; released ${absoluteDate(vv.installed.publishedAt)}.` : `Released ${absoluteDate(vv.installed.publishedAt)}.`}
             />
           )}
 
@@ -149,6 +148,7 @@ function Status({
   const [checked, flashChecked] = useFlash()
   const check = useMutation({
     mutationFn: api.checkVersion,
+    // The section shows a failure itself.
     meta: { silent: true },
     onSuccess: (fresh) => {
       qc.setQueryData(keys.version, fresh)
@@ -159,6 +159,7 @@ function Status({
   const [id, setId] = useState(noIdentity)
   const start = useMutation({
     mutationFn: () => api.startUpgrade(v.latest!.version, id.password, id.code),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)
@@ -366,6 +367,7 @@ function Servers({ v, u }: { v: VersionInfo; u: UpgradeInfo }) {
   const [id, setId] = useState(noIdentity)
   const upgrade = useMutation({
     mutationFn: () => api.upgradeNodes(id.password, id.code),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       setConfirm(false)

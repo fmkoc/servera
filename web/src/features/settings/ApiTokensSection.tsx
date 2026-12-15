@@ -52,10 +52,8 @@ export function ApiTokensSection() {
       toast.success(`${ids.length} ${ids.length === 1 ? 'sign-in' : 'sign-ins'} revoked`)
       void qc.invalidateQueries({ queryKey: keys.tokens })
     },
-    onError: (e) => {
-      toast.error(errorMessage(e))
-      void qc.invalidateQueries({ queryKey: keys.tokens })
-    },
+    // Those revoked before the failure are gone from the list.
+    onError: () => void qc.invalidateQueries({ queryKey: keys.tokens }),
   })
   const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? 'a deleted project'
 

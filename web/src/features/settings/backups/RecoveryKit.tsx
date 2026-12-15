@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, KeyRound } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { absoluteTime } from '@/lib/format'
 import { keys } from '@/lib/queries'
 import { SettingRow } from '@/components/Pane'
@@ -58,7 +57,6 @@ export function RecoveryKit() {
       download(kitText(k.identity, k.recipient), `servera-recovery-kit-${window.location.hostname}.txt`)
       setDownloaded(true)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const saved = useMutation({
     mutationFn: api.markRecoveryKitSaved,

@@ -8,12 +8,14 @@ import type { APIToken, Backup, Canvas, Deployment, EnvSyncRequest, ObsMetric, P
 export const keys = {
   setup: ['setup'] as const,
   me: ['me'] as const,
+  accountSecurity: ['account', 'security'] as const,
   signInOptions: ['sign-in', 'options'] as const,
   signInSettings: ['sign-in', 'settings'] as const,
   version: ['system', 'version'] as const,
   upgrade: ['system', 'upgrade'] as const,
   cloudflare: ['settings', 'cloudflare'] as const,
   github: ['settings', 'github'] as const,
+  gitConnections: ['settings', 'git', 'connections'] as const,
   functionRuntimes: ['functions', 'runtimes'] as const,
   functionActivity: (serviceId: string, environmentId: string) => ['functions', 'activity', serviceId, environmentId] as const,
   functionCode: (serviceId: string, environmentId: string) => ['functions', 'code', serviceId, environmentId] as const,
@@ -84,6 +86,13 @@ export const setupQuery = queryOptions({ queryKey: keys.setup, queryFn: api.getS
 export const versionQuery = queryOptions({ queryKey: keys.version, queryFn: api.version, staleTime: 60 * 60_000 })
 
 export const meQuery = queryOptions({ queryKey: keys.me, queryFn: api.me, staleTime: 5 * 60_000, retry: false })
+
+/** GitHub's App as the installation has it, and GitLab, Gitea and Forgejo by their access tokens (ADR 0044). */
+export const githubQuery = queryOptions({ queryKey: keys.github, queryFn: api.github })
+export const gitConnectionsQuery = queryOptions({ queryKey: keys.gitConnections, queryFn: api.gitConnections })
+export const cloudflareQuery = queryOptions({ queryKey: keys.cloudflare, queryFn: api.cloudflare })
+export const registriesQuery = (workspaceId: UUID) =>
+  queryOptions({ queryKey: keys.registries(workspaceId), queryFn: () => api.registries(workspaceId) })
 
 export const useTemplates = () => useQuery({ queryKey: keys.templates, queryFn: api.templates, staleTime: Infinity })
 export const useNodes = (refetchInterval: number | false = 5000) =>

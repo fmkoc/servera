@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { LockKeyhole } from 'lucide-react'
-import { api } from '@/lib/api'
-import { keys } from '@/lib/queries'
+import { registriesQuery } from '@/lib/queries'
 import { credentialFor } from '@/lib/registries'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -15,8 +14,7 @@ export function ImageRegistry({ image }: { image: string }) {
   const { current: workspace } = useWorkspace()
   const canSee = !!workspace && workspace.role !== 'viewer'
   const data = useQuery({
-    queryKey: keys.registries(workspace?.id ?? ''),
-    queryFn: () => api.registries(workspace!.id),
+    ...registriesQuery(workspace?.id ?? ''),
     enabled: canSee && !!image,
     staleTime: 60_000,
   })

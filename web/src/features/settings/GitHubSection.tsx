@@ -11,10 +11,10 @@ import { Field, Input } from '@/components/ui/Input'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
-import { gitConnectionsKey, githubAccounts } from '@/lib/githubAccounts'
+import { githubAccounts } from '@/lib/githubAccounts'
 import { GitServersSection } from './GitServersSection'
 import type { GitHubStatus } from '@/lib/types'
-import { keys } from '@/lib/queries'
+import { gitConnectionsQuery, githubQuery, keys } from '@/lib/queries'
 import { GitHubAccountMark } from '@/components/GitHubAccounts'
 import { CheckboxMark } from '@/components/ui/Checkbox'
 import { Dot, Section, listClass } from '@/components/Pane'
@@ -37,7 +37,7 @@ function postManifest(url: string, manifest: Record<string, unknown>) {
 
 export function GitHubSection() {
   const qc = useQueryClient()
-  const status = useQuery({ queryKey, queryFn: api.github })
+  const status = useQuery(githubQuery)
   const [org, setOrg] = useState('')
   // Other accounts may install it: more than one organization, or people (ADR 0042).
   const [shared, setShared] = useState(false)
@@ -60,14 +60,11 @@ export function GitHubSection() {
     // GitHub sends the browser back to where this started: a welcome step or Settings.
     mutationFn: () =>
       api.githubManifest(org.trim() || undefined, window.location.pathname.startsWith('/welcome') ? 'welcome' : 'settings', shared),
-    meta: { silent: true },
     onSuccess: (m) => postManifest(m.url, m.manifest),
-    onError: (err) => toast.error(errorMessage(err)),
   })
   const install = useMutation({
     mutationFn: api.githubInstallLink,
     onSuccess: (l) => window.location.assign(l.url),
-    onError: (err) => toast.error(errorMessage(err)),
   })
   const approve = useMutation({
     mutationFn: api.githubApprove,
@@ -75,7 +72,6 @@ export function GitHubSection() {
       toast.success(`${account} can be used by workspaces with every account`)
       void qc.invalidateQueries({ queryKey })
     },
-    onError: (err) => toast.error(errorMessage(err)),
   })
   const disconnect = useMutation({
     mutationFn: api.githubDisconnect,
@@ -286,12 +282,11 @@ export function GitHubSection() {
  */
 function GitHubAccessCard({ status }: { status: GitHubStatus }) {
   const qc = useQueryClient()
-  const connections = useQuery({ queryKey: gitConnectionsKey, queryFn: api.gitConnections })
+  const connections = useQuery(gitConnectionsQuery)
   const accounts = githubAccounts(status, connections.data)
   const save = useMutation({
     mutationFn: ({ id, list }: { id: string; list: string[] }) => api.setWorkspaceGitHub(id, list),
     onSuccess: () => qc.invalidateQueries({ queryKey }),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   if (accounts.length === 0 || !status.workspaces?.length) return null
   return (

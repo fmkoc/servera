@@ -9,10 +9,10 @@ import { Button } from '@/components/ui/Button'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { IconButton } from '@/components/ui/IconButton'
 import { Field, Input } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
-import { gitConnectionsKey, githubAccounts } from '@/lib/githubAccounts'
+import { api } from '@/lib/api'
+import { githubAccounts } from '@/lib/githubAccounts'
 import { cn } from '@/lib/cn'
-import { keys, meQuery, useIsAdmin, useProjects } from '@/lib/queries'
+import { gitConnectionsQuery, githubQuery, keys, meQuery, useIsAdmin, useProjects } from '@/lib/queries'
 import type { MyInvitation, Workspace } from '@/lib/types'
 import { setCurrentWorkspace, useWorkspace } from '@/lib/workspace'
 
@@ -152,7 +152,6 @@ function InvitationRow({ invitation: inv, onJoined }: { invitation: MyInvitation
       onJoined()
       toast.success(`You joined ${inv.workspace}`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const decline = useMutation({
     mutationFn: () => api.declineMyInvite(inv.id),
@@ -160,7 +159,6 @@ function InvitationRow({ invitation: inv, onJoined }: { invitation: MyInvitation
       await qc.invalidateQueries({ queryKey: keys.me })
       toast.success(`Declined the invitation to ${inv.workspace}`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <div className="flex items-center gap-3 rounded-card px-2.5 py-2">
@@ -186,8 +184,8 @@ function InvitationRow({ invitation: inv, onJoined }: { invitation: MyInvitation
  * unless unticked, so someone who works alone does nothing; untick for a client's workspace.
  */
 function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (ws: Workspace) => Promise<void> }) {
-  const github = useQuery({ queryKey: keys.github, queryFn: api.github, staleTime: 30_000 })
-  const connections = useQuery({ queryKey: gitConnectionsKey, queryFn: api.gitConnections, staleTime: 30_000 })
+  const github = useQuery({ ...githubQuery, staleTime: 30_000 })
+  const connections = useQuery({ ...gitConnectionsQuery, staleTime: 30_000 })
   const accounts = githubAccounts(github.data, connections.data)
   const [name, setName] = useState('')
   const [off, setOff] = useState<string[]>([])
@@ -198,7 +196,6 @@ function NewWorkspaceForm({ onCancel, onCreated }: { onCancel: () => void; onCre
         accounts.map((a) => a.id).filter((a) => !off.includes(a)),
       ),
     onSuccess: (ws) => onCreated(ws),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const go = (e: FormEvent) => {
     e.preventDefault()

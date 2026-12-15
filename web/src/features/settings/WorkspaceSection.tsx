@@ -8,7 +8,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { Input } from '@/components/ui/Input'
 import { Spinner } from '@/components/ui/Spinner'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { squareLogo } from '@/lib/logo'
 import { EmptyLogo } from '@/components/LogoPicker'
@@ -46,12 +46,10 @@ function LogoRow({ workspace }: { workspace: Workspace }) {
   const upload = useMutation({
     mutationFn: async (file: File) => api.setWorkspaceLogo(workspace.id, await squareLogo(file)),
     onSuccess: () => refreshMe(qc),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: () => api.deleteWorkspaceLogo(workspace.id),
     onSuccess: () => refreshMe(qc),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <SettingRow
@@ -110,10 +108,7 @@ function NameRow({ workspace }: { workspace: Workspace }) {
       await refreshMe(qc)
       flashSaved()
     },
-    onError: (e) => {
-      toast.error(errorMessage(e))
-      setName(workspace.name)
-    },
+    onError: () => setName(workspace.name),
   })
   const commit = () => {
     if (!name.trim()) return setName(workspace.name)
@@ -181,7 +176,6 @@ function DeleteRow({ workspace }: { workspace: Workspace }) {
       toast.success(`${workspace.name} deleted`)
       void navigate({ to: '/' })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const blocked = last ? 'This is your only workspace.' : n > 0 ? `It has ${n} ${n === 1 ? 'project' : 'projects'}.` : undefined
   return (

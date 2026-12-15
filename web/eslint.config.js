@@ -59,8 +59,6 @@ export default tseslint.config(
       'src/features/service/SettingsTab.tsx',
       'src/features/service/settings/ImageUpdate.tsx',
       'src/features/service/settings/SourcePickers.tsx',
-      'src/features/settings/AccountSection.tsx',
-      'src/features/settings/GitServersSection.tsx',
       'src/features/volume/VolumePanel.tsx',
       'src/lib/workspace.ts',
     ],

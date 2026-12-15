@@ -66,7 +66,6 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
   const setRole = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: Role }) => api.setMemberRole(workspace.id, userId, role),
     onSuccess: () => reload(),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: (userId: string) => api.removeMember(workspace.id, userId),
@@ -83,12 +82,10 @@ export function MembersSection({ workspace }: { workspace: Workspace }) {
       }
       await reload()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const revoke = useMutation({
     mutationFn: (id: string) => api.revokeInvite(workspace.id, id),
     onSuccess: () => reload(),
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   if (data.isPending) return <SkeletonRows rows={3} />
@@ -277,6 +274,7 @@ function InviteDialog({
   const [role, setRole] = useState<Role>('member')
   const invite = useMutation({
     mutationFn: () => api.createInvite(workspace.id, email.trim(), role),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: () => onInvited(),
   })

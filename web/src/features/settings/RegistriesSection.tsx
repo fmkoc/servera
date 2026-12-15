@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis, Package, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import docker from '@/assets/logos/docker.svg'
 import { GitHubMark, GitProviderMark } from '@/components/GitProviderMark'
 import { Button } from '@/components/ui/Button'
@@ -17,7 +16,7 @@ import { Ext, Steps } from '@/components/ui/Steps'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useFresh } from '@/lib/motion'
-import { keys } from '@/lib/queries'
+import { keys, registriesQuery } from '@/lib/queries'
 import type { ChannelProblem, RegistryCredential, Workspace } from '@/lib/types'
 import { Section, listClass } from '@/components/Pane'
 
@@ -30,7 +29,7 @@ export function RegistriesSection({ workspace }: { workspace: Workspace }) {
   const canManage = workspace.role === 'owner' || workspace.role === 'admin'
   const qc = useQueryClient()
   const key = keys.registries(workspace.id)
-  const data = useQuery({ queryKey: key, queryFn: () => api.registries(workspace.id) })
+  const data = useQuery(registriesQuery(workspace.id))
   const reload = () => qc.invalidateQueries({ queryKey: key })
   // The dialog: closed, adding (null) or changing a set. Each opening mounts a fresh one.
   const [dialog, setDialog] = useState<{ open: boolean; registry: RegistryCredential | null; n: number }>({ open: false, registry: null, n: 0 })
@@ -43,7 +42,6 @@ export function RegistriesSection({ workspace }: { workspace: Workspace }) {
       setRemoving(null)
       void reload()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   if (data.isPending) return <SkeletonRows rows={2} />
@@ -175,6 +173,7 @@ function RegistryDialog({
       registry
         ? api.updateRegistry(workspace.id, registry.id, { username, password, skipCheck })
         : api.createRegistry(workspace.id, { registry: host, username, password, skipCheck }),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (r) => {
       if (r.registry) {

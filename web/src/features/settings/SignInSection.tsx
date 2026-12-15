@@ -15,7 +15,7 @@ import { Field, Input, Select, Switch, Textarea } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { Ext, Steps } from '@/components/ui/Steps'
 import { api, errorMessage } from '@/lib/api'
-import { keys } from '@/lib/queries'
+import { githubQuery, keys } from '@/lib/queries'
 import type { GroupMapping, SaveSignInProviderRequest, SignInProvider } from '@/lib/types'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -39,7 +39,6 @@ export function SignInSection() {
       void refresh()
       toast.success(p.providersOnly ? 'Passwords are for administrators only' : 'Everyone can sign in with a password')
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: (p: Provider) => api.deleteSignInProvider(p.id),
@@ -48,7 +47,6 @@ export function SignInSection() {
       void refresh()
       toast.success(`${p.name} removed`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const s = settings.data
   return (
@@ -254,7 +252,7 @@ function ProviderForm({
   const [mappings, setMappings] = useState<GroupMapping[]>(provider?.groupMappings ?? [])
   const [requireGroup, setRequireGroup] = useState(provider?.requireGroup ?? false)
   const [problem, setProblem] = useState('')
-  const github = useQuery({ queryKey: keys.github, queryFn: api.github, enabled: preset === 'github' && !provider })
+  const github = useQuery({ ...githubQuery, enabled: preset === 'github' && !provider })
   const kind = preset === 'github' ? 'github' : preset === 'saml' ? 'saml' : 'oidc'
   const save = useMutation({
     mutationFn: (iss: string) => {
@@ -280,6 +278,8 @@ function ProviderForm({
       }
       return provider ? api.updateSignInProvider(provider.id, input) : api.createSignInProvider(input)
     },
+    // The form shows a failure itself.
+    meta: { silent: true },
     onSuccess: onSaved,
   })
   const go = (e: FormEvent) => {
@@ -574,7 +574,6 @@ function ScimRow({ provider, onChanged }: { provider: Provider; onChanged: () =>
       setOn(true)
       onChanged()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const stop = useMutation({
     mutationFn: () => api.deleteScimToken(provider.id),
@@ -584,7 +583,6 @@ function ScimRow({ provider, onChanged }: { provider: Provider; onChanged: () =>
       onChanged()
       toast.success('SCIM provisioning is off')
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <div className="flex items-center gap-3 border-t border-border pt-5">

@@ -8,7 +8,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { AUDIT_CATEGORIES, INSTALLATION_CATEGORIES, auditActor, auditSentence } from '@/lib/auditLog'
 import { cn } from '@/lib/cn'
-import { absoluteTime, dayLabel } from '@/lib/format'
+import { absoluteTime, clockTime, dayLabel } from '@/lib/format'
 import { keys, meQuery } from '@/lib/queries'
 import type { AuditActor, AuditEntry, Workspace } from '@/lib/types'
 import { Initials, Section, listClass } from '@/components/Pane'
@@ -134,7 +134,7 @@ function AuditRow({ entry: e }: { entry: AuditEntry }) {
         {e.project && <span className="text-fg-muted"> in {e.project}</span>}
       </p>
       <time dateTime={e.at} title={absoluteTime(e.at)} className="shrink-0 text-caption text-fg-muted tabular-nums">
-        {new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+        {clockTime(e.at, { seconds: false })}
       </time>
       <ChevronRight
         className={cn('size-3.5 shrink-0 text-fg-subtle transition-transform', open && 'rotate-90', !hasDetails && 'invisible')}

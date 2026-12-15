@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { absoluteDate } from '@/lib/format'
 import { keys, useIsAdmin, versionQuery } from '@/lib/queries'
 import { fixesSecurity, noticeOf, summary } from '@/lib/releaseNotes'
 
@@ -45,7 +46,7 @@ export function UpdateNotice() {
             ? `${v.current} → ${latest.version}. One upgrade takes you to the newest.`
             : security
               ? 'It fixes a security issue.'
-              : summary(latest.notes) || `Released ${new Date(latest.publishedAt).toLocaleDateString()}`
+              : summary(latest.notes) || `Released ${absoluteDate(latest.publishedAt)}`
         }
         actions={
           <>

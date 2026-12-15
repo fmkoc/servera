@@ -16,7 +16,12 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute')
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour')
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day')
-  return new Date(iso).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
+  return absoluteDate(iso)
+}
+
+/** A date alone, "4 Mar 2026". */
+export function absoluteDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function absoluteTime(iso: string | null | undefined, { seconds = true } = {}): string {

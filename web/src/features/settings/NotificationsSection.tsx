@@ -192,20 +192,16 @@ function ChannelRow({
   const everything = c.events.length >= d.events.length
   const update = useMutation({
     mutationFn: (input: Parameters<typeof api.updateNotificationChannel>[1]) => api.updateNotificationChannel(c.id, input),
-    meta: { silent: true },
     onSuccess: onChanged,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const [sent, flashSent] = useFlash(2400)
   const test = useMutation({
     mutationFn: () => api.testNotificationChannel(c.id),
-    meta: { silent: true },
     onSuccess: (r) => {
       if (r.error) toast.error(`${c.name}: ${r.problem?.summary ?? plainError(r.error)}`, { description: r.problem?.fix })
       else flashSent()
       onChanged()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const [label, tone, title] = !c.enabled

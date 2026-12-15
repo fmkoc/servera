@@ -92,6 +92,7 @@ export function ChannelDialog({
       if (!channel) return api.createNotificationChannel({ kind: kind!, ...input(), checked })
       return { channel: await api.updateNotificationChannel(channel.id, { ...input(), checked }), secret: undefined }
     },
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (r) => {
       onSaved(r.channel)
@@ -104,6 +105,7 @@ export function ChannelDialog({
   const reaches = !channel || ['url', 'botToken', 'chatId', 'email'].some((k) => k in input())
   const check = useMutation({
     mutationFn: () => api.checkNotificationChannel({ ...input(), ...(channel ? { channelId: channel.id } : { kind: kind! }) }),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (r) => {
       if (r.error) setProblem({ p: r.problem ?? { summary: r.error }, raw: r.error })

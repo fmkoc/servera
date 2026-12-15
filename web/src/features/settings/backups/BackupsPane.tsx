@@ -94,7 +94,6 @@ function ServeraDatabase() {
   const [fresh, markFresh] = useFresh(2400)
   const create = useMutation({
     mutationFn: api.createControlPlaneBackup,
-    meta: { silent: true },
     onSuccess: (b) => {
       if (b.error) toast.error(b.error)
       else {
@@ -103,7 +102,6 @@ function ServeraDatabase() {
       }
       void qc.invalidateQueries({ queryKey: keys.controlPlaneBackups })
     },
-    onError: (err) => toast.error(errorMessage(err)),
   })
   const rows = list.data ? (all ? list.data : list.data.slice(0, 5)) : []
 

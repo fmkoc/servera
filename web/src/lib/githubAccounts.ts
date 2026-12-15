@@ -1,8 +1,6 @@
 import { GIT_PROVIDER_NAMES } from './github'
 import type { GitConnection, GitHubStatus } from './types'
 
-export const gitConnectionsKey = ['settings', 'git', 'connections'] as const
-
 /**
  * An account a workspace may use (ADR 0042, 0044): a GitHub App installation, the static GitHub
  * token, or a GitLab, Gitea or Forgejo connection.

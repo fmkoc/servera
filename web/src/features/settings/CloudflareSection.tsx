@@ -12,7 +12,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useFlash } from '@/lib/motion'
-import { keys } from '@/lib/queries'
+import { cloudflareQuery, keys } from '@/lib/queries'
 import type { CloudflareZoneDomain, SourceConfig } from '@/lib/types'
 import { Group, Section } from '@/components/Pane'
 
@@ -27,7 +27,7 @@ const isDomainsQuery = (q: { queryKey: readonly unknown[] }) => q.queryKey[0] ==
  */
 export function CloudflareSection() {
   const qc = useQueryClient()
-  const status = useQuery({ queryKey: cloudflareKey, queryFn: api.cloudflare })
+  const status = useQuery(cloudflareQuery)
   const [replacing, setReplacing] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const disconnect = useMutation({
@@ -235,6 +235,7 @@ function TokenForm({ replacing, onDone }: { replacing: boolean; onDone: () => vo
   const [saved, flashSaved] = useFlash()
   const save = useMutation({
     mutationFn: () => api.saveCloudflare(token),
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: (st) => {
       qc.setQueryData(cloudflareKey, st)

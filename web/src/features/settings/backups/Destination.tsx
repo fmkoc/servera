@@ -31,9 +31,7 @@ export function Destination() {
   // Saving the stored target again runs the same write, read-back and delete test.
   const test = useMutation({
     mutationFn: api.putBackupTarget,
-    meta: { silent: true },
     onSuccess: flashTested,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: api.deleteBackupTarget,
@@ -210,6 +208,7 @@ function DestinationDialog({
 
   const save = useMutation({
     mutationFn: api.putBackupTarget,
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       toast.success('Destination saved: a test file was written, read back and deleted')
@@ -220,6 +219,7 @@ function DestinationDialog({
   // An SFTP server's key is read from the server and trusted once it is checked (as ssh asks).
   const readKey = useMutation({
     mutationFn: api.sftpHostKey,
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: (k) => {
       setOffered(k)

@@ -13,6 +13,7 @@ import { OtpInput } from '@/components/ui/OtpInput'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { api, errorMessage } from '@/lib/api'
+import { useCopy } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { signInStartURL } from '@/lib/signIn'
@@ -21,7 +22,6 @@ import { keys, meQuery } from '@/lib/queries'
 import type { AccountSecurity } from '@/lib/types'
 import { Dot, Initials, MoreRow, Section, SettingGroup, SettingRow, listClass } from '@/components/Pane'
 
-const SECURITY = ['account', 'security'] as const
 
 /** Your account (ADR 0034): who you are, two-step sign-in, the password, and where you are signed in. */
 export function AccountSection() {
@@ -48,16 +48,12 @@ function Profile() {
   const [saved, flashSaved] = useFlash(1800)
   const save = useMutation({
     mutationFn: () => api.updateMe({ name: value.trim() }),
-    meta: { silent: true },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.me })
       setName(null)
       flashSaved()
     },
-    onError: (e) => {
-      toast.error(errorMessage(e))
-      setName(null)
-    },
+    onError: () => setName(null),
   })
   if (!user) return <SkeletonRows rows={2} />
   const commit = () => {
@@ -96,13 +92,13 @@ function Profile() {
 /** Turns two-step sign-in on or off; also the welcome flow's first step. */
 export function TwoStepCard() {
   const qc = useQueryClient()
-  const sec = useQuery({ queryKey: SECURITY, queryFn: api.accountSecurity })
+  const sec = useQuery({ queryKey: keys.accountSecurity, queryFn: api.accountSecurity })
   const [codes, setCodes] = useState<string[]>()
   const [confirm, setConfirm] = useState<'disable' | 'codes'>()
   const refresh = () => {
-    void qc.invalidateQueries({ queryKey: SECURITY })
+    void qc.invalidateQueries({ queryKey: keys.accountSecurity })
     void qc.invalidateQueries({ queryKey: keys.me })
-    void qc.invalidateQueries({ queryKey: ['setup', 'checklist'] })
+    void qc.invalidateQueries({ queryKey: keys.checklist })
   }
 
   return (
@@ -169,10 +165,15 @@ export function TwoStepCard() {
 }
 
 function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
-  const setup = useMutation({ mutationFn: api.twoStepSetup, meta: { silent: true } })
+  const setup = useMutation({
+    mutationFn: api.twoStepSetup,
+    // The row shows a failure itself.
+    meta: { silent: true },
+  })
   const [code, setCode] = useState('')
   const enable = useMutation({
     mutationFn: (c: string) => api.twoStepEnable(c),
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: (r) => onEnabled(r.recoveryCodes),
   })
@@ -257,8 +258,8 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
 
 /** Recovery codes, shown once: each opens the account once when the phone is not at hand. */
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
-  const [copied, setCopied] = useState(false)
   const text = `Servera recovery codes (${window.location.host})\nEach works once, instead of a code from your authenticator app.\n\n${codes.join('\n')}\n`
+  const { copied, copy } = useCopy(text)
   return (
     <div>
       <p className="flex items-center gap-2.5 text-lead font-medium">
@@ -280,10 +281,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           variant="outline"
           className="bg-transparent"
           icon={copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          onClick={() => {
-            void navigator.clipboard.writeText(text)
-            setCopied(true)
-          }}
+          onClick={copy}
         >
           {copied ? 'Copied' : 'Copy'}
         </Button>
@@ -330,6 +328,7 @@ function ConfirmIdentity({
       await api.twoStepDisable({ password, code })
       return undefined
     },
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: (c) => {
       setPassword('')
@@ -401,12 +400,13 @@ function PasswordCard() {
   }
   const change = useMutation({
     mutationFn: () => api.changePassword({ current, new: next }),
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       setOpen(false)
       reset()
       toast.success('Password changed. Your other sessions were signed out.')
-      void qc.invalidateQueries({ queryKey: SECURITY })
+      void qc.invalidateQueries({ queryKey: keys.accountSecurity })
     },
   })
   return (
@@ -482,7 +482,7 @@ function deviceName(ua: string): string {
  * administrator's, is connected to one here, signed in, never by a provider claiming its address.
  */
 function ProviderRows() {
-  const sec = useQuery({ queryKey: SECURITY, queryFn: api.accountSecurity })
+  const sec = useQuery({ queryKey: keys.accountSecurity, queryFn: api.accountSecurity })
   // A connection that failed comes back here with why: said once, then dropped from the address.
   useEffect(() => {
     const u = new URL(window.location.href)
@@ -521,17 +521,15 @@ function ProviderRows() {
 
 function SessionsCard() {
   const qc = useQueryClient()
-  const sec = useQuery({ queryKey: SECURITY, queryFn: api.accountSecurity })
+  const sec = useQuery({ queryKey: keys.accountSecurity, queryFn: api.accountSecurity })
   const [confirmOthers, setConfirmOthers] = useState(false)
   const end = useMutation({
     mutationFn: api.endSession,
-    meta: { silent: true },
     onSuccess: (_r, id) => {
       toast.success(id === 'others' ? 'Signed out everywhere else' : 'Session signed out')
       setConfirmOthers(false)
-      void qc.invalidateQueries({ queryKey: SECURITY })
+      void qc.invalidateQueries({ queryKey: keys.accountSecurity })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   // This browser first, then the most recently active; a long list shows its first five.
   const list = [...((sec.data as AccountSecurity | undefined)?.sessions ?? [])].sort(
