@@ -21,9 +21,8 @@ const roleText = (role: Invitation['role']) => (role === 'owner' || role === 'ad
  * sign in to it, or join with the account already signed in.
  */
 export function InvitePage({ token }: { token: string }) {
-  const invitation = useQuery({ queryKey: ['invitation', token], queryFn: () => api.invitation(token), retry: false })
-  // Its own key: a 401 here means "nobody is signed in", and the app drops the shared one on a 401.
-  const me = useQuery({ queryKey: ['invitation', token, 'me'], queryFn: api.me, retry: false })
+  const invitation = useQuery({ queryKey: keys.invitation(token), queryFn: () => api.invitation(token), retry: false })
+  const me = useQuery({ queryKey: keys.invitationAccount(token), queryFn: api.me, retry: false })
   const qc = useQueryClient()
   const sso = useSignInOptions()
   const navigate = useNavigate()
@@ -36,6 +35,7 @@ export function InvitePage({ token }: { token: string }) {
   }
   const accept = useMutation({
     mutationFn: (input?: { name: string; password: string }) => api.acceptInvitation(token, input),
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: (res) => joined(res.workspaceId),
   })

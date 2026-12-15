@@ -37,6 +37,7 @@ export function LoginPage() {
   }
   const login = useMutation({
     mutationFn: api.login,
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: async (r) => {
       if ('twoStep' in r && r.twoStep === true && 'challenge' in r) {
@@ -120,6 +121,7 @@ function SecondStep({ challenge, onBack, onSignedIn }: { challenge: string; onBa
   const [code, setCode] = useState('')
   const verify = useMutation({
     mutationFn: (c: string) => api.loginTwoStep({ challenge, code: c }),
+    // The form shows a failure itself.
     meta: { silent: true },
     onSuccess: onSignedIn,
     onError: () => setCode(''),

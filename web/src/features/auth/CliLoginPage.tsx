@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ui/EmptyState'
 import { Field, Input } from '@/components/ui/Input'
 import { api, errorMessage } from '@/lib/api'
 import { relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import { AuthLayout } from './AuthLayout'
 
 /**
@@ -18,14 +19,14 @@ export function CliLoginPage() {
   const [code, setCode] = useState('')
 
   const info = useQuery({
-    queryKey: ['cli-login', code],
+    queryKey: keys.cliLogin(code),
     queryFn: () => api.cliLoginInfo(code),
     enabled: code !== '',
     retry: false,
-    meta: { silent: true },
   })
   const decide = useMutation({
     mutationFn: (approve: boolean) => api.cliLoginApprove({ userCode: code, approve }),
+    // The form shows a failure itself.
     meta: { silent: true },
   })
 

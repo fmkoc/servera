@@ -31,8 +31,6 @@ export default tseslint.config(
     // files off this list; the rule then holds for them, and for every new file.
     files: [
       'src/components/stackMarks.ts',
-      'src/features/auth/CliLoginPage.tsx',
-      'src/features/auth/InvitePage.tsx',
       'src/features/compose/ComposeImportPage.tsx',
       'src/features/database/DatabaseSection.tsx',
       'src/features/database/HealthView.tsx',
