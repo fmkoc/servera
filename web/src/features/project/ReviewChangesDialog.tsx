@@ -6,7 +6,6 @@ import { DialogContent, DialogFooter, DialogRoot } from '@/components/ui/Dialog'
 import { IconButton } from '@/components/ui/IconButton'
 import { Input } from '@/components/ui/Input'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { errorMessage } from '@/lib/api'
 import { changeCount, settingLabel, settingValue } from '@/lib/changes'
 import { cn } from '@/lib/cn'
 import { pluralize, relativeTime } from '@/lib/format'
@@ -100,7 +99,6 @@ function ReviewBody({
           onOpenChange(false)
           onDeployed?.()
         },
-        onError: (e) => toast.error(errorMessage(e)),
       },
     )
   }
@@ -206,7 +204,7 @@ function ServiceChanges({
     setUndoing(id)
     discard.mutate(
       { serviceId: service.id, ...what },
-      { onSuccess: onPutBack, onError: (e) => toast.error(errorMessage(e)), onSettled: () => setUndoing(null) },
+      { onSuccess: onPutBack, onSettled: () => setUndoing(null) },
     )
   }
   const extraSections = c.settings.filter((s) => s in sectionNames)

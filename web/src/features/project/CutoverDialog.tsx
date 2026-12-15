@@ -33,7 +33,7 @@ export function CutoverDialog({
 }) {
   const qc = useQueryClient()
   const plan = useQuery({
-    queryKey: [...keys.migration(projectId), 'cutover', environment.id],
+    queryKey: keys.cutoverPlan(projectId, environment.id),
     queryFn: () => api.cutoverPlan(projectId, environment.id),
     enabled: open,
     staleTime: 0,
@@ -58,6 +58,7 @@ export function CutoverDialog({
         token: token.trim() || undefined,
       })
     },
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: (m) => {
       qc.setQueryData(keys.migration(projectId), m)

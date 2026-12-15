@@ -24,7 +24,7 @@ import { AttentionMark } from '@/features/service/Attention'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { bytes, pluralize } from '@/lib/format'
-import { useNodes, useUpdateService } from '@/lib/queries'
+import { keys, useNodes, useUpdateService } from '@/lib/queries'
 import { pendingChanges } from '@/lib/pending'
 import { serviceStatusInfo } from '@/lib/status'
 import type { CanvasService, Connection } from '@/lib/types'
@@ -232,7 +232,7 @@ function ArrangeButton({ projectId, environmentId }: { projectId: string; enviro
   }
   const settle = async () => {
     glide()
-    await qc.invalidateQueries({ queryKey: ['canvas', projectId] })
+    await qc.invalidateQueries({ queryKey: keys.projectCanvases(projectId) })
     requestAnimationFrame(() => void flow.fitView({ duration: 450, maxZoom: 1, padding: '12%' }))
   }
   const arrange = useMutation({

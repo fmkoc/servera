@@ -1,12 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconButton } from '@/components/ui/IconButton'
 import { Input } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
 import { useFresh, withViewTransition } from '@/lib/motion'
@@ -39,7 +38,6 @@ export function EnvironmentsSection({
       setEditing(null)
       markFresh(v.id)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const del = useMutation({
     mutationFn: (e: Environment) => api.deleteEnvironment(projectId, e.id, e.name),

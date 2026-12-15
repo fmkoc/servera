@@ -22,8 +22,9 @@ How to write an entry:
 
 ### Fixed
 
-- **An action that fails in a service, or in a database's high availability, says so once**, not
-  twice.
+- **An action that fails says so once** in a service's and a project's settings, in previews and
+  webhooks, and in a database's high availability; many showed the same error twice.
+- **Discarding the changes of several services names every service that failed**, not only the first.
 
 ## v0.1.0-rc.20 (2026-12-16)
 

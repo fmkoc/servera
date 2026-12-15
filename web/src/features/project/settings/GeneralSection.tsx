@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/Input'
 import { toast } from 'sonner'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { useFlash } from '@/lib/motion'
 import { keys } from '@/lib/queries'
 import type { Project } from '@/lib/types'
@@ -83,7 +83,6 @@ function GitHubBuildLogs({ project }: { project: Project }) {
       void qc.invalidateQueries({ queryKey: keys.project(project.id) })
       toast.success(p.githubBuildLogs ? 'Failed builds show their log on GitHub' : 'Build logs stay in Servera')
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   return (
     <div className="mt-12 flex flex-col gap-3">
@@ -121,7 +120,6 @@ function MoveProject({ project }: { project: Project }) {
       setTo('')
       toast.success(`${project.name} moved to ${target?.name}`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   if (targets.length === 0) return null
   const here = workspaces.find((w) => w.id === project.workspaceId)

@@ -19,7 +19,7 @@ import { repoProvider } from '@/lib/github'
 import { GitProviderMark } from '@/components/GitProviderMark'
 import { BranchPicker, RepoPicker } from '@/components/RepoPicker'
 import { DockerMark, GitReposMark } from '@/components/SourceMarks'
-import { keys, useTemplates } from '@/lib/queries'
+import { keys, stacksQuery, useTemplates } from '@/lib/queries'
 import type { CanvasService, CreateServiceInput, Service, Template } from '@/lib/types'
 import { StackMark } from '@/components/StackMark'
 import type { ServiceTab } from '@/app/router'
@@ -63,6 +63,7 @@ export function CommandPalette({
   }
 
   const create = useMutation({
+    // A form shows a failure itself; the list, which cannot, says it in onError.
     meta: { silent: true },
     mutationFn: async ({ input, deploy, schedule }: { input: CreateServiceInput; deploy: boolean; schedule?: string }): Promise<Service> => {
       const pos = nextFreePosition(services)
@@ -82,7 +83,7 @@ export function CommandPalette({
       return svc
     },
     onSuccess: (svc) => {
-      void qc.invalidateQueries({ queryKey: ['canvas', projectId] })
+      void qc.invalidateQueries({ queryKey: keys.projectCanvases(projectId) })
       void qc.invalidateQueries({ queryKey: keys.projects })
       toast.success(`${svc.name} created`)
       close()
@@ -90,7 +91,6 @@ export function CommandPalette({
       onCreated(svc.id, svc.kind, mode === 'function' ? 'code' : undefined)
     },
     onError: (err) => {
-      // Template creations have no form to show the error in.
       if (mode === 'root') toast.error(errorMessage(err))
     },
   })
@@ -100,17 +100,15 @@ export function CommandPalette({
     create.mutate({ input: { template: 'bucket' }, deploy: false }) // the server creates the bucket
   }
 
-  const stacks = useQuery({ queryKey: ['stacks'], queryFn: api.stacks, staleTime: Infinity, enabled: open })
+  const stacks = useQuery({ ...stacksQuery, enabled: open })
   const stack = useMutation({
-    meta: { silent: true },
     mutationFn: (key: string) => api.createStack(projectId, key),
     onSuccess: (svcs) => {
-      void qc.invalidateQueries({ queryKey: ['canvas', projectId] })
+      void qc.invalidateQueries({ queryKey: keys.projectCanvases(projectId) })
       toast.success(`${svcs.map((s) => s.name).join(' and ')} created`)
       close()
       if (svcs[0]) onCreated(svcs[0].id, svcs[0].kind)
     },
-    onError: (err) => toast.error(errorMessage(err)),
   })
 
   const createTemplate = (t: Template, version?: string) => {

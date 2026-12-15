@@ -234,6 +234,7 @@ function useTokenAction<T>(fn: (token?: string) => Promise<T>, onDone: (r: T) =>
   const [token, setToken] = useState('')
   const run = useMutation({
     mutationFn: (t?: string) => fn(t),
+    // A missing token is asked for rather than reported; onError says the rest.
     meta: { silent: true },
     onSuccess: (r) => {
       setAsking(false)

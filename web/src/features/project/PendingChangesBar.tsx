@@ -32,7 +32,8 @@ export function PendingChangesBar({
   services: CanvasService[]
 }) {
   const deploy = useDeployChanges(projectId, environmentId)
-  const discard = useDiscardChanges(projectId, environmentId)
+  // Its messages name the services that failed.
+  const discard = useDiscardChanges(projectId, environmentId, { silent: true })
   const [discarding, setDiscarding] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [review, setReview] = useState(false)
@@ -62,7 +63,6 @@ export function PendingChangesBar({
             toast.success(res.deployments.length === 1 ? `Deploying ${waiting[0].service.name}` : `Deploying ${res.deployments.length} services`)
           }
         },
-        onError: (e) => toast.error(errorMessage(e)),
       },
     )
 
@@ -74,10 +74,8 @@ export function PendingChangesBar({
     const failed = results
       .map((r, i) => ({ r, name: waiting[i].service.name }))
       .filter((x) => x.r.status === 'rejected')
-    if (failed.length > 0) {
-      const f = failed[0]
-      toast.error(`${f.name}: ${errorMessage((f.r as PromiseRejectedResult).reason)}`)
-    } else toast.success('Changes discarded')
+    for (const f of failed) toast.error(`${f.name}: ${errorMessage((f.r as PromiseRejectedResult).reason)}`)
+    if (failed.length === 0) toast.success('Changes discarded')
   }
 
   const total = waiting.reduce((n, s) => n + pendingChanges(s).count, 0)

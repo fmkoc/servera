@@ -24,6 +24,7 @@ export function DangerSection({ project, environmentId }: { project: Project; en
   const [backupFailed, setBackupFailed] = useState<string | null>(null)
   const deleteProject = useMutation({
     mutationFn: (skipFinalBackup: boolean) => api.deleteProject(project.id, project.name, skipFinalBackup),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onError: (err) => setBackupFailed(finalBackupFailure(err)),
     onSuccess: () => {

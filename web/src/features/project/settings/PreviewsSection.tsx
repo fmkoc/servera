@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Select, Switch } from '@/components/ui/Input'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { repoLabel } from '@/lib/github'
 import { relativeTime } from '@/lib/format'
-import { keys, useIsAdmin } from '@/lib/queries'
+import { githubQuery, keys, useIsAdmin } from '@/lib/queries'
 import { useIsProjectAdmin } from '@/lib/workspace'
 import type { Environment, PreviewSettings, ProjectPreviews, PullRequestPreview } from '@/lib/types'
 import { SectionHeader } from './SettingsPage'
@@ -42,12 +42,10 @@ export function PreviewsSection({ projectId, environments }: { projectId: string
   const save = useMutation({
     mutationFn: (s: PreviewSettings) => api.setPreviews(projectId, s),
     onSuccess: done,
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const sync = useMutation({
     mutationFn: () => api.syncPreviews(projectId),
     onSuccess: done,
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const [turningOff, setTurningOff] = useState(false)
@@ -57,7 +55,7 @@ export function PreviewsSection({ projectId, environments }: { projectId: string
   const bases = environments.filter((e) => !e.preview)
   const change = (patch: Partial<PreviewSettings>) => save.mutate({ ...settings, ...patch })
   const live = d?.previews.filter((p) => p.state === 'active').length ?? 0
-  const github = useQuery({ queryKey: ['settings', 'github'], queryFn: api.github, staleTime: 30_000 })
+  const github = useQuery({ ...githubQuery, staleTime: 30_000 })
   const gh = github.data
   // What previews need: a way to read the repositories' Git server, and a service built from one.
   const hasRepo = (d?.repos.length ?? 0) > 0
@@ -386,7 +384,6 @@ function PullRequests({ projectId, previews, baseName }: { projectId: string; pr
       setApproving(null)
       toast.success(p.state === 'approval' ? `Deploying the new commit of #${p.number}` : `#${p.number} gets its preview`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   if (previews.length === 0) {
     return (

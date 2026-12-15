@@ -51,6 +51,9 @@ export const keys = {
   changeSets: (projectId: UUID, envId: UUID) => ['canvas', projectId, envId, 'change-sets'] as const,
   environmentComparison: (projectId: UUID, from: UUID, to: UUID) => ['canvas', projectId, to, 'compare', from] as const,
   migration: (projectId: UUID) => ['project', projectId, 'migration'] as const,
+  cutoverPlan: (projectId: UUID, envId: UUID) => ['project', projectId, 'migration', 'cutover', envId] as const,
+  webhooks: (projectId: UUID) => ['project', projectId, 'webhooks'] as const,
+  webhookDeliveries: (id: UUID | undefined) => ['webhook-deliveries', id] as const,
   /** The services whose image has a newer build. */
   imageUpdates: (projectId: UUID, envId: UUID) => ['image-updates', projectId, envId] as const,
   sharedVariables: (projectId: UUID, envId: UUID) => ['shared-variables', projectId, envId] as const,
@@ -404,10 +407,12 @@ export function useDiscardSome(projectId: UUID, envId: UUID) {
   })
 }
 
-export function useDiscardChanges(projectId: UUID, envId: UUID) {
+/** `silent`: the caller shows a failure itself, for several services at once. */
+export function useDiscardChanges(projectId: UUID, envId: UUID, { silent = false } = {}) {
   const invalidate = useInvalidateService()
   return useMutation({
     mutationFn: (serviceId: UUID) => api.discardChanges(serviceId, envId),
+    meta: { silent },
     onSuccess: (_d, serviceId) => invalidate(serviceId, envId, projectId),
   })
 }

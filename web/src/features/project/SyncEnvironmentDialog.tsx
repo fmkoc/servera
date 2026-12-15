@@ -103,7 +103,6 @@ function SyncBody({
           })
           onOpenChange(false)
         },
-        onError: (e) => toast.error(errorMessage(e)),
       },
     )
   }
