@@ -16224,6 +16224,10 @@
             },
             "type": "array"
           },
+          "dataCopy": {
+            "description": "Whether copyData brings this service's data along.",
+            "type": "boolean"
+          },
           "domainPort": {
             "type": "integer"
           },
@@ -16272,6 +16276,7 @@
           "variables",
           "customDomains",
           "generateDomain",
+          "dataCopy",
           "warnings"
         ],
         "type": "object"

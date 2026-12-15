@@ -4499,6 +4499,8 @@ export interface components {
         ImportServicePlan: {
             config: components["schemas"]["ServiceConfig"];
             customDomains: string[];
+            /** @description Whether copyData brings this service's data along. */
+            dataCopy: boolean;
             domainPort?: number;
             generateDomain: boolean;
             kind: string;

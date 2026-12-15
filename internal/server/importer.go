@@ -217,6 +217,7 @@ type ImportServicePlan struct {
 	DomainPort    int                 `json:"domainPort,omitempty"`
 	VolumeMount   string              `json:"volumeMount,omitempty"`
 	TCPProxyPorts []int               `json:"tcpProxyPorts,omitempty"` // application ports
+	DataCopy      bool                `json:"dataCopy" description:"Whether copyData brings this service's data along."`
 	Warnings      []string            `json:"warnings" nullable:"false"`
 
 	vars map[string]string
@@ -386,6 +387,7 @@ func mapRailwayService(name string, rs rwService) ImportServicePlan {
 			tpl, _ := templateByKey(t)
 			sp.Kind, sp.Template, sp.Config = "database", tpl.Key, tpl.config()
 			sp.VolumeMount = tpl.MountPath
+			sp.DataCopy = dbengine.Of(tpl.Key).ImportFromURL
 			// Keep credentials so existing connection strings stay valid, but use Servera's
 			// data directory layout.
 			delete(sp.vars, "PGDATA")
@@ -1019,8 +1021,8 @@ func newMigration(railwayProjectID string, plan *ImportPlan, res *ImportResult, 
 				continue
 			}
 			ms := MigrationService{RailwayID: sp.RailwayID, ServiceID: sv.ID, Name: sv.Name, Kind: sp.Kind}
-			if facts := dbengine.Of(sp.Template); sp.Kind == "database" && facts.ImportFromURL {
-				ms.Engine = facts.Engine
+			if sp.DataCopy {
+				ms.Engine = engineOf(sp.Template)
 			}
 			me.Services = append(me.Services, ms)
 		}

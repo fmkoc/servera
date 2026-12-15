@@ -34,7 +34,7 @@ func TestNewMigration(t *testing.T) {
 	web, pg, mysql := Service{ID: uuid.New(), Name: "web"}, Service{ID: uuid.New(), Name: "Postgres"}, Service{ID: uuid.New(), Name: "MySQL"}
 	plan := &ImportPlan{ProjectName: "Shop", Environments: []*ImportEnvPlan{
 		{RailwayID: "rw-prod", Name: "production", Services: []ImportServicePlan{
-			{RailwayID: "rw-web", Kind: "app"}, {RailwayID: "rw-pg", Kind: "database", Template: "postgres"}, {RailwayID: "rw-mysql", Kind: "database", Template: "mysql"},
+			{RailwayID: "rw-web", Kind: "app"}, {RailwayID: "rw-pg", Kind: "database", Template: "postgres", DataCopy: true}, {RailwayID: "rw-mysql", Kind: "database", Template: "mysql", DataCopy: true},
 		}},
 		{RailwayID: "rw-dev", Name: "development", Services: []ImportServicePlan{{RailwayID: "rw-web", Kind: "app"}}},
 	}}

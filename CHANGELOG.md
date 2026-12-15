@@ -21,6 +21,8 @@ How to write an entry:
 
 ### Fixed
 
+- **Copying MySQL, MariaDB and Redis data from Railway.** The import offered **Copy the database data
+  too** only when the project also had a Postgres, MongoDB or Valkey database.
 - **A standby refuses an import or a point-in-time restore** through the API with a clear reason: its
   data is its database's.
 

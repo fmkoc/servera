@@ -303,9 +303,7 @@ export function ImportRailwayDialog({ open, onOpenChange }: { open: boolean; onO
               <input type="checkbox" checked={deploy} onChange={(e) => setDeploy(e.target.checked)} />
               Deploy every service after the import, in every environment (databases first)
             </label>
-            {plan.environments.some((e) =>
-              e.services.some((s) => s.template === 'postgres' || s.template === 'mongo' || s.template === 'valkey'),
-            ) && (
+            {plan.environments.some((e) => e.services.some((s) => s.dataCopy)) && (
               <label className="flex items-start gap-2 text-body">
                 <input
                   type="checkbox"

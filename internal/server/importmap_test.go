@@ -56,6 +56,22 @@ func TestMapRailwayServicePrivateNameAlias(t *testing.T) {
 	}
 }
 
+// The plan says whose data the import can copy: every database, and no app.
+func TestMapRailwayServiceDataCopy(t *testing.T) {
+	for image, want := range map[string]string{
+		"ghcr.io/railwayapp-templates/postgres-ssl:16": "postgres", "mysql:8": "mysql", "mariadb:11": "mariadb",
+		"redis:7": "redis", "valkey/valkey:8": "valkey", "mongo:7": "mongo", "nginx:1": "",
+	} {
+		var rs rwService
+		if err := json.Unmarshal([]byte(`{"source":{"image":"`+image+`"}}`), &rs); err != nil {
+			t.Fatal(err)
+		}
+		if sp := mapRailwayService("svc", rs); sp.Template != want || sp.DataCopy != (want != "") {
+			t.Errorf("%s: template %q, dataCopy %v", image, sp.Template, sp.DataCopy)
+		}
+	}
+}
+
 // Variables that name a Railway-generated domain point at the Servera service after the import;
 // custom domains stay as they are.
 func TestPointAtServera(t *testing.T) {
