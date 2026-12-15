@@ -2,7 +2,10 @@ import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Popover'
 import { cn } from '@/lib/cn'
-import { isRelative, parseDuration, QUICK_RANGES, stamp, toLocalInput, zoneLabel } from './logFormat'
+import { absoluteTime } from '@/lib/format'
+import { isRelative, parseDuration, QUICK_RANGES, toLocalInput, zoneLabel } from './logFormat'
+
+const minute = (iso: string) => absoluteTime(iso, { seconds: false })
 
 /** The range: a quick one that moves with now, or a fixed From–Until. */
 export function RangePicker({
@@ -19,7 +22,7 @@ export function RangePicker({
   const quick = QUICK_RANGES.find((r) => r.id === from)
   const label = relative
     ? `Last ${quick?.label ?? from}`
-    : `${stamp(from).slice(0, 16)} – ${until ? stamp(until).slice(0, 16) : 'now'} ${zoneLabel()}`
+    : `${minute(from)} – ${until ? minute(until) : 'now'} ${zoneLabel()}`
   const [f, setF] = useState('')
   const [u, setU] = useState('')
 

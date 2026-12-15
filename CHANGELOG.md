@@ -11,6 +11,17 @@ How to write an entry:
   upgrading (a changed default, a manual step, a deprecation). Say "Nothing to do" otherwise.
 - At release time, rename **Unreleased** to the version and date: `## v0.2.0 (2027-01-15)`.
 
+## Unreleased
+
+### Changed
+
+- **Log times are written like every other time in the dashboard**, the day before the month and a
+  24-hour clock: `4 Mar 2026, 17:05:09`. Exported lines keep their ISO 8601 times.
+
+### Fixed
+
+- **Copying a page of logs says so when the browser refuses it**; it ended in silence before.
+
 ## v0.1.0-rc.17 (2026-12-15)
 
 ### Added

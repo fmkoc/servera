@@ -19,15 +19,15 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   return new Date(iso).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-export function absoluteTime(iso: string | null | undefined): string {
+export function absoluteTime(iso: string | null | undefined, { seconds = true } = {}): string {
   if (!iso) return ''
-  return new Date(iso).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'medium' })
+  return new Date(iso).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: seconds ? 'medium' : 'short' })
 }
 
-export function clockTime(iso: string): string {
+export function clockTime(iso: string, { seconds = true } = {}): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', ...(seconds && { second: '2-digit' }) })
 }
 
 export function duration(ms: number): string {

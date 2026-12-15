@@ -96,7 +96,8 @@ src/
 - **Dates and times go through `lib/format.ts`**, which writes them in one locale, `en-GB`: English
   words, the day before the month and a 24-hour clock. A format it lacks is added there.
 - **Copying goes through `CopyButton`, `CopyField` or `CopyInline`**; a control of another shape
-  uses their `useCopy` from `lib/clipboard.ts`.
+  uses their `useCopy` from `lib/clipboard.ts`, and one that closes as it copies, such as a menu's
+  item, its `copyText`, which says so in a toast.
 
 ## Styling and theming
 

@@ -7,12 +7,14 @@ import { projectLogsRoute } from '@/app/router'
 import { MenuContent, MenuItem, MenuLabel, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { api, errorMessage } from '@/lib/api'
+import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
-import { useCanvas, useProject } from '@/lib/queries'
+import { absoluteTime } from '@/lib/format'
+import { keys, useCanvas, useProject } from '@/lib/queries'
 import type { Environment, LogRecord } from '@/lib/types'
 import { Histogram } from './Histogram'
 import { LogDetail } from './LogDetail'
-import { download, exportLogs, isRelative, levelColor, stamp, zoneLabel } from './logFormat'
+import { download, exportLogs, isRelative, levelColor, zoneLabel } from './logFormat'
 import { RangePicker } from './RangePicker'
 import { SearchBox } from './SearchBox'
 
@@ -42,13 +44,13 @@ export function LogsPage() {
   )
 
   const attributes = useQuery({
-    queryKey: ['log-attributes', projectId, env?.id],
+    queryKey: keys.logAttributes(projectId, env?.id),
     queryFn: () => api.logAttributes(projectId, env!.id),
     enabled: !!env,
     staleTime: 60_000,
   })
   const histogram = useQuery({
-    queryKey: ['log-histogram', projectId, env?.id, q, from, until],
+    queryKey: keys.logHistogram(projectId, env?.id, q, from, until),
     queryFn: () => api.logHistogram(projectId, env!.id, { q, from, until }),
     enabled: !!env,
     refetchInterval: relative && live ? 10_000 : false,
@@ -64,7 +66,7 @@ export function LogsPage() {
     const lines = exporter.lines
     const text = exportLogs(lines, format)
     if (how === 'copy') {
-      void navigator.clipboard.writeText(text).then(() => toast.success(`${lines.length} lines copied`))
+      void copyText(text, `${lines.length} lines`)
     } else {
       download(`${name}.${format === 'text' ? 'log' : format === 'json' ? 'jsonl' : 'csv'}`, text, format === 'csv' ? 'text/csv' : 'text/plain')
     }
@@ -166,7 +168,7 @@ function LogStream({
   onLeaveContext: () => void
 }) {
   const first = useQuery({
-    queryKey: ['logs', projectId, env.id, q, from, until],
+    queryKey: keys.logs(projectId, env.id, q, from, until),
     queryFn: () => api.logs(projectId, env.id, { q, from, until, limit: 300 }),
     staleTime: Infinity,
     gcTime: 0,
@@ -422,7 +424,7 @@ function LogRow({
       )}
     >
       <span aria-hidden className="absolute inset-y-1 left-2 w-[3px] rounded-full" style={{ background: levelColor[log.level] }} />
-      <span className="text-fg-muted tabular-nums">{stamp(log.ts)}</span>
+      <span className="text-fg-muted tabular-nums">{absoluteTime(log.ts)}</span>
       <span className="truncate text-fg-muted" title={log.service}>
         {log.service}
       </span>

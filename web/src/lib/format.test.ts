@@ -6,7 +6,9 @@ const at = new Date(2026, 2, 4, 17, 5, 9).toISOString()
 
 test('writes dates with the day before the month and a 24-hour clock', () => {
   expect(absoluteTime(at)).toBe('4 Mar 2026, 17:05:09')
+  expect(absoluteTime(at, { seconds: false })).toBe('4 Mar 2026, 17:05')
   expect(clockTime(at)).toBe('17:05:09')
+  expect(clockTime(at, { seconds: false })).toBe('17:05')
   expect(relativeTime(at, new Date(2026, 5, 1).getTime())).toBe('4 Mar 2026')
 })
 

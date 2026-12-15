@@ -1,14 +1,12 @@
 import * as RT from '@radix-ui/react-tabs'
 import { ChevronDown, ChevronRight, ChevronUp, Copy, Ellipsis, Expand, Link2, Minimize2, X } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/Menu'
+import { copyText } from '@/lib/clipboard'
 import { cn } from '@/lib/cn'
+import { absoluteTime } from '@/lib/format'
 import type { LogRecord } from '@/lib/types'
-import { asJSON, levelColor, levelLabel, stamp } from './logFormat'
-
-const copy = (text: string, what: string) =>
-  void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error('Could not copy'))
+import { asJSON, levelColor, levelLabel } from './logFormat'
 
 const iconBtn =
   'inline-flex size-9 items-center justify-center rounded-control text-fg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-40 [&>svg]:size-4'
@@ -74,10 +72,10 @@ export function LogDetail({
               <Ellipsis />
             </MenuTrigger>
             <MenuContent align="end">
-              <MenuItem icon={<Copy />} onSelect={() => copy(json, 'Log')}>
+              <MenuItem icon={<Copy />} onSelect={() => void copyText(json, 'Log')}>
                 Copy Log as JSON
               </MenuItem>
-              <MenuItem icon={<Link2 />} onSelect={() => copy(permalink, 'Permalink')}>
+              <MenuItem icon={<Link2 />} onSelect={() => void copyText(permalink, 'Permalink')}>
                 Copy Permalink
               </MenuItem>
             </MenuContent>
@@ -91,7 +89,7 @@ export function LogDetail({
       <div className="px-5 pt-5">
         <p className="text-body text-fg-muted">{log.service}</p>
         <div className="mt-1 flex items-center gap-2.5">
-          <h2 className="font-mono text-title font-semibold tabular-nums">{stamp(log.ts)}</h2>
+          <h2 className="font-mono text-title font-semibold tabular-nums">{absoluteTime(log.ts)}</h2>
           <span
             className="rounded-xs px-2 py-0.5 text-caption font-semibold"
             style={{ color: levelColor[log.level], background: `color-mix(in srgb, ${levelColor[log.level]} 16%, transparent)` }}
@@ -122,7 +120,7 @@ export function LogDetail({
             <button
               type="button"
               aria-label="Copy message"
-              onClick={() => copy(log.message, 'Message')}
+              onClick={() => void copyText(log.message, 'Message')}
               className="absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-control text-fg-muted hover:bg-surface-3 hover:text-fg"
             >
               <Copy className="size-3.5" />
@@ -170,7 +168,7 @@ export function LogDetail({
           <button
             type="button"
             aria-label="Copy JSON"
-            onClick={() => copy(json, 'Log')}
+            onClick={() => void copyText(json, 'Log')}
             className="absolute top-8 right-8 inline-flex size-8 items-center justify-center rounded-control text-fg-muted hover:bg-surface-3 hover:text-fg"
           >
             <Copy className="size-4" />

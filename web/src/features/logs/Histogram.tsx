@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { absoluteTime, clockTime } from '@/lib/format'
 import type { LogHistogram } from '@/lib/types'
 import { levelColor } from './logFormat'
 
@@ -13,7 +14,7 @@ export function Histogram({ data, onPick }: { data: LogHistogram | undefined; on
   const buckets = data?.buckets ?? []
   const max = Math.max(1, ...buckets.map((b) => b.error + b.warn + b.info + b.debug))
   const stepMs = buckets.length > 1 ? new Date(buckets[1].ts).getTime() - new Date(buckets[0].ts).getTime() : 60_000
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const time = (iso: string) => clockTime(iso, { seconds: false })
 
   return (
     <div className="relative">
@@ -54,7 +55,7 @@ export function Histogram({ data, onPick }: { data: LogHistogram | undefined; on
           className="pointer-events-none absolute top-14 z-20 min-w-44 -translate-x-1/2 rounded-control bg-material px-3 py-2 text-caption shadow-pop backdrop-blur-xl"
           style={{ left: `${((hover + 0.5) / buckets.length) * 100}%` }}
         >
-          <p className="mb-1 text-fg-muted tabular-nums">{new Date(buckets[hover].ts).toLocaleString()}</p>
+          <p className="mb-1 text-fg-muted tabular-nums">{absoluteTime(buckets[hover].ts)}</p>
           {LEVELS.map((l) =>
             buckets[hover][l] ? (
               <p key={l} className="flex items-center gap-2">
