@@ -11,6 +11,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { RedisKey, RedisValue } from '@/lib/types'
 import { count, prettyJSON, ttlText } from './format'
 
@@ -50,15 +51,15 @@ export function RedisData({ serviceId, envId, canEdit }: { serviceId: string; en
   const [input, setInput] = useState('*')
   const [pattern, setPattern] = useState('*')
   const [open, setOpen] = useState<RedisKey | 'new'>()
-  const keys = useInfiniteQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'keys', pattern],
+  const found = useInfiniteQuery({
+    queryKey: keys.redisKeys(serviceId, envId, pattern),
     queryFn: ({ pageParam }) => api.dbKeys(serviceId, envId, { pattern, cursor: pageParam, limit: 100 }),
     initialPageParam: '0',
     getNextPageParam: (last) => (last.cursor === '0' ? undefined : last.cursor),
   })
   // SCAN returns keys in no order; the loaded ones are shown by name.
-  const all = (keys.data?.pages.flatMap((p) => p.keys) ?? []).sort((a, b) => (a.key.text ?? a.hex).localeCompare(b.key.text ?? b.hex))
-  const total = keys.data?.pages[0]?.total ?? 0
+  const all = (found.data?.pages.flatMap((p) => p.keys) ?? []).sort((a, b) => (a.key.text ?? a.hex).localeCompare(b.key.text ?? b.hex))
+  const total = found.data?.pages[0]?.total ?? 0
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col gap-2.5">
@@ -87,20 +88,20 @@ export function RedisData({ serviceId, envId, canEdit }: { serviceId: string; en
             Key
           </Button>
         )}
-        <IconButton size="sm" label="Reload keys" onClick={() => void keys.refetch()}>
-          <RefreshCw className={cn('size-3.5', keys.isFetching && 'animate-spin')} />
+        <IconButton size="sm" label="Reload keys" onClick={() => void found.refetch()}>
+          <RefreshCw className={cn('size-3.5', found.isFetching && 'animate-spin')} />
         </IconButton>
       </form>
       <p className="px-1 text-caption text-fg-muted">
         {count(total)} {total === 1 ? 'key' : 'keys'} in the database
-        {pattern !== '*' && keys.data && ` · ${count(all.length)} found for ${pattern}${keys.hasNextPage ? ' so far' : ''}`}. Wildcards: * any text, ? one
+        {pattern !== '*' && found.data && ` · ${count(all.length)} found for ${pattern}${found.hasNextPage ? ' so far' : ''}`}. Wildcards: * any text, ? one
         character, [^a] any but a.
       </p>
-      {keys.isError ? (
-        <ErrorState message={errorMessage(keys.error)} onRetry={() => void keys.refetch()} />
-      ) : keys.isPending ? (
+      {found.isError ? (
+        <ErrorState message={errorMessage(found.error)} onRetry={() => void found.refetch()} />
+      ) : found.isPending ? (
         <SkeletonRows rows={10} />
-      ) : all.length === 0 && !keys.hasNextPage ? (
+      ) : all.length === 0 && !found.hasNextPage ? (
         <EmptyState icon={<KeyRound />} title={pattern === '*' ? 'No keys yet' : 'No key matches'} description={pattern === '*' ? 'Keys your app writes show here.' : 'Try a broader pattern, like user:*.'} />
       ) : (
         <div className="min-h-0 flex-1 overflow-auto rounded-card bg-surface-2/40 shadow-[inset_0_0_0_1px_var(--border)]">
@@ -138,9 +139,9 @@ export function RedisData({ serviceId, envId, canEdit }: { serviceId: string; en
               ))}
             </tbody>
           </table>
-          {keys.hasNextPage && (
+          {found.hasNextPage && (
             <div className="p-3 text-center">
-              <Button size="sm" variant="secondary" loading={keys.isFetchingNextPage} onClick={() => void keys.fetchNextPage()}>
+              <Button size="sm" variant="secondary" loading={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
                 Load More
               </Button>
             </div>
@@ -176,7 +177,7 @@ function KeySheet({
 }) {
   const qc = useQueryClient()
   const detail = useQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'key', item?.hex],
+    queryKey: keys.redisKey(serviceId, envId, item?.hex),
     queryFn: () => api.dbKey(serviceId, envId, item!.hex),
     enabled: !!item,
   })
@@ -187,12 +188,10 @@ function KeySheet({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const done = (msg: string) => {
     toast.success(msg)
-    void qc.invalidateQueries({ queryKey: ['service', serviceId, envId, 'db'] })
+    void qc.invalidateQueries({ queryKey: keys.database(serviceId, envId) })
   }
   const write = useMutation({
     mutationFn: (w: Parameters<typeof api.dbWriteKey>[2]) => api.dbWriteKey(serviceId, envId, w),
-    meta: { silent: true },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const text = d?.value?.kind === 'text' ? (d.value.text ?? '') : undefined
   const json = text !== undefined ? prettyJSON(text) : null

@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { Switch } from '@/components/ui/Input'
-import { api, errorMessage } from '@/lib/api'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, relativeTime } from '@/lib/format'
-import { useIsAdmin } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 import type { StandbyStatus, TakeoverView } from '@/lib/types'
 import { Setting } from '../service/settings/primitives'
 import type { ServicePanelContext } from '../service/ServicePanel'
@@ -31,7 +31,7 @@ export function HighAvailabilitySetting({ ctx }: { ctx: ServicePanelContext }) {
   const envId = ctx.environment.id
   const qc = useQueryClient()
   const isOwner = useIsAdmin()
-  const key = ['service', service.id, envId, 'standby']
+  const key = keys.standby(service.id, envId)
   const status = useQuery({ queryKey: key, queryFn: () => api.standby(service.id, envId), refetchInterval: 5000, enabled: !service.standbyOf })
   const refresh = () => void qc.invalidateQueries({ queryKey: key })
   const [removing, setRemoving] = useState(false)
@@ -42,7 +42,6 @@ export function HighAvailabilitySetting({ ctx }: { ctx: ServicePanelContext }) {
       toast.success('Adding a standby: it copies the database, then follows it')
       refresh()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const remove = useMutation({
     mutationFn: () => api.removeStandby(service.id, envId),
@@ -51,7 +50,6 @@ export function HighAvailabilitySetting({ ctx }: { ctx: ServicePanelContext }) {
       toast.success('Standby removed')
       refresh()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const [turningOff, setTurningOff] = useState(false)
   const takeover = useMutation({
@@ -65,7 +63,6 @@ export function HighAvailabilitySetting({ ctx }: { ctx: ServicePanelContext }) {
           : 'Automatic takeover is off: a takeover needs your confirmation again',
       )
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const promote = useMutation({
     mutationFn: () => api.promoteStandby(service.id, envId, service.name),
@@ -74,7 +71,6 @@ export function HighAvailabilitySetting({ ctx }: { ctx: ServicePanelContext }) {
       toast.success(r ? `${service.name} runs on ${r.node} now` : 'Takeover completed')
       refresh()
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   if (service.standbyOf) {

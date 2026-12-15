@@ -10,6 +10,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes, duration, relativeTime } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { DatabaseEngine, DBFinding, EngineHealth, PGHealth, RedisHealth } from '@/lib/types'
 import { compact, count } from './format'
 
@@ -31,7 +32,7 @@ export function HealthView({
   onPendingDeploy: () => void
 }) {
   const qc = useQueryClient()
-  const key = ['service', serviceId, envId, 'db', 'health']
+  const key = keys.dbHealth(serviceId, envId)
   const health = useQuery({
     queryKey: key,
     queryFn: () => api.dbHealth(serviceId, envId),
@@ -39,7 +40,6 @@ export function HealthView({
   })
   const action = useMutation({
     mutationFn: ({ action, table }: { action: string; table?: string }) => api.dbAction(serviceId, envId, action, table),
-    meta: { silent: true },
     onSuccess: (r) => {
       if (r.pendingDeploy) {
         onPendingDeploy()
@@ -47,7 +47,6 @@ export function HealthView({
       } else toast.success(r.message)
       void qc.invalidateQueries({ queryKey: key })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   if (health.isError) return <ErrorState message={errorMessage(health.error)} onRetry={() => void health.refetch()} />

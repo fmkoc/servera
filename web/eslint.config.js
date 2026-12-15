@@ -30,16 +30,6 @@ export default tseslint.config(
     // Files whose query keys have not moved to `keys` yet (#66). Each area's pull request takes its
     // files off this list; the rule then holds for them, and for every new file.
     files: [
-      'src/features/database/DatabaseSection.tsx',
-      'src/features/database/HealthView.tsx',
-      'src/features/database/HighAvailability.tsx',
-      'src/features/database/MongoData.tsx',
-      'src/features/database/MySQLVersionSetting.tsx',
-      'src/features/database/PgData.tsx',
-      'src/features/database/QueryView.tsx',
-      'src/features/database/RedisData.tsx',
-      'src/features/database/RedisVersionSetting.tsx',
-      'src/features/database/VersionSetting.tsx',
       'src/features/project/CommandPalette.tsx',
       'src/features/project/CutoverDialog.tsx',
       'src/features/project/ProjectCanvas.tsx',

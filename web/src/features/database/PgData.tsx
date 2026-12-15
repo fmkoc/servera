@@ -11,6 +11,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { bytes } from '@/lib/format'
+import { keys } from '@/lib/queries'
 import type { DBColumn, DBFilter, DBRowChange, DBRowsPage, DBTable } from '@/lib/types'
 import { Cell, DataGrid } from './DataGrid'
 import { compact, count, prettyJSON } from './format'
@@ -30,7 +31,7 @@ const OPS: Array<{ op: DBFilter['op']; label: string; value: boolean }> = [
 /** Postgres, MySQL and MariaDB: the tables on the left, the chosen one's rows on the right. */
 export function PgData({ serviceId, envId, canEdit }: { serviceId: string; envId: string; canEdit: boolean }) {
   const tables = useQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'tables'],
+    queryKey: keys.dbTables(serviceId, envId),
     queryFn: () => api.dbTables(serviceId, envId),
   })
   const [chosen, setChosen] = useState<string>()
@@ -151,9 +152,8 @@ function Rows({ serviceId, envId, table, canEdit, meta }: { serviceId: string; e
   // Staged edits, by row index on this page (updates and deletes) and new rows.
   const [staged, setStaged] = useState<Record<number, DBRowChange>>({})
   const [inserts, setInserts] = useState<Array<Record<string, string | null>>>([])
-  const key = ['service', serviceId, envId, 'db', 'rows', table, offset, sort, filters] as const
   const page = useQuery({
-    queryKey: key,
+    queryKey: keys.dbRows(serviceId, envId, table, offset, sort, filters),
     queryFn: () => api.dbRows(serviceId, envId, { table, offset, limit: PAGE, sort: sort?.column, desc: sort?.desc, filters }),
     placeholderData: keepPreviousData,
   })
@@ -166,15 +166,13 @@ function Rows({ serviceId, envId, table, canEdit, meta }: { serviceId: string; e
       const changes: DBRowChange[] = [...Object.values(staged), ...inserts.map((values) => ({ op: 'insert' as const, values }))]
       return api.dbApplyRows(serviceId, envId, table, changes)
     },
-    meta: { silent: true },
     onSuccess: (r) => {
       toast.success(`${r.applied} ${r.applied === 1 ? 'change' : 'changes'} saved to ${table}`)
       setStaged({})
       setInserts([])
       setOpen(undefined)
-      void qc.invalidateQueries({ queryKey: ['service', serviceId, envId, 'db'] })
+      void qc.invalidateQueries({ queryKey: keys.database(serviceId, envId) })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const go = (o: number) => {
@@ -435,7 +433,7 @@ function RowSheet({
   const hasCut = index !== 'new' && page.cut.some(([r]) => r === index)
   // A shortened value is read in full before it can be shown or changed.
   const full = useQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'row', table, key],
+    queryKey: keys.dbRow(serviceId, envId, table, key),
     queryFn: () =>
       api.dbRows(serviceId, envId, {
         table,

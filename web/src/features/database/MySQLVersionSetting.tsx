@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorState } from '@/components/ui/EmptyState'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { api, errorMessage } from '@/lib/api'
-import { useIsAdmin } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 import { Setting } from '../service/settings/primitives'
 import { SupportRow } from './SupportRow'
 import type { ServicePanelContext } from '../service/ServicePanel'
@@ -24,19 +24,17 @@ export function MySQLVersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   const qc = useQueryClient()
   const isOwner = useIsAdmin()
   const running = deployment?.status === 'active'
-  const key = ['service', service.id, envId, 'db', 'version']
+  const key = keys.dbVersion(service.id, envId)
   const info = useQuery({ queryKey: key, queryFn: () => api.mysqlVersion(service.id, envId), enabled: running })
   const [target, setTarget] = useState<string>()
   const upgrade = useMutation({
     mutationFn: (version: string) => api.mysqlUpgrade(service.id, envId, version),
-    meta: { silent: true },
     onSuccess: () => {
       setTarget(undefined)
       ctx.markPending()
       toast.info('Deploy the database to upgrade it')
       void qc.invalidateQueries({ queryKey: key })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const d = info.data
   const name = d ? NAME[d.flavor] : service.template === 'mariadb' ? 'MariaDB' : 'MySQL'

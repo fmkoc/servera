@@ -9,6 +9,7 @@ import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui/Pop
 import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { modKey } from '@/lib/platform'
+import { keys } from '@/lib/queries'
 import type { DatabaseEngine, MongoDocument, MongoResult } from '@/lib/types'
 import { DataGrid } from './DataGrid'
 import { count, queryHistory, remember } from './format'
@@ -35,7 +36,7 @@ export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: st
   const dbKey = `servera.query-db.${serviceId}.${envId}`
   const [database, setDatabase] = useState(() => localStorage.getItem(dbKey) ?? '')
   const databases = useQuery({
-    queryKey: ['service', serviceId, envId, 'db', 'databases'],
+    queryKey: keys.dbDatabases(serviceId, envId),
     queryFn: () => api.dbDatabases(serviceId, envId),
     enabled: engine === 'mongo',
   })
@@ -49,6 +50,7 @@ export function QueryView({ serviceId, envId, engine, canEdit }: { serviceId: st
       started.current = performance.now()
       return api.dbQuery(serviceId, envId, { query: q, write, database: engine === 'mongo' ? db : undefined })
     },
+    // The result's place shows a failure itself.
     meta: { silent: true },
     onSuccess: (_, q) => {
       setTook(Math.round(performance.now() - started.current))

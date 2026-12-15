@@ -1,11 +1,9 @@
 import { TriangleAlert } from 'lucide-react'
+import { absoluteDate } from '@/lib/format'
 import type { Support } from '@/lib/types'
 
-/** "30 Apr 2034" from "2034-04-30", in the reader's language. */
-function day(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-}
+/** "30 Apr 2034" from "2034-04-30", the same day wherever it is read. */
+const day = (iso: string) => absoluteDate(iso, 'UTC')
 
 /**
  * How long the release a database runs is supported, from the version catalog (ADR 0029): a row of

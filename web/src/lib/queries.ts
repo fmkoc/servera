@@ -2,7 +2,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isApiError } from './api'
 import { withViewTransition } from './motion'
-import type { APIToken, Backup, Canvas, ComposeRequest, Deployment, EnvSyncRequest, ObsMetric, PoolingConfig, Service, ServiceConfig, UUID, VariablesPatch } from './types'
+import type { APIToken, Backup, Canvas, ComposeRequest, DBFilter, Deployment, EnvSyncRequest, ObsMetric, PoolingConfig, Service, ServiceConfig, UUID, VariablesPatch } from './types'
 
 // An `all…` or `project…` key is a prefix: invalidating it reaches every key that starts with it.
 export const keys = {
@@ -65,6 +65,24 @@ export const keys = {
   tcpProxies: (id: UUID, envId: UUID) => ['service', id, envId, 'tcp-proxies'] as const,
   volumeUsage: (projectId: UUID, envId: UUID, serviceId: UUID, since: string) => ['volume-usage', projectId, envId, serviceId, since] as const,
   volumes: (id: UUID, envId: UUID) => ['service', id, envId, 'volumes'] as const,
+  standby: (id: UUID, envId: UUID) => ['service', id, envId, 'standby'] as const,
+  /** Everything read from inside a database, so a write to it refreshes all of it. */
+  database: (id: UUID, envId: UUID) => ['service', id, envId, 'db'] as const,
+  dbVersion: (id: UUID, envId: UUID) => ['service', id, envId, 'db', 'version'] as const,
+  dbHealth: (id: UUID, envId: UUID) => ['service', id, envId, 'db', 'health'] as const,
+  dbExtensions: (id: UUID, envId: UUID) => ['service', id, envId, 'db', 'extensions'] as const,
+  dbDatabases: (id: UUID, envId: UUID) => ['service', id, envId, 'db', 'databases'] as const,
+  /** Its tables, or MongoDB's collections. */
+  dbTables: (id: UUID, envId: UUID) => ['service', id, envId, 'db', 'tables'] as const,
+  dbRows: (id: UUID, envId: UUID, table: string, offset: number, sort: { column: string; desc: boolean } | undefined, filters: DBFilter[]) =>
+    ['service', id, envId, 'db', 'rows', table, offset, sort, filters] as const,
+  /** One row, its values in full, by its primary key. */
+  dbRow: (id: UUID, envId: UUID, table: string, primaryKey: Record<string, string | null> | null) =>
+    ['service', id, envId, 'db', 'row', table, primaryKey] as const,
+  dbDocuments: (id: UUID, envId: UUID, table: string, filter: string, sort: string, skip: number) =>
+    ['service', id, envId, 'db', 'documents', table, filter, sort, skip] as const,
+  redisKeys: (id: UUID, envId: UUID, pattern: string) => ['service', id, envId, 'db', 'keys', pattern] as const,
+  redisKey: (id: UUID, envId: UUID, hex: string | undefined) => ['service', id, envId, 'db', 'key', hex] as const,
   backups: (id: UUID, envId: UUID) => ['service', id, envId, 'backups'] as const,
   recovery: (id: UUID, envId: UUID) => ['service', id, envId, 'recovery'] as const,
   backupTarget: ['settings', 'backup-target'] as const,

@@ -14,7 +14,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { ImageCard, UpdateStrip } from '../service/settings/ImageCard'
 import { bytes, relativeTime } from '@/lib/format'
-import { useIsAdmin } from '@/lib/queries'
+import { keys, useIsAdmin } from '@/lib/queries'
 import type { DBRebuild, PGVersionInfo } from '@/lib/types'
 import { Setting } from '../service/settings/primitives'
 import { SupportRow } from './SupportRow'
@@ -37,7 +37,7 @@ export function VersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   const qc = useQueryClient()
   const isOwner = useIsAdmin()
   const running = deployment?.status === 'active'
-  const key = ['service', service.id, envId, 'db', 'version']
+  const key = keys.dbVersion(service.id, envId)
   const info = useQuery({
     queryKey: key,
     queryFn: () => api.dbVersion(service.id, envId),
@@ -56,25 +56,19 @@ export function VersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   }
   const rollback = useMutation({
     mutationFn: () => api.dbRebuildRollback(service.id, envId),
-    meta: { silent: true },
     onSuccess: () => done('Rolling back to the previous data'),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const finish = useMutation({
     mutationFn: () => api.dbRebuildFinish(service.id, envId),
-    meta: { silent: true },
     onSuccess: () => done('Rebuild finished: the previous data is removed'),
-    onError: (e) => toast.error(errorMessage(e)),
   })
   const update = useMutation({
     mutationFn: () => api.dbUpdateImage(service.id, envId),
-    meta: { silent: true },
     onSuccess: () => {
       ctx.markPending()
       toast.info('Deploy the database to run the newer build')
       void qc.invalidateQueries({ queryKey: key })
     },
-    onError: (e) => toast.error(errorMessage(e)),
   })
 
   const d = info.data
@@ -187,7 +181,7 @@ export function VersionSetting({ ctx }: { ctx: ServicePanelContext }) {
         </div>
       )}
 
-      {d && <RebuildDialog open={open} onOpenChange={setOpen} info={d} serviceId={service.id} envId={envId} queryKey={key} />}
+      {d && <RebuildDialog open={open} onOpenChange={setOpen} info={d} serviceId={service.id} envId={envId} />}
       <ConfirmDialog
         open={confirm === 'rollback'}
         onOpenChange={(o) => !o && setConfirm(undefined)}
@@ -247,14 +241,12 @@ function RebuildDialog({
   info,
   serviceId,
   envId,
-  queryKey,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   info: PGVersionInfo
   serviceId: string
   envId: string
-  queryKey: unknown[]
 }) {
   const qc = useQueryClient()
   const [version, setVersion] = useState<string>()
@@ -271,11 +263,12 @@ function RebuildDialog({
         ...(custom ? { image: image.trim() } : { version: target }),
         collation: keep ? 'keep' : 'codepoint',
       }),
+    // The dialog shows a failure itself.
     meta: { silent: true },
     onSuccess: () => {
       toast.success(custom ? `Rebuilding onto ${image.trim()}` : `Rebuilding onto PostgreSQL ${target}`)
       onOpenChange(false)
-      void qc.invalidateQueries({ queryKey })
+      void qc.invalidateQueries({ queryKey: keys.dbVersion(serviceId, envId) })
     },
   })
   // A refusal is read where it is said: the list above it is long.

@@ -15,6 +15,15 @@ How to write an entry:
 
 ## Unreleased
 
+### Changed
+
+- **The end of a database's support has the same form as every other date**, whatever the browser's
+  language.
+
+### Fixed
+
+- **An action that fails in a database's high availability says so once**, not twice.
+
 ## v0.1.0-rc.20 (2026-12-16)
 
 Draining a server no longer drops a request, and repositories and branches are picked the same

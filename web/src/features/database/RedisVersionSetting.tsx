@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { api, errorMessage } from "@/lib/api";
-import { useIsAdmin } from "@/lib/queries";
+import { keys, useIsAdmin } from "@/lib/queries";
 import { Setting } from "../service/settings/primitives";
 import { SupportRow } from "./SupportRow";
 import type { ServicePanelContext } from "../service/ServicePanel";
@@ -27,7 +27,7 @@ export function RedisVersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   const qc = useQueryClient();
   const isOwner = useIsAdmin();
   const running = deployment?.status === "active";
-  const key = ["service", service.id, envId, "db", "version"];
+  const key = keys.dbVersion(service.id, envId);
   const info = useQuery({
     queryKey: key,
     queryFn: () => api.redisVersion(service.id, envId),
@@ -35,13 +35,11 @@ export function RedisVersionSetting({ ctx }: { ctx: ServicePanelContext }) {
   });
   const update = useMutation({
     mutationFn: () => api.dbUpdateImage(service.id, envId),
-    meta: { silent: true },
     onSuccess: () => {
       ctx.markPending();
       toast.info("Deploy the database to run Valkey's bundle");
       void qc.invalidateQueries({ queryKey: key });
     },
-    onError: (e) => toast.error(errorMessage(e)),
   });
   const d = info.data;
   const bundled = !!d && d.modules.some((m) => m !== "ldap");
