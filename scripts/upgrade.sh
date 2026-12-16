@@ -271,9 +271,23 @@ announce_edge() {
     # container has stopped, the control plane included (ADR 0063). The old edge is stopped with
     # one second's grace first: Docker would give it the 10 s it was created with (before
     # stop_grace_period existed), waiting on open WebSockets while nothing answers.
+    # The environment networks it is on go with it: the new container starts on servera-system
+    # alone and reaches no workload until the agent joins it to them again, which during an
+    # upgrade waits for the new control plane (7 s without an answer, measured on staging).
+    local nets
+    nets=$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' servera-edge 2>/dev/null | tr ' ' '\n' | grep '^servera-env-' || true)
     docker stop -t 1 servera-edge >/dev/null 2>&1 || true
     up --no-deps servera-edge
+    rejoin_edge "$nets"
   fi
+}
+# rejoin_edge joins the edge to the given networks, its default route kept on its own network as
+# the agent does. Docker before 28 has no --gw-priority: the agent joins it then.
+rejoin_edge() {
+  local n
+  for n in $1; do
+    docker network connect --gw-priority -1 "$n" servera-edge >/dev/null 2>&1 || true
+  done
 }
 
 # ---- agent-only (worker nodes) ------------------------------------------------------------------

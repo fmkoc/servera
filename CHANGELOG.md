@@ -22,6 +22,11 @@ How to write an entry:
 
 ### Fixed
 
+- **An upgrade that changes the edge no longer leaves apps unanswered for several seconds.** The
+  new edge started on Servera's own network only and reached no app until the new control plane
+  had told the agent to join it to theirs: 9 s on staging from rc.19 to rc.20, the panel itself
+  answering again after 2. The upgrade now joins it to them at once, and the agent does the same
+  whenever the edge starts again, so a restarted edge no longer waits up to 30 s either.
 - **An action that fails says so once** in a service's and a project's settings, in previews and
   webhooks, and in a database's high availability; many showed the same error twice.
 - **Discarding the changes of several services names every service that failed**, not only the first.

@@ -149,6 +149,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		}()
 	}
 	go a.reconcileLoop(ctx)
+	go a.watchSystemRestarts(ctx)
 	go a.syncGuardLoop(ctx)
 	go a.takeover.Start(ctx)
 	go a.runtime.RunVolumeMeter(ctx)

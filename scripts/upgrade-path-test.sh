@@ -10,7 +10,8 @@
 #   4. checks the data, the pre-upgrade backup, and that the earlier version still starts on the
 #      new schema (expand/contract)
 #   5. upgrades again to a version whose upgrade script and edge definition differ: the script must
-#      hand over, warn about the edge, and the edge's restart is measured
+#      hand over, warn about the edge, and the app may go at most 3 s without an answer; an edge
+#      recreated outside an upgrade must reach the apps again as soon
 #   6. upgrades to a broken version that also changes the stack: it must roll back the database,
 #      the stack files and the images
 #   7. `upgrade.sh --check` reports the installed version as the newest
@@ -126,10 +127,13 @@ check "app answers on $HOST" "Hostname" "$APP"
 
 # probe_start/probe_stop request the app every 200 ms during an upgrade and count failures.
 probe_start() {
-  vmsh "rm -f /tmp/probe.log; nohup bash -c 'while :; do curl -sk -o /dev/null -w \"%{http_code}\n\" --max-time 2 --resolve $HOST:443:127.0.0.1 https://$HOST/ >>/tmp/probe.log; sleep 0.2; done' >/dev/null 2>&1 & echo \$! >/tmp/probe.pid"
+  vmsh "rm -f /tmp/probe.log; nohup bash -c 'while :; do echo \$(date +%s.%N) \$(curl -sk -o /dev/null -w \"%{http_code}\" --max-time 2 --resolve $HOST:443:127.0.0.1 https://$HOST/) >>/tmp/probe.log; sleep 0.2; done' >/dev/null 2>&1 & echo \$! >/tmp/probe.pid"
 }
-probe_stop() { # prints "failed total"
-  vmsh "kill \$(cat /tmp/probe.pid) 2>/dev/null; sleep 0.3; echo \$(grep -vc '^200\$' /tmp/probe.log) \$(wc -l </tmp/probe.log)"
+# probe_stop prints "failed total gap": gap is the longest time in milliseconds between two
+# answered requests, which counts a request that waited as long as it waited (a count of failed
+# requests does not: each one may have waited its two seconds).
+probe_stop() {
+  vmsh "kill \$(cat /tmp/probe.pid) 2>/dev/null; sleep 0.3; awk '{ n++; if (\$2 != 200) { f++; next } if (last) { g = \$1 - last; if (g > max) max = g } last = \$1 } END { printf \"%d %d %d\\n\", f, n, max * 1000 }' /tmp/probe.log"
 }
 data_kept() {
   login
@@ -145,11 +149,11 @@ if vmsh "grep -q SERVERA_UPGRADE_HANDOFF /opt/servera/upgrade.sh"; then
 else
   OUT=$(vmsh "bash /tmp/install-$V1.sh --version $V1 --images /tmp/servera-$V1.tar --yes" 2>&1) || { echo "$OUT"; fail "upgrade to $V1"; }
 fi
-read -r FAILED TOTAL <<<"$(probe_stop)"
+read -r FAILED TOTAL GAP <<<"$(probe_stop)"
 echo "$OUT" | tail -4
 check "control plane on $V1" "\"$V1\"" "curl -fsS http://127.0.0.1:8080/healthz"
 if grep -q "edge (Caddy)" <<<"$OUT"; then
-  ok "the edge restarted (announced): $FAILED of $TOTAL requests failed"
+  ok "the edge restarted (announced): $FAILED of $TOTAL requests failed, the longest gap $GAP ms"
 else
   [ "$FAILED" -eq 0 ] && ok "the app answered all $TOTAL requests during the upgrade" || fail "$FAILED of $TOTAL requests failed while the edge did not change"
 fi
@@ -177,15 +181,26 @@ step "Upgrade $V1 → $V2: a new upgrade script and a new edge"
 vmsh "docker load -q -i /tmp/servera-$V2.tar >/dev/null"
 probe_start
 OUT=$(vmsh "/opt/servera/upgrade.sh --version $V2 --no-pull" 2>&1) || { echo "$OUT"; fail "upgrade to $V2"; }
-read -r FAILED TOTAL <<<"$(probe_stop)"
+read -r FAILED TOTAL GAP <<<"$(probe_stop)"
 echo "$OUT" | tail -5
 grep -q "Handing over" <<<"$OUT" && ok "handed over to $V2's upgrade script" || fail "no hand-over to the new upgrade script"
 grep -q "edge (Caddy)" <<<"$OUT" && ok "the edge restart was announced" || fail "the edge changed without a warning"
 check "the edge runs $V2's definition" "$V2" "docker inspect -f '{{index .Config.Labels \"dev.servera.test\"}}' servera-edge"
 check "upgrade.sh is $V2's" "# $V2" "tail -1 /opt/servera/upgrade.sh"
-ok "edge restart: $FAILED of $TOTAL requests failed (≈ $((FAILED * 200)) ms)"
-[ "$FAILED" -le 15 ] || fail "the edge restart took more than about 3 seconds"
+ok "edge restart: $FAILED of $TOTAL requests failed, the longest gap $GAP ms"
+[ "$GAP" -le 3000 ] || fail "the app went $GAP ms without an answer across the edge restart"
 check "app answers after the edge restart" "Hostname" "$APP"
+
+step "An edge recreated outside an upgrade reaches the apps at once"
+# Its new container starts on servera-system alone: the agent joins it to the environment
+# networks when it starts, not at its next reconcile, 30 s later.
+probe_start
+vmsh "cd /opt/servera && docker compose --env-file .env up -d --force-recreate --no-deps servera-edge >/dev/null 2>&1"
+sleep 6
+read -r FAILED TOTAL GAP <<<"$(probe_stop)"
+check "the edge is on the app's network again" "servera-env-" "docker inspect -f '{{range \$n, \$_ := .NetworkSettings.Networks}}{{\$n}} {{end}}' servera-edge"
+ok "edge recreated: the longest gap $GAP ms ($FAILED of $TOTAL requests failed)"
+[ "$GAP" -le 3000 ] || fail "the app went $GAP ms without an answer after the edge was recreated"
 
 step "Upgrade $V2 → $V3, which never becomes healthy"
 vmsh "docker load -q -i /tmp/servera-$V3.tar >/dev/null"
@@ -257,11 +272,12 @@ probe_start
 vmsh "$API/system/upgrade -d '{\"version\":\"$V4\",\"password\":\"path-test-password-123\"}'" >/dev/null || fail "the Upgrade button's request was refused"
 check "a second start is refused while it runs" "already running" "curl -sk --resolve servera.test:443:127.0.0.1 -c /tmp/jar -b /tmp/jar -H Content-Type:application/json -H Origin:https://servera.test https://servera.test/api/v1/system/upgrade -d '{\"version\":\"$V4\",\"password\":\"path-test-password-123\"}'"
 R=$(wait_upgrade "$V4")
-read -r FAILED TOTAL <<<"$(probe_stop)"
+read -r FAILED TOTAL GAP <<<"$(probe_stop)"
 case "$R" in "succeeded $V4"*) ok "the dashboard reads: now on $V4" ;; *) vmsh "cat /var/lib/servera/upgrade/upgrade.log" | tail -30; fail "button upgrade: $R" ;; esac
 check "control plane on $V4" "\"$V4\"" "curl -fsS http://127.0.0.1:8080/healthz"
 check "running $V4's images by digest" "localhost:5000/servera-server@sha256:" "grep SERVERA_SERVER_IMAGE /opt/servera/.env"
-ok "the app during the button upgrade: $FAILED of $TOTAL requests failed"
+ok "the app during the button upgrade: the longest gap $GAP ms ($FAILED of $TOTAL requests failed)"
+[ "$GAP" -le 3000 ] || fail "the app went $GAP ms without an answer during the button upgrade"
 data_kept "$V4"
 
 step "Upgrade $V4 → $V5 with the button: it never becomes healthy"

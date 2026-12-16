@@ -259,12 +259,8 @@ func (r *Runtime) Apply(ctx context.Context, ds protocol.DesiredState) error {
 	}
 
 	// Make sure system containers can reach every environment network.
-	for _, n := range ds.Networks {
-		for _, sc := range r.systemContainers {
-			if err := r.connect(ctx, n.Name, sc, nil); err != nil {
-				errs = append(errs, fmt.Errorf("connect %s to %s: %w", sc, n.Name, err))
-			}
-		}
+	if err := r.joinSystem(ctx, ds.Networks, r.systemContainers); err != nil {
+		errs = append(errs, err)
 	}
 
 	// Start health checks for workloads that need one.
@@ -365,6 +361,19 @@ func (r *Runtime) ensureVolume(ctx context.Context, name string) error {
 		Labels: map[string]string{LabelManaged: "true"},
 	})
 	return err
+}
+
+// joinSystem joins system containers (the edge, the agent) to every environment network.
+func (r *Runtime) joinSystem(ctx context.Context, networks []protocol.Network, containers []string) error {
+	var errs []error
+	for _, n := range networks {
+		for _, sc := range containers {
+			if err := r.connect(ctx, n.Name, sc, nil); err != nil {
+				errs = append(errs, fmt.Errorf("connect %s to %s: %w", sc, n.Name, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (r *Runtime) connect(ctx context.Context, networkName, containerName string, aliases []string) error {

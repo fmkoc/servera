@@ -177,8 +177,9 @@ loses data. The release candidates move toward it on four tracks; 1.0 ships when
 **Reliability**
 - ✅ Upgrades from the previous release tested on every release (`scripts/upgrade-path-test.sh`);
   ○ from every earlier 1.x once 1.0 is out
-- ○ Highly available Postgres out of beta: a long run under load, and the three-node nemesis on the
-  dev stack (M12.5 step 2)
+- ○ Highly available Postgres out of beta (M12.5 step 2): 72 hours under load with a random nemesis
+  on real servers (running), then the faults only the simulation has met so far, on those servers:
+  a frozen database server, a link cut one way, a lossy and slow link
 - ✅ Control-plane Postgres major-version upgrades: moved and checked by `upgrade.sh`, the old major
   kept as the way back ([ADR 0071](adr/0071-control-plane-postgres-major-upgrades.md))
 - ✅ An internal security review, and its findings fixed
@@ -432,10 +433,12 @@ Adding servers should mean a lost server does not take the apps down, not only m
   with TLA+ (`scripts/tla-check.sh`, in CI); ✅ the register, the guard and the command gate in Go,
   in a deterministic fault simulation (`internal/takeover`, in CI); ✅ the agents' voters on the
   mesh, the guard on real Postgres, the control plane's takeover and the dashboard switch
-  (`scripts/takeover-test.sh`: power cut, server cut off, standby lost, agent restart); ○ the
-  takeover, with a three-node nemesis on the dev stack; ✅ on real servers (`scripts/takeover-real-test.sh`:
+  (`scripts/takeover-test.sh`: power cut, server cut off, standby lost, agent restart); ✅ on real servers (`scripts/takeover-real-test.sh`:
   three providers in three countries, power cuts and network cuts, three runs in a row); 🚧 72 hours
-  under load, with a random nemesis on those servers (`scripts/takeover-soak-test.sh`, running)
+  under load, with a random nemesis on those servers (`scripts/takeover-soak-test.sh`, running; it
+  stands for the three-node nemesis on the dev stack, on real networks); ○ on those servers, the
+  faults the simulation covers and they have not met: a frozen database server (it must not act as
+  the primary when it wakes), a link cut one way, a lossy and slow link
 - ○ **Step 2b: highly available MySQL/MariaDB and MongoDB**, after Postgres leaves beta, each with
   its own ADR. MySQL and MariaDB: a semi-synchronous replica that never falls back to asynchronous
   on its own, the fallback decided through the takeover register as Postgres's is. MongoDB: a replica

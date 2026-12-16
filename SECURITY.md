@@ -22,6 +22,8 @@ Security fixes go into the latest release. Until 1.0, upgrading to the latest re
 In scope: the control plane, the agent, the CLI and its MCP server, the installer and upgrade
 scripts, the images Servera builds, and isolation between projects and environments on a server.
 The [security model](docs/architecture/security.md) describes what Servera protects and how.
+To review Servera's security, by hand or with an AI model, start with the
+[review brief](docs/architecture/security-review.md).
 
 Out of scope: the security of the apps you deploy, findings that need root on the server, and
 denial of service by a user who already has admin rights on the installation.

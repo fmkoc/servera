@@ -117,5 +117,6 @@ See [ADR 0017](../adr/0017-object-storage.md); checked by `scripts/storage-test.
 
 ## Reporting a vulnerability
 
-Until `SECURITY.md` and a disclosure address exist, report privately to the repository owner rather
-than in a public issue.
+Privately, through GitHub's security advisories, as [SECURITY.md](../../SECURITY.md) says; never in
+a public issue. To review Servera's security from outside the project, start with the
+[review brief](security-review.md).

@@ -146,7 +146,9 @@ The installer does this automatically when `cosign` is installed.
 2. **Upgrade paths**: run `scripts/upgrade-path-test.sh --from <tag>` for every earlier final
    release. It installs that release on a fresh VM with its own installer, deploys an app, upgrades
    while requesting the app every 200 ms, checks the data, starts the earlier release on the new
-   schema, tests the hand-over to a newer upgrade script, an edge restart, and a rollback.
+   schema, tests the hand-over to a newer upgrade script, an edge restart (the app may go at most
+   3 s without an answer, measured from request to request), an edge recreated outside an
+   upgrade, and a rollback.
 3. **Regression**: `scripts/regression.sh` on the dev stack with node 2 and node 3 runs every
    end-to-end test the release needs, each in the conditions it was written for (two-server tests
    with node 3 out of placement, takeover with all three, a pause for the sign-in limit), and prints
