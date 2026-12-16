@@ -17,6 +17,12 @@ How to write an entry:
 
 ### Changed
 
+- **Repositories are picked the same way everywhere**: adding a service, a function, a new
+  project and a service's settings open one searchable list, with loading rows shaped like the
+  repositories, and a pasted address offered as it is. A branch is always picked from the
+  repository's own branches, its default one first, never typed.
+- The project's Add palette looks like New Project's: a quiet highlight and larger icons with no
+  tile behind them. A Git repository is shown by GitHub's and GitLab's marks, an image by Docker's.
 - **The charts' times and a release's date have the same form as every other**, whatever the
   browser's language.
 

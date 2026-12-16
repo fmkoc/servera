@@ -10,7 +10,7 @@ import { api, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { keys } from '@/lib/queries'
 import type { CreateServiceInput } from '@/lib/types'
-import { RepoPicker } from '../service/settings/SourcePickers'
+import { RepoPicker } from '@/components/RepoPicker'
 
 /** What each runtime is, in a line: its language and where its packages come from. */
 const RUNTIME_TEXT: Record<string, string> = {
@@ -124,6 +124,7 @@ export function NewFunctionForm({
               <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
                 <Field label="Repository" htmlFor="fn-repo" hint="Each push to its branch deploys the folder again.">
                   <RepoPicker
+                    id="fn-repo"
                     value={repo}
                     onChange={(r, b) => {
                       setRepo(r)

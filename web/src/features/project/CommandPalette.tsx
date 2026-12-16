@@ -2,8 +2,8 @@ import * as RD from '@radix-ui/react-dialog'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
-import { ArrowLeft, Braces, Clock, Container, CornerDownLeft, FileCode2, Lock, Rocket, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, Braces, Clock, CornerDownLeft, FileCode2, Rocket, Search } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { ServiceIcon } from '@/components/ServiceIcon'
 import { Badge } from '@/components/ui/Badge'
@@ -15,12 +15,12 @@ import { api, errorMessage } from '@/lib/api'
 import { paletteFilter } from '@/lib/paletteFilter'
 import { CRON_PRESETS } from '@/lib/cron'
 import { cn } from '@/lib/cn'
-import { repoProvider, repoSource } from '@/lib/github'
+import { repoProvider } from '@/lib/github'
 import { GitProviderMark } from '@/components/GitProviderMark'
-import { useGitHubRepos } from '@/lib/workspace'
-import { relativeTime } from '@/lib/format'
+import { BranchPicker, RepoPicker } from '@/components/RepoPicker'
+import { DockerMark, GitReposMark } from '@/components/SourceMarks'
 import { keys, useTemplates } from '@/lib/queries'
-import type { CanvasService, CreateServiceInput, GitHubRepo, Service, Template } from '@/lib/types'
+import type { CanvasService, CreateServiceInput, Service, Template } from '@/lib/types'
 import { StackMark } from '@/components/StackMark'
 import type { ServiceTab } from '@/app/router'
 import { NewFunctionForm } from '../functions/NewFunctionForm'
@@ -144,23 +144,23 @@ export function CommandPalette({
                 <Command.Empty className="px-3 py-8 text-center text-body text-fg-muted">No results.</Command.Empty>
                 <Group heading="Apps">
                   <Item value="git repository repo github gitlab gitea forgejo" onSelect={() => setMode('repo')}>
-                    <Tile>
-                      <GitProviderMark provider="git" className="size-4" />
-                    </Tile>
+                    <Glyph>
+                      <GitReposMark />
+                    </Glyph>
                     <span className="flex-1">From a Git Repository</span>
                     <span className="text-xs text-fg-subtle">Builds every push</span>
                   </Item>
                   <Item value="docker image container" onSelect={() => setMode('image')}>
-                    <Tile>
-                      <Container className="size-4" />
-                    </Tile>
+                    <Glyph>
+                      <DockerMark className="size-5" />
+                    </Glyph>
                     <span className="flex-1">From a Container Image</span>
                     <span className="text-xs text-fg-subtle">Any registry</span>
                   </Item>
                   <Item value="function serverless code typescript javascript python bun node lambda webhook" onSelect={() => setMode('function')}>
-                    <Tile>
-                      <Braces className="size-4" />
-                    </Tile>
+                    <Glyph>
+                      <Braces className="size-5" />
+                    </Glyph>
                     <span className="flex-1">A Function</span>
                     <span className="text-xs text-fg-subtle">Code written here, no repository</span>
                   </Item>
@@ -171,9 +171,9 @@ export function CommandPalette({
                       setMode('repo')
                     }}
                   >
-                    <Tile>
-                      <Clock className="size-4" />
-                    </Tile>
+                    <Glyph>
+                      <Clock className="size-5" />
+                    </Glyph>
                     <span className="flex-1">A Cron Job</span>
                     <span className="text-xs text-fg-subtle">A repository or image on a schedule</span>
                   </Item>
@@ -184,9 +184,9 @@ export function CommandPalette({
                       void navigate({ to: '/import/compose', search: { project: projectId } })
                     }}
                   >
-                    <Tile>
-                      <FileCode2 className="size-4" />
-                    </Tile>
+                    <Glyph>
+                      <FileCode2 className="size-5" />
+                    </Glyph>
                     <span className="flex-1">From a Docker Compose File</span>
                     <span className="text-xs text-fg-subtle">Every service at once</span>
                   </Item>
@@ -336,17 +336,16 @@ function Item({ value, onSelect, children }: { value: string; onSelect: () => vo
     <Command.Item
       value={value}
       onSelect={onSelect}
-      className="group flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2.5 py-1.5 text-lead text-fg data-[selected=true]:bg-accent data-[selected=true]:text-accent-fg [&[data-selected=true]_.text-fg-subtle]:text-accent-fg/70"
+      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2.5 py-1.5 text-lead text-fg-muted data-[selected=true]:bg-surface-2 data-[selected=true]:text-fg"
     >
       {children}
     </Command.Item>
   )
 }
 
-function Tile({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex size-7 items-center justify-center rounded-control bg-surface-3 text-fg">{children}</span>
-  )
+/** An option's icon, bare (no tile behind it), in the same box as the logos below it. */
+function Glyph({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex size-6 shrink-0 items-center justify-center">{children}</span>
 }
 
 function SourceForm({
@@ -409,7 +408,7 @@ function SourceForm({
           <ArrowLeft className="size-4" />
         </button>
         <span className="flex items-center gap-2 text-lead font-medium">
-          {cron ? <Clock className="size-4" /> : isRepo ? <GitProviderMark provider={repoProvider(repo)} className="size-4" /> : <Container className="size-4 text-[#1d91e6]" />}
+          {cron ? <Clock className="size-4" /> : isRepo ? <GitProviderMark provider={repoProvider(repo)} className="size-4" /> : <DockerMark className="size-4" />}
           {cron ? 'A cron job' : isRepo ? 'Deploy a Git repository' : 'Deploy a Docker image'}
         </span>
         {cron && (
@@ -432,28 +431,20 @@ function SourceForm({
       <div className="flex flex-col gap-4 p-4">
         {isRepo ? (
           <>
-            <Field label="Repository" htmlFor="cp-repo" hint="Pick one of your repositories, or type GitHub's owner/name or any repository's address.">
-              <Input
+            <Field label="Repository" htmlFor="cp-repo">
+              <RepoPicker
                 id="cp-repo"
-                autoFocus
-                required
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Search your repositories or paste an address"
+                defaultOpen={!repo}
                 value={repo}
-                onChange={(e) => setRepo(e.target.value)}
+                onChange={(r, b) => {
+                  setRepo(r)
+                  setBranch(b ?? '')
+                }}
               />
             </Field>
-            <RepoSuggestions
-              query={repo}
-              onPick={(r) => {
-                setRepo(repoSource(r))
-                setBranch((b) => (b ? b : r.defaultBranch))
-              }}
-            />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Branch" htmlFor="cp-branch" hint="Default branch if empty.">
-                <Input id="cp-branch" spellCheck={false} placeholder="main" value={branch} onChange={(e) => setBranch(e.target.value)} />
+              <Field label="Branch" htmlFor="cp-branch">
+                <BranchPicker id="cp-branch" variant="field" repo={repo} value={branch} onChange={setBranch} />
               </Field>
               <Field label="Root directory" htmlFor="cp-root" hint="For monorepos.">
                 <Input id="cp-root" spellCheck={false} placeholder="/" value={rootDir} onChange={(e) => setRootDir(e.target.value)} />
@@ -517,39 +508,5 @@ function SourceForm({
         </Button>
       </div>
     </form>
-  )
-}
-
-/** Repositories of the Git servers the workspace may use, filtered by what is typed. Hidden without any. */
-function RepoSuggestions({ query, onPick }: { query: string; onPick: (r: GitHubRepo) => void }) {
-  const repos = useGitHubRepos()
-  const q = query.trim().toLowerCase()
-  const matches = useMemo(() => {
-    const list = repos.data ?? []
-    if (list.some((r) => r.fullName.toLowerCase() === q || repoSource(r).toLowerCase() === q)) return []
-    return list
-      .filter((r) => !q || r.fullName.toLowerCase().includes(q) || repoSource(r).toLowerCase().includes(q))
-      .sort((a, b) => b.pushedAt.localeCompare(a.pushedAt))
-      .slice(0, 6)
-  }, [repos.data, q])
-  if (repos.isPending) return <p className="-mt-2 text-xs text-fg-subtle">Loading your repositories…</p>
-  if (repos.isError || matches.length === 0) return null
-  return (
-    <ul className="-mt-2 overflow-hidden rounded-card bg-surface-2/60" aria-label="Your repositories">
-      {matches.map((r) => (
-        <li key={repoSource(r)}>
-          <button
-            type="button"
-            onClick={() => onPick(r)}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-body hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
-          >
-            <GitProviderMark provider={r.provider} className="size-3.5 shrink-0 text-fg-muted" />
-            <span className="flex-1 truncate">{r.fullName}</span>
-            {r.private && <Lock className="size-3 text-fg-subtle" aria-label="Private" />}
-            <span className="text-xs text-fg-subtle">{relativeTime(r.pushedAt)}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
   )
 }

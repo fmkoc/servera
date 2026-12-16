@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
 import {
   ArrowLeft,
@@ -7,20 +7,16 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Container,
   Database,
   Download,
   Layers,
   Loader2,
-  Lock,
-  RefreshCw,
-  Settings2,
   Sparkles,
   SquareDashed,
   Info,
   FileCode2,
 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { ServiceIcon } from '@/components/ServiceIcon'
 import { MenuContent, MenuItem, MenuRoot, MenuSeparator, MenuTrigger } from '@/components/ui/Menu'
@@ -29,11 +25,12 @@ import { api, errorMessage } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
 import { paletteFilter } from '@/lib/paletteFilter'
 import { cn } from '@/lib/cn'
-import { relativeTime } from '@/lib/format'
 import { keys, stacksQuery, useTemplates } from '@/lib/queries'
-import { useGitHubRepos, useWorkspace } from '@/lib/workspace'
-import { repoLabel, repoProvider, repoSource } from '@/lib/github'
+import { useWorkspace } from '@/lib/workspace'
+import { repoLabel, repoProvider } from '@/lib/github'
 import { GitProviderMark } from '@/components/GitProviderMark'
+import { RepoFooter, RepoOptions } from '@/components/RepoPicker'
+import { DockerMark, GitReposMark } from '@/components/SourceMarks'
 import type { CreateServiceInput, Stack } from '@/lib/types'
 import { ImportRailwayDialog } from '../projects/ImportRailwayDialog'
 import { MarkBackdrop } from '@/components/MarkField'
@@ -200,11 +197,11 @@ function RootView({
           </Row>
         )}
         {image && (
-          <Row value={`deploy-image ${q}`} icon={<Container className="size-4" />} busy={busy === `image:${image}`} onSelect={() => onImage(image)}>
+          <Row value={`deploy-image ${q}`} icon={<DockerMark className="size-5" />} busy={busy === `image:${image}`} onSelect={() => onImage(image)}>
             Deploy the <span className="font-medium">{image}</span> image
           </Row>
         )}
-        <Row value="git repository repo github gitlab gitea forgejo source code" icon={<GitProviderMark provider="git" className="size-4" />} more onSelect={() => go('repo', url || ownerName ? '' : q)}>
+        <Row value="git repository repo github gitlab gitea forgejo source code" icon={<GitReposMark className="size-5" />} more onSelect={() => go('repo', url || ownerName ? '' : q)}>
           Git Repository
         </Row>
         <Row value="database postgres postgresql mysql mariadb redis valkey mongodb" icon={<Database className="size-4" />} more onSelect={() => go('database')}>
@@ -213,7 +210,7 @@ function RootView({
         <Row value={`template stack app ${templateWords}`} icon={<Layers className="size-4" />} more onSelect={() => go('template')}>
           Template
         </Row>
-        <Row value="docker image container registry" icon={<Container className="size-4" />} more onSelect={() => go('image', image ?? '')}>
+        <Row value="docker image container registry" icon={<DockerMark className="size-5" />} more onSelect={() => go('image', image ?? '')}>
           Docker Image
         </Row>
         <Row value="bucket storage s3 files object" icon={<ServiceIcon service={{ template: 'bucket', icon: 'bucket', kind: 'bucket' }} size="sm" className="size-4 bg-transparent" />} busy={busy === 'bucket'} onSelect={onBucket}>
@@ -256,61 +253,13 @@ function RootView({
 }
 
 function RepoView({ query, setQuery, busy, back, onPick }: ViewProps & { back: () => void; onPick: (repo: string, branch?: string) => void }) {
-  const repos = useGitHubRepos()
-  const list = useMemo(() => [...(repos.data ?? [])].sort((a, b) => b.pushedAt.localeCompare(a.pushedAt)), [repos.data])
-  const q = query.trim()
-  const pasted = REPO_URL.exec(q)?.[1] ?? (OTHER_REPO_URL.test(q) ? q.replace(/\/+$/, '') : undefined)
   return (
-    <Command filter={paletteFilter} label="Repositories" loop shouldFilter={!pasted}>
+    <Command filter={paletteFilter} label="Repositories" loop>
       <PaletteInput back={back} value={query} onChange={setQuery} placeholder="Search repositories, or paste an address" />
       <Command.List className="max-h-[min(60vh,460px)] overflow-y-auto p-1.5">
-        {pasted && (
-          <Row value={`paste ${q}`} icon={<GitProviderMark provider={repoProvider(pasted)} className="size-4" />} busy={busy === `repo:${pasted}`} onSelect={() => onPick(pasted)}>
-            Deploy <span className="font-medium">{repoLabel(pasted)}</span>
-          </Row>
-        )}
-        <div className="flex items-center gap-2 px-2.5 py-1.5">
-          <Link to="/settings" hash="github" className="flex flex-1 items-center gap-2.5 text-body text-fg-muted transition-colors hover:text-fg">
-            <Settings2 className="size-4" />
-            Git Servers
-          </Link>
-          <button
-            type="button"
-            onClick={() => void repos.refetch()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-xs px-2.5 text-caption text-fg-muted shadow-[inset_0_0_0_1px_var(--border)] transition-colors hover:text-fg"
-          >
-            <RefreshCw className={cn('size-3.5', repos.isFetching && 'animate-spin')} />
-            Refresh
-          </button>
-        </div>
-        {repos.isPending ? (
-          <Note>Loading your repositories…</Note>
-        ) : repos.isError ? (
-          <Note>
-            No Git server yet: <Link to="/settings" hash="github" className="font-medium text-fg underline-offset-2 hover:underline">connect GitHub, GitLab, Gitea or Forgejo</Link> to
-            list your repositories, or paste a public repository's address.
-          </Note>
-        ) : (
-          <Command.Empty className="px-3 py-6 text-center text-body text-fg-muted">No repository matches “{q}”.</Command.Empty>
-        )}
-        {list.map((r) => (
-          <Row
-            key={repoSource(r)}
-            value={`${r.fullName} ${r.connection ?? ''}`}
-            icon={<GitProviderMark provider={r.provider} className="size-4" />}
-            busy={busy === `repo:${repoSource(r)}`}
-            onSelect={() => onPick(repoSource(r), r.defaultBranch)}
-            trailing={
-              <span className="flex items-center gap-2 text-micro text-fg-subtle">
-                {r.private && <Lock className="size-3" aria-label="Private" />}
-                {relativeTime(r.pushedAt)}
-              </span>
-            }
-          >
-            {r.fullName}
-          </Row>
-        ))}
+        <RepoOptions query={query} verb="Deploy" busy={busy?.startsWith('repo:') ? busy.slice(5) : undefined} onPick={onPick} />
       </Command.List>
+      <RepoFooter />
     </Command>
   )
 }

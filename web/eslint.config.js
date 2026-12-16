@@ -53,7 +53,6 @@ export default tseslint.config(
       'src/features/service/OverviewTab.tsx',
       'src/features/service/SettingsTab.tsx',
       'src/features/service/settings/ImageUpdate.tsx',
-      'src/features/service/settings/SourcePickers.tsx',
     ],
     rules: { 'servera/no-inline-query-key': 'off' },
   },
